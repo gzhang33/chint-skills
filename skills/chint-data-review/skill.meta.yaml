@@ -2,4 +2,4 @@ name: chint-data-review
 category: full-stack
 status: active
 created: '2026-08-10'
-note: 'Backfill meta for existing skill'
+note: '市场与产品数据跨源溯源稽核（每个引用数字须追至源页）'

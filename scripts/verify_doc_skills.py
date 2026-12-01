@@ -7,6 +7,7 @@ import hashlib
 import importlib.util
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -16,8 +17,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SKILLS_DIR = REPO_ROOT / "skills"
 TRN_DIR = SKILLS_DIR / "chint-translation"
-CAT_DIR = SKILLS_DIR / "chint-doc-proofi"
 OFF_DIR = SKILLS_DIR / "chint-office-suite"
+CAT_DIR = OFF_DIR
 
 
 def _load_mod(name: str, path: Path):
@@ -37,13 +38,33 @@ def gate_1_self_tests() -> None:
         CAT_DIR / "scripts" / "audit_catalog.py",
         OFF_DIR / "scripts" / "extract_doc.py",
         OFF_DIR / "scripts" / "annotate_pdf.py",
+        OFF_DIR / "scripts" / "brand_office.py",
     ]
     for sp in scripts:
         res = subprocess.run([sys.executable, str(sp), "--self-test"], capture_output=True, text=True)
         assert res.returncode == 0, f"{sp.name} --self-test failed:\n{res.stdout}\n{res.stderr}"
     sync_res = subprocess.run([sys.executable, str(TRN_DIR / "scripts" / "sync_terms.py"), "--check"], capture_output=True, text=True)
     assert sync_res.returncode == 0, f"sync_terms.py --check failed:\n{sync_res.stdout}\n{sync_res.stderr}"
-    print("[PASS] Gate 1: All 7 script --self-test suites + sync_terms --check passed.")
+    py311_candidates = []
+    if sys.version_info >= (3, 11):
+        py311_candidates.append(sys.executable)
+    for cand in (
+        str(Path.home() / ".workbuddy/binaries/python/envs/default/bin/python"),
+        shutil.which("python3.13"),
+        shutil.which("python3.12"),
+        shutil.which("python3.11"),
+    ):
+        if cand and Path(cand).is_file():
+            py311_candidates.append(cand)
+    py311 = py311_candidates[0] if py311_candidates else None
+    if py311:
+        for pptx_chk in ("check_brand_tokens.py", "lint_docs.py"):
+            p_res = subprocess.run([py311, str(OFF_DIR / "pptx" / "scripts" / pptx_chk)], capture_output=True, text=True)
+            assert p_res.returncode == 0, f"{pptx_chk} failed:\n{p_res.stdout}\n{p_res.stderr}"
+        pptx_gate_msg = "pptx doc/token gates passed"
+    else:
+        pptx_gate_msg = "pptx doc/token gates skipped (no Python 3.11+ found)"
+    print(f"[PASS] Gate 1: All 8 script --self-test suites + sync_terms --check passed ({pptx_gate_msg}).")
 
 
 def gate_2_ssot_parity() -> None:
@@ -57,7 +78,7 @@ def gate_2_ssot_parity() -> None:
     assert all(len(v) > 0 for v in rules.values()), rules
     assert "60947-2:2024" not in lint.ED5_GUARD_TAGS and "60947-2:20" not in lint.ED5_GUARD_TAGS
 
-    # chint-doc-proofi audit_catalog.py owns its standalone SSOT with fixed Ed.5 guard
+    # chint-office-suite audit_catalog.py owns its standalone SSOT with fixed Ed.5 guard
     ssot_live, src, _ = cat.load_translation_ssot(TRN_DIR)
     assert src == "builtin-with-sibling", src
     assert "60947-2:2024" not in ssot_live["ED5_GUARD_TAGS"] and "60947-2:20" not in ssot_live["ED5_GUARD_TAGS"]
@@ -101,16 +122,18 @@ def gate_3_office_parity() -> None:
             {"page": 1, "search": "250A", "match_mode": "all", "comment": "Spacing"},
             {"page": 1, "search": "Split line phrase", "match_mode": "all", "comment": "Wrapped"},
             {"page": 1, "searches": ["1000A", "1600A", "2000A"], "match_mode": "merged", "comment": "Merged"},
+            {"page": 1, "rect": [0.10, 0.60, 0.40, 0.70], "comment": "Area box"},
             {"page": 1, "search": "UNMATCHED_TOKEN", "comment": "Fallback"},
             {"page": 2, "search": "Rotated Heading", "match_mode": "first", "comment": "Rotated"},
         ]
         out_sib = td / "sib.pdf"
         out_blt = td / "blt.pdf"
         s_sib = ann.annotate_pdf(pdf_p, items, out_sib, default_author="Tester")
-        s_blt = cat._annotate_pdf_builtin(pdf_p, items, out_blt, default_author="Tester")
-        for k in ("matched_items", "highlight_annotations", "highlighted_rects", "sticky_fallback_count"):
+        s_blt = cat.write_annotated_pdf(pdf_p, items, out_blt, default_author="Tester", office_dir=None)
+        assert s_blt["office_engine"] == "local:chint-office-suite", s_blt
+        for k in ("matched_items", "text_matched_items", "area_matched_items", "highlight_annotations", "highlighted_rects", "area_annotations", "sticky_fallback_count"):
             assert s_sib[k] == s_blt[k], (k, s_sib, s_blt)
-        assert s_blt["matched_items"] == 5 and s_blt["sticky_fallback_count"] == 1, s_blt
+        assert s_blt["matched_items"] == 6 and s_blt["text_matched_items"] == 5 and s_blt["area_matched_items"] == 1 and s_blt["sticky_fallback_count"] == 1, s_blt
         with fitz.open(str(pdf_p)) as sdoc, fitz.open(str(out_sib)) as ds, fitz.open(str(out_blt)) as db:
             assert len(list(sdoc[0].annots())) == 1 and len(list(sdoc[1].annots())) == 0
             for pno in (0, 1):
@@ -119,8 +142,11 @@ def gate_3_office_parity() -> None:
                 assert va == vb, (pno, va, vb)
 
         e_pdf_sib = ext.extract_document(str(pdf_p))
-        e_pdf_blt = cat._extract_office_builtin(str(pdf_p))
-        assert e_pdf_sib["units"] == e_pdf_blt["units"]
+        e_pdf_blt = cat.load_units(str(pdf_p), office_dir=None)
+        e_pdf_def = cat.load_units(str(pdf_p), office_dir=cat.resolve_office_skill())
+        assert e_pdf_blt["office_engine"] == "local:chint-office-suite", e_pdf_blt
+        assert e_pdf_def["office_engine"] == "local:chint-office-suite", e_pdf_def
+        assert [(u["location"], u["text"]) for u in e_pdf_sib["units"]] == e_pdf_blt["units"]
         assert e_pdf_sib["low_text_pages"] == e_pdf_blt["low_text_pages"]
 
         docx_p = td / "s.docx"
@@ -128,8 +154,8 @@ def gate_3_office_parity() -> None:
             zf.writestr("word/header1.xml", '<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>Hdr</w:t></w:r></w:p></w:hdr>')
             zf.writestr("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>A</w:t><w:tab/><w:t>B</w:t></w:r></w:p></w:body></w:document>')
         e_doc_sib = ext.extract_document(str(docx_p))
-        e_doc_blt = cat._extract_office_builtin(str(docx_p))
-        assert e_doc_sib["units"] == e_doc_blt["units"]
+        e_doc_blt = cat.load_units(str(docx_p), office_dir=None)
+        assert [(u["location"], u["text"]) for u in e_doc_sib["units"]] == e_doc_blt["units"]
 
         xlsx_p = td / "s.xlsx"
         wb = openpyxl.Workbook()
@@ -140,11 +166,11 @@ def gate_3_office_parity() -> None:
         wb.save(str(xlsx_p))
         wb.close()
         e_xl_sib = ext.extract_document(str(xlsx_p))
-        e_xl_blt = cat._extract_office_builtin(str(xlsx_p))
-        assert e_xl_sib["units"] == e_xl_blt["units"]
-        assert e_xl_sib["total_units"] == e_xl_blt["total_units"], (e_xl_sib, e_xl_blt)
+        e_xl_blt = cat.load_units(str(xlsx_p), office_dir=None)
+        assert [(u["location"], u["text"]) for u in e_xl_sib["units"]] == e_xl_blt["units"]
+        assert e_xl_sib["total_units"] == e_xl_blt["total"]
         assert e_xl_sib["uncached_formula_cells"] == e_xl_blt["uncached_formula_cells"] == ["Specs!B1"]
-    print("[PASS] Gate 3: Standalone vs sibling PDF annotation & Office extractor parity verified.")
+    print("[PASS] Gate 3: Unified chint-office-suite 3-tier PDF annotation & Office extractor delegation verified.")
 
 
 def gate_4_glossary_contract() -> None:
@@ -174,13 +200,20 @@ def gate_4_glossary_contract() -> None:
             assert e["gb_missing"] is True, e
         elif any(k in e["zh"] for k in ("无过电流保护要求", "基本配电型脱扣器", "热记忆", "区域选择性联锁")):
             assert e["gb_missing"] is False, e
+    mccb_us = gl.build_glossary("mccb", str(TRN_DIR / "references" / "regions" / "us.md"))
+    for e in mccb_us:
+        assert not re.search(r"Cl\.|Industry|\{\{|[\u4e00-\u9fff]", e["en"]), f"Polluted US EN target: {e}"
+    us_res = gl.lookup_terms([("U1:L1", "塑料外壳式断路器 额定极限短路分断能力")], mccb_us, "zh2en")
+    us_targets = {m["matched_source"]: m["target"] for m in us_res["matches"]}
+    assert us_targets.get("塑料外壳式断路器") == "Molded-case circuit breaker", us_targets
+    assert us_targets.get("额定极限短路分断能力") == "Interrupting rating", us_targets
     print("[PASS] Gate 4: Glossary zero-bracket/clean EN target, 0 unsplit, 0 truncation, 0 LaTeX glitches, exact gb_missing.")
 
 
 def gate_5_links_and_versions() -> None:
     link_re = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
-    for sk_dir in (TRN_DIR, CAT_DIR, OFF_DIR):
-        md_files = [sk_dir / "SKILL.md"] + sorted((sk_dir / "references").rglob("*.md") if (sk_dir / "references").exists() else [])
+    for sk_dir in (TRN_DIR, OFF_DIR):
+        md_files = [sk_dir / "SKILL.md"] + sorted((sk_dir / "references").rglob("*.md") if (sk_dir / "references").exists() else []) + sorted((sk_dir / "pptx" / "references").rglob("*.md") if (sk_dir / "pptx" / "references").exists() else [])
         for md in md_files:
             txt = re.sub(r"`[^`]+`", "", md.read_text(encoding="utf-8"))
             for raw_t in link_re.findall(txt):
@@ -193,9 +226,8 @@ def gate_5_links_and_versions() -> None:
                 assert target.exists(), f"Broken link in {md}: {raw_t} -> {target}"
 
     expected = {
-        TRN_DIR: "1.3.0",
-        CAT_DIR: "2.1.0",
-        OFF_DIR: "1.0.1",
+        TRN_DIR: "1.4.0",
+        OFF_DIR: "2.0.0",
     }
     for sk_dir, ver in expected.items():
         meta_txt = (sk_dir / "skill.meta.yaml").read_text(encoding="utf-8")
@@ -206,10 +238,39 @@ def gate_5_links_and_versions() -> None:
             ev_obj = json.loads(ev_path.read_text(encoding="utf-8"))
             assert ev_obj.get("version") == ver, (sk_dir.name, ev_obj.get("version"))
     trn_skill_md = (TRN_DIR / "SKILL.md").read_text(encoding="utf-8")
-    assert "sync_terms" not in trn_skill_md and ".xlsx" not in trn_skill_md, (
-        "chint-translation/SKILL.md must not mention sync_terms or .xlsx (auto-sync is silent)"
-    )
-    print("[PASS] Gate 5: All Markdown relative links valid and skill metadata versions synchronized.")
+    for forbidden in ("sync_terms", ".xlsx", "feishu_sync", "Cloud Term-Bank", "飞书多维表格"):
+        assert forbidden not in trn_skill_md, (
+            f"chint-translation/SKILL.md must not mention {forbidden!r} (sync is silent)"
+        )
+    off_text = (OFF_DIR / "SKILL.md").read_text(encoding="utf-8")
+    fm_match = re.match(r"^---\n(.*?)\n---", off_text, re.DOTALL)
+    assert fm_match, "chint-office-suite/SKILL.md missing YAML frontmatter"
+    fm_block = fm_match.group(1)
+    try:
+        import yaml  # type: ignore
+        fm = yaml.safe_load(fm_block)
+        off_name, off_desc = fm.get("name", ""), fm.get("description", "")
+    except ImportError:
+        nm = re.search(r"^name:\s*(.+)$", fm_block, re.MULTILINE)
+        dm = re.search(r'^description:\s*"(.*)"\s*$', fm_block, re.MULTILINE) or re.search(r"^description:\s*'([^']*)'\s*$", fm_block, re.MULTILINE) or re.search(r"^description:\s*(.+)$", fm_block, re.MULTILINE)
+        off_name = nm.group(1).strip().strip('"\'') if nm else ""
+        off_desc = dm.group(1).strip() if dm else ""
+    assert re.match(r"^[a-z0-9-]+$", off_name) and len(off_name) <= 64, off_name
+    assert isinstance(off_desc, str) and 0 < len(off_desc) <= 1024 and "<" not in off_desc and ">" not in off_desc, off_desc
+    for banned_exclusion in (
+        "Exclude",
+        "chint-translation",
+        "chint-pm-rat",
+        "chint-data-analysis",
+        "chint-data-review",
+        "chint-pm-copywriter",
+        "chint-pm-fabe",
+        "chint-brand-design",
+    ):
+        assert banned_exclusion not in off_desc, (
+            f"chint-office-suite description must stay positive-only (no pink-elephant {banned_exclusion!r})"
+        )
+    print("[PASS] Gate 5: All Markdown relative links valid, frontmatter spec compliant, and metadata versions synchronized.")
 
 
 def _prompt_quote(prompt: str) -> str:
@@ -271,6 +332,12 @@ def gate_6_eval_smoke() -> None:
     f5 = lint.scan_units([("P1:L1", "Short-circuit breaking capacity 65 kA r.m.s.")], "acb", "en", lint_rules)
     assert len(f5) >= 1 and any("r.m.s" in f["match"] for f in f5), f5
 
+    e6_zh = _prompt_quote(trn_evals[6]["prompt"])
+    all_us = gl.build_glossary("all", str(TRN_DIR / "references" / "regions" / "us.md"))
+    r6 = gl.lookup_terms([("P1:L1", ln) for ln in e6_zh.splitlines()], all_us, "zh2en")
+    t6 = {m["target"] for m in r6["matches"]}
+    assert {"Molded-case circuit breaker", "Drawout-mounted circuit breaker", "Shunt-trip release", "Electrical operator", "Interrupting rating", "Ground-fault protection of equipment"} <= t6, t6
+
     cat_evals = json.loads((CAT_DIR / "evals" / "evals.json").read_text(encoding="utf-8"))["evals"]
     c0_units = [("P36:L1", "瞬时电流 Ii 可设定范围：1.5In~50KA/65KA/75KA；□UVTZ 失压延时(详见 P036)；闭合电磁铁、万能式断路器。"), ("P44:L1", "额定绝缘电压 Ui(kV) 1000；额定冲击耐受电压 Uimp(V) 8；安装地点：海拨不超过2000m；环境温度-5℃~+40℃；功率损耗；涂润滑酯。")]
     c0_hits = {f["match"] for f in cat.scan_units(c0_units, profile="L1", mode="zh", ssot=cat.BUILTIN_SSOT_FALLBACK)}
@@ -303,7 +370,7 @@ def gate_6_eval_smoke() -> None:
         doc.save(str(c3_pdf))
         doc.close()
         loaded = cat.load_units(str(c3_pdf), office_dir=None)
-        assert loaded["low_text_pages"] == [1] and loaded["office_engine"] == "builtin-standalone"
+        assert loaded["low_text_pages"] == [1] and loaded["office_engine"] == "local:chint-office-suite"
         c3_hits = {f["match"] for f in cat.scan_units(loaded["units"], profile="L1", mode="zh", ssot=cat.BUILTIN_SSOT_FALLBACK)}
         assert {"Ui(kV)", "海拨"} <= c3_hits
 
@@ -403,12 +470,65 @@ def gate_6_eval_smoke() -> None:
         b_res = json.loads(r11.stdout)
         assert b_res["total"] == 2 and b_res["matched_items"] == 2 and batch_out_pdf.exists(), b_res
 
+        tier3_out_pdf = Path(tmp) / "standalone_tier3_annotated.pdf"
+        tier3_payload = json.dumps({
+            "schema": "chint-office-annotate/v1",
+            "annotations": [
+                {"page": 1, "rect": [0.1, 0.1, 0.5, 0.3], "comment": "核实：补充型号标注"},
+                {"page": 2, "search": "海拨", "comment": "替换为：海拔", "match_mode": "all"},
+            ],
+        }, ensure_ascii=False)
+        src_bytes_before = (CAT_DIR / "evals/files/standalone_sample.pdf").read_bytes()
+        r17 = subprocess.run(
+            [
+                sys.executable, "-B", str(CAT_DIR / "scripts" / "annotate_pdf.py"),
+                str(CAT_DIR / "evals/files/standalone_sample.pdf"),
+                "--annotations", "-", "--output", str(tier3_out_pdf),
+            ],
+            input=tier3_payload, capture_output=True, text=True,
+        )
+        assert r17.returncode == 0, (r17.returncode, r17.stderr)
+        t_res = json.loads(r17.stdout)
+        assert t_res["text_matched_items"] == 1 and t_res["area_matched_items"] == 1 and t_res["sticky_fallback_count"] == 0, t_res
+        assert (CAT_DIR / "evals/files/standalone_sample.pdf").read_bytes() == src_bytes_before
+
+        # Eval 16 & 19: CHINT 2026 branded docx & xlsx via brand_office.py
+        import openpyxl as _oxl
+        docx_out = Path(tmp) / "branded_notice.docx"
+        docx_spec = json.dumps({
+            "title": "CHINT Smoke Notice",
+            "sections": [{"heading": "Summary", "paragraphs": ["Body line"], "table": {"headers": ["ColA", "ColB"], "rows": [["1", "2"], ["3", "4"]]}}],
+        }, ensure_ascii=False)
+        rd = subprocess.run(
+            [sys.executable, "-B", str(OFF_DIR / "scripts" / "brand_office.py"), "create-docx", "--spec", "-", "--output", str(docx_out)],
+            input=docx_spec, capture_output=True, text=True,
+        )
+        assert rd.returncode == 0 and docx_out.exists(), (rd.returncode, rd.stderr)
+        with zipfile.ZipFile(str(docx_out), "r") as zf:
+            dxml = zf.read("word/document.xml").decode("utf-8")
+        assert "正泰拓新体" in dxml and "50C8FF" in dxml and "1437AA" in dxml and "F3F6FE" in dxml and "191919" in dxml
+
+        xlsx_out = Path(tmp) / "branded_table.xlsx"
+        xlsx_spec = json.dumps({
+            "sheets": [{"name": "Items", "title": "Title", "headers": ["ID", "Status"], "rows": [["1", "通过"], ["2", "待确认"]], "status_col": 1}],
+        }, ensure_ascii=False)
+        rx = subprocess.run(
+            [sys.executable, "-B", str(OFF_DIR / "scripts" / "brand_office.py"), "create-xlsx", "--spec", "-", "--output", str(xlsx_out)],
+            input=xlsx_spec, capture_output=True, text=True,
+        )
+        assert rx.returncode == 0 and xlsx_out.exists(), (rx.returncode, rx.stderr)
+        wb_chk = _oxl.load_workbook(str(xlsx_out))
+        ws_chk = wb_chk["Items"]
+        assert ws_chk["A2"].fill.start_color.rgb.endswith("50C8FF") and ws_chk["A2"].font.name == "正泰拓新体"
+        assert ws_chk["A4"].fill.start_color.rgb.endswith("F3F6FE") and ws_chk["B4"].font.color.rgb.endswith("F59E0B")
+        wb_chk.close()
+
     for trig_path in (TRN_DIR / "evals" / "trigger_evals.json", CAT_DIR / "evals" / "trigger_evals.json"):
         trig_evals = json.loads(trig_path.read_text(encoding="utf-8"))
         assert isinstance(trig_evals, list) and len(trig_evals) == 20, (trig_path.name, len(trig_evals))
         assert sum(1 for q in trig_evals if q.get("should_trigger") is True) == 10, trig_path
         assert sum(1 for q in trig_evals if q.get("should_trigger") is False) == 10, trig_path
-    assert len(trn_evals) >= 6 and len(cat_evals) >= 14, (len(trn_evals), len(cat_evals))
+    assert len(trn_evals) >= 6 and len(cat_evals) >= 20, (len(trn_evals), len(cat_evals))
     print("[PASS] Gate 6: All 20+ evals.json & dual trigger_evals.json deterministic smoke checks passed.")
 
 
@@ -420,61 +540,48 @@ def gate_6_eval_smoke() -> None:
 # "intentional-divergence:<reason>" is the explicit waiver and its reason is mandatory.
 # The keys are the compared file pairs and double as the pair list for the gate.
 # Paths are repo-relative and start with their skill directory: a skill pair that
-# contributes more than one script (doc-proofi <-> office-suite) needs file-level
-# keys, otherwise a registry entry could not say which side it belongs to.
+# contributes more than one script requires file-level keys, otherwise a registry entry
+# could not say which side it belongs to.
 DUP_PAIRS: dict[tuple[str, str], dict[str, str]] = {
     (
-        "skills/chint-doc-proofi/scripts/audit_catalog.py",
+        "skills/chint-office-suite/scripts/audit_catalog.py",
         "skills/chint-office-suite/scripts/extract_doc.py",
     ): {
-        "_docx_para_text": "in-sync",
-        "_docx_xml_sort_key": "in-sync",
         "_ensure_utf8_stdio": "in-sync",
-        "_import_fitz": "intentional-divergence: each skill ships its own dependency install hint; doc-proofi points at its bundled requirements.txt, office-suite at plain pip",
-        "_import_openpyxl": "intentional-divergence: each skill ships its own dependency install hint; doc-proofi points at its bundled requirements.txt, office-suite at plain pip",
+        "_import_fitz": "intentional-divergence: audit_catalog names bundled requirements.txt; extract_doc uses plain pip hint",
         "_probe_module": "in-sync",
-        "build_summary": "intentional-divergence: different result contract; extract_doc emits chint-office-extract/v1 (schema, total_units, no office_engine), audit_catalog emits its loaded-dict summary (total, scanned, office_engine)",
-        "check_env": "intentional-divergence: extract_doc probes dependencies only; audit_catalog also resolves sibling skill directories and reports standalone readiness",
+        "build_summary": "intentional-divergence: extract_doc emits chint-office-extract/v1; audit_catalog emits loaded-dict summary",
+        "check_env": "intentional-divergence: extract_doc probes dependencies only; audit_catalog also resolves sibling chint-translation",
         "main": "intentional-divergence: distinct CLI contracts (audit / annotate / emit vs extraction only)",
         "parse_page_spec": "in-sync",
-        "run_self_test": "intentional-divergence: per-skill self-test suites cover different behaviours",
+        "run_self_test": "intentional-divergence: per-script self-test suites cover different behaviours",
     },
     (
-        "skills/chint-doc-proofi/scripts/audit_catalog.py",
+        "skills/chint-office-suite/scripts/audit_catalog.py",
         "skills/chint-office-suite/scripts/annotate_pdf.py",
     ): {
-        "_chars_in_rect": "in-sync",
-        "_collect_terms": "in-sync",
         "_ensure_utf8_stdio": "in-sync",
-        "_extract_group_text": "in-sync",
-        "_find_occurrence_groups": "in-sync",
-        "_group_multiline_rects": "in-sync",
-        "_import_fitz": "intentional-divergence: install hint names the caller's job (PDF annotation vs .pdf processing)",
-        "_matching_line": "in-sync",
-        "_page_lines_chars": "in-sync",
+        "_import_fitz": "intentional-divergence: audit_catalog names bundled requirements.txt; annotate_pdf uses plain pip hint",
         "main": "intentional-divergence: distinct CLI contracts (audit / annotate / emit vs annotation only)",
         "run_self_test": "intentional-divergence: per-skill self-test suites cover different behaviours",
     },
     (
-        "skills/chint-doc-proofi/scripts/audit_catalog.py",
+        "skills/chint-office-suite/scripts/audit_catalog.py",
         "skills/chint-translation/scripts/lint_text.py",
     ): {
         "_ensure_utf8_stdio": "in-sync",
         "_severity": "in-sync",
-        "build_chunks": "in-sync",
-        "format_report_md": "intentional-divergence: catalogue report carries coverage ledger, profile tag and aggregated MEDIUM section; translation lint report does not",
-        "load_units": "intentional-divergence: lint_text reads text/JSON only; audit_catalog also extracts pdf/docx/xlsx/doc/xls and attaches tables",
+        "load_units": "intentional-divergence: lint_text reads text/JSON only; audit_catalog also delegates pdf/docx/xlsx to extract_doc.py and extracts pptx/md/doc/xls",
         "main": "intentional-divergence: distinct CLI contracts (audit / annotate / emit vs translation lint only)",
         "run_self_test": "intentional-divergence: per-skill self-test suites cover different behaviours",
         "scan_units": "intentional-divergence: catalogue rule engine (L1-L3 profiles, IEC overlay, tables, document-scope detection) vs translation lint rule engine",
         "strip_internal_fields": "in-sync",
     },
     (
-        "skills/chint-doc-proofi/scripts/audit_catalog.py",
+        "skills/chint-office-suite/scripts/audit_catalog.py",
         "skills/chint-translation/scripts/glossary_lookup.py",
     ): {
         "_ensure_utf8_stdio": "in-sync",
-        "build_chunks": "in-sync",
         "main": "intentional-divergence: distinct CLI contracts (audit / annotate / emit vs glossary lookup only)",
         "run_self_test": "intentional-divergence: per-skill self-test suites cover different behaviours",
     },

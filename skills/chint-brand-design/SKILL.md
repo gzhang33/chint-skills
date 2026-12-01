@@ -1,11 +1,13 @@
 ---
 name: chint-brand-design
-description: Design CHINT brand deliverables under official 2026 VI standards. Use when creating or styling CHINT presentations (PPTX), web interfaces (CSS), charts (Matplotlib, ECharts), reports, or when applying CHINTinno font, Electric Blue (#1E50E6), or brand color tokens.
+description: Provide CHINT 2026 VI tokens and visual guidance for brand deliverables. For actual CHINT PPTX generation or editing, route to the most specific existing CHINT presentation skill and generator.
 ---
 
 # CHINT Brand Identity & Visual Design Skill
 
 Authoritative brand identity governance, design system tokens, and modular layout guidelines for all CHINT digital deliverables, presentations (PPTX), web interfaces, data visualizations, and reporting materials, strictly aligned with the **2026 CHINT Corporate Visual Identity Standards**.
+
+For native PowerPoint creation or editing, this skill supplies brand guidance only. Use `chint-office-suite` (PPTX branch), `chint-data-analysis`, `chint-pm-rat`, or another more specific existing CHINT generator; do not create a parallel PPTX generation script here.
 
 ---
 
@@ -13,6 +15,7 @@ Authoritative brand identity governance, design system tokens, and modular layou
 
 ### 1. Single Source of Truth: Tokens & Assets
 - **Primary Brand Color**: `#1E50E6` (CHINT Electric Blue / 正泰极光蓝)
+- **Accent / 重点色 (documents & reports)**: `#50C8FF` — table title rows and headers; fill `#50C8FF`, white bold text. Source: current `本体/清单.xlsx` title row (user-set).
 - **2026 Matrix Palette**: 7-step Primary Blue (`#1437AA` ~ `#D7F0FF`), 4-step Green Energy (`#14C832` ~ `#DCFF8C`), 4-step Smart Cyan (`#14C8B4` ~ `#C8FFDC`), 4-step Neutral Gray (`#5A5A5A` ~ `#F0F0F0`), Alert Red (`#D70A32`).
 - **Gradient Banner**: `linear-gradient(90deg, #50C8FF 0%, #1E50C8 100%)` (Electric Cyan to Deep Blue)
 - **Base Canvas / Background**: `#F6F6F6` (Crisp light gray canvas)
@@ -30,7 +33,7 @@ Authoritative brand identity governance, design system tokens, and modular layou
 ### Step 1: Scenario Identification & Brand Token Loading
 Identify the target deliverable medium and load the corresponding brand tokens:
 1. **PowerPoint Presentations (`.pptx`)**:
-   - Initialize 16:9 canvas (`13.333" x 7.500"`) using `python-pptx` and import official brand tokens from `scripts/chint_theme.py` (`CHINT_COLORS`, `CHINT_FONTS`).
+   - Route actual file creation and editing to the most specific existing CHINT presentation skill. Use this skill for token and visual guidance; do not initialize a parallel PPTX generator.
    - Consult [pptx_guidelines.md](references/pptx_guidelines.md) to choose modular layout patterns (multi-column cards, comparison tables, KPI dashboards, timelines, or process flows) tailored to the specific business narrative.
 2. **Web / HTML / CSS**:
    - Link `assets/styles/chint-fonts.css` and use `--font-chint: 'CHINTinno', 'Microsoft YaHei', 'PingFang SC', '微软雅黑', sans-serif;`.
@@ -71,7 +74,7 @@ Apply official corporate colors strictly according to semantic meaning:
 Verify all generated artifacts against the brand checklist or run the automated brand linter:
 - Run automated audit: `python3 scripts/lint_brand.py <target_directory>`
 - [ ] Font family explicitly set to `CHINTinno` with `Microsoft YaHei` second fallback.
-- [ ] Primary accent matches `#1E50E6` (or gradient `#50C8FF` to `#1E50C8`).
+- [ ] Primary accent matches `#1E50E6` (or gradient `#50C8FF` to `#1E50C8`); table title rows use `--chint-accent` `#50C8FF` with white bold text.
 - [ ] Contrast ratio meets WCAG 2.1 AA standards (dark text on light backgrounds).
 - [ ] Clean vector logos referenced from `assets/logos/` when logo placement is required.
 - [ ] Conversational delivery to user is strictly in **Chinese**, high-density, with zero raw code blocks.

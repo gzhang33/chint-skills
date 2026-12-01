@@ -1,6 +1,6 @@
 ---
 name: chint-translation
-description: "Translate and localize CHINT ACB/MCCB technical documents (NXA, NA8, NA1, NXM, NXS, NM8, NM8N, NM5; annexes CBR/MRCD/CBI/ICB/PV/CBAR/IT/Al/EMC) between ZH→EN (IEC 60947-2:2024 Ed. 6.0 British English) and EN→ZH (GB/T 14048.2—2020 statutory Chinese), decode legacy/competitor accessory codes into CHINT codes (SHT/CEM/SPC/MOD/KL/DD), flag two-tier parameter & IEC table-limit anomalies without altering source values, and sync with the optional Feishu Bitable term bank. Use whenever the user asks to 翻译/中译英/英译中/本地化断路器样本、规格书、说明书或附件说明, check 双标术语对照 or GB/T 14048.2 vs IEC 60947-2 differences, decode ERP/competitor terms (MX/XF/MN), or run 飞书多维表格同步. Not for: full-document PDF/Word/Excel/PPT typo proofreading or PDF 批注 (use chint-doc-proofi), executive copywriting/FAB/PPT layout (use chint-pm-copywriter/chint-pm-fabe/chint-pptx), or sales/market data analysis (use chint-data-analysis/chint-data-review)."
+description: "Translate and localize CHINT ACB/MCCB technical documents (NXA, NA8, NA1, NXM, NXS, NM8, NM8N, NM5; annexes CBR/MRCD/CBI/ICB/PV/CBAR/IT/Al/EMC) between ZH→EN (IEC 60947-2:2024 Ed. 6.0 British English) and EN→ZH (GB/T 14048.2—2020 statutory Chinese), decode legacy/competitor accessory codes into CHINT codes (SHT/CEM/SPC/MOD/KL/DD), flag two-tier parameter & IEC table-limit anomalies without altering source values, and apply North America UL 489 / UL 1066 regional overrides. Use whenever the user asks to 翻译/中译英/英译中/本地化断路器样本、规格书、说明书或附件说明, check 双标术语对照 or GB/T 14048.2 vs IEC 60947-2 / UL 489 / UL 1066 differences, or decode ERP/competitor terms (MX/XF/MN). Not for: full-document PDF/Word/Excel/PPT typo proofreading, PDF 批注, or PPT/document authoring (use chint-office-suite), executive copywriting/FAB (use chint-pm-copywriter/chint-pm-fabe), or sales/market data analysis (use chint-data-analysis/chint-data-review)."
 ---
 
 # CHINT Circuit-Breaker Translation & Terminology Standard
@@ -8,15 +8,14 @@ description: "Translate and localize CHINT ACB/MCCB technical documents (NXA, NA
 Resolve `<SKILL_DIR>` from the directory containing this `SKILL.md` and run scripts via `python3 "<SKILL_DIR>/scripts/..."` on macOS/Linux (or `python` / `py -3` on Windows).
 
 - **Dual-Standard Statutory Anchors**: `ZH→EN` outputs one canonical **`IEC 60947-2:2024`** (Ed. 6.0) English term and clause; `EN→ZH` outputs one statutory **`GB/T 14048.2—2020`** Chinese term and clause, so overseas bids and domestic reviews maintain regulatory alignment (noting IEC 2024-only additions: $I_{cu1}$, `CBI Class W`, `protective separation`, `tripped position` leakage).
-- **Overseas English House Style**: Default to **IEC British English** (`moulded-case`, `aluminium`, `catalogue`; US spelling only via `regions/`) and **international decimal point** (`0.05 s`, `-5 °C to +40 °C`, `kA RMS`) to prevent CJK formatting nits from cluttering engineering review. Use present indicative for catalogue/datasheet specs and reserve `shall` for mandatory safety, installation, or operating limits.
+- **Overseas English House Style**: Default to **IEC British English** (`moulded-case`, `aluminium`, `catalogue`; US spelling & UL terms only via [us.md](references/regions/us.md) / `regions/`) and **international decimal point** (`0.05 s`, `-5 °C to +40 °C`, `kA RMS`) to prevent CJK formatting nits from cluttering engineering review. Use present indicative for catalogue/datasheet specs and reserve `shall` for mandatory safety, installation, or operating limits.
 - **CHINT Accessory Ordering Codes**: Overseas buyers order SKUs directly from catalogues—always map accessories to **`Canonical IEC Term (CHINT Code)`** (e.g. `Shunt release (SHT)`, `Closing release (CEM)`, `Ready-to-close contact (SPC)`) and strip competitor codes (`MX`/`XF`/`MN`) to prevent mis-ordering and IP exposure.
 - **Verbatim Source Numbers**: Translators cannot verify whether an anomalous rating is a print typo or a special test rating; modifying numbers silently creates certification liability, so keep every figure verbatim and escalate anomalies in the Pending Verification List.
-- **Catalogue Proofreading & PDF Annotation**: For full PDF/Word/Excel/PPT error audits, threshold gating (`L1`/`L2`/`L3`), or PDF review annotations, route to `chint-doc-proofi` (and `chint-office-suite`).
+- **Catalogue Proofreading & PDF Annotation**: For full PDF/Word/Excel/PPT error audits, threshold gating (`L1`/`L2`/`L3`), or PDF review annotations, route to `chint-office-suite`.
 
-## Fast-Path — Quick Term Lookup, Standard Dispute, or Feishu Sync
+## Fast-Path — Quick Term Lookup or Standard Dispute
 
 - **Single term / clause lookup or GB-vs-IEC comparison**: Run `glossary_lookup.py` or read [edition_divergences_and_errata.md](references/edition_divergences_and_errata.md) directly; skip the full Step 1–3 deliverable format.
-- **Feishu Bitable sync**: Jump to `## Cloud Term-Bank Collaboration` (`feishu_sync.py`).
 
 ## Step 1 — Lock Scope & Load Active References
 
@@ -27,7 +26,7 @@ Resolve `<SKILL_DIR>` from the directory containing this `SKILL.md` and run scri
    - **Single Department**: [acb.md](references/departments/acb.md) (`NXA`, `NA8`, `NA1`) OR [mccb.md](references/departments/mccb.md) (`NXM`, `NXS`, `NM8`, `NM8N`, `NM5`).
    - **Legacy Decoding & Redlines (`EN` audit / legacy decoding / `EN→ZH` statutory redlines)**: [audit_blacklist.md](references/audit_blacklist.md) (also serves as the live SSOT parsed by `lint_text.py`).
    - **Edition Divergences & Print Errata (standard-audit / `GB`-vs-`IEC` disputes only)**: [edition_divergences_and_errata.md](references/edition_divergences_and_errata.md).
-   - **Regional Override (Isolated)**: Load concrete `references/regions/<country>.md` only when targeting another jurisdiction (e.g. US spelling).
+   - **Regional Override (Isolated)**: Load [us.md](references/regions/us.md) for North America (`UL 489` / `UL 1066`, US spelling) or another concrete `references/regions/<country>.md` only when targeting that jurisdiction.
 3. *Done when*: Scope is locked and source text is ready.
 
 ## Step 2 — Deterministic Script Pass
@@ -42,14 +41,8 @@ Check parameters against [iec_60947_2_standard.md §5](references/iec_60947_2_st
 1. **Clean Target Text**: Zero unresolved `{{...}}`, all source numbers/units kept verbatim.
 2. **Key Term Mapping Table** (`中文原词 | 英文目标词 | 标准条款/依据`):
    - Example: `分励脱扣器 | Shunt release (SHT) | IEC 60947-2:2024 Cl. 3.1.29 / CHINT Code`
-3. **Pending Verification List (`待确认清单`)** (`分级 | 原文参数 | 异常说明与核实建议`), split into:
-   - **一级【疑似错数硬伤】**: Breaking/withstand currents in `A` (`Icu`/`Ics`/`Icw`/`Icm`/`Icu1`/`Is`/`Isu`/`Icc`), `Uimp <= 25 V` or `>= 1000 kV`, `Ui`/`Ue >= 100 kV`, `Ics > Icu`, `Ui < Ue`, `Cat A` + `Isd`/`tsd` without `Icw` (`IEC 5.4`), or `Type F/B+` under `60947-2` only.
+3. **Pending Verification List (`待确认清单`)** (`分级 | 原文参数 | 异常说明与核实建议`), using the exact thresholds and exemptions in [iec_60947_2_standard.md §5](references/iec_60947_2_standard.md#5-overseas-english-house-style--two-tier-parameter--iec-table-limit-checklist):
+   - **一级【疑似错数硬伤】**: Unit/magnitude defects (`A` instead of `kA`, abnormal `Uimp`/`Ui`/`Ue`) or physical/standard contradictions (`Ics > Icu`, `Ui < Ue`, `Cat A + Isd/tsd` without `Icw`, `Type F/B+` under `60947-2` only).
      - Example: `一级【疑似错数硬伤】 | Icu = 10 A | 疑似漏写单位 k（应核实是否为 10 kA），译文暂按原值保留`
-   - **二级【标准偏离提示】**: Table 1 ($I_{cm} \ge n \times I_{cu}$, $I_{cs} \ge 25\%\,I_{cu}$), Table 2 (Cat B min $I_{cw}$; exempt Cat A + Seq IV), Table 5 (`1.05`/`1.30`, `±10 %`/`±20 %`), Table 6 (temp-rise), Table 7 (cycles; **exempt Annex P PV DC Table P.3 `300/200/200/100/100`**), Cl. 1 voltage (`≤ 1 000 V AC` / extended `1 500 V AC`, `≤ 1 500 V DC`).
+   - **二级【标准偏离提示】**: Deviations against IEC Tables 1, 2, 5, 6, 7 or Cl. 1 voltage limits, noting standard exemptions (`Annex P Table P.3`, `Cat A + Seq IV`).
      - Example: `二级【标准偏离提示】 | Cat B, In = 1600 A, Icw = 15 kA | IEC 表 2 最小 Icw 应 ≥ 19.2 kA (12×In)`
-
-## Cloud Term-Bank Collaboration (optional)
-
-- `python3 "<SKILL_DIR>/scripts/feishu_sync.py" status | pull | push-pr` — optional Feishu Bitable 3-table collaboration (`主术语表`, `翻译禁忌与防呆表`, `变更提案（PR）表`), with zero secrets stored in the repo.
-- Pass `--base-url <feishu_base_url>` once (or set `CHINT_FEISHU_BASE_TOKEN` / `~/.config/chint-translation/feishu.json`) to auto-discover tables; `pull` merges cloud updates locally without overwriting local edits, and `push-pr` submits deduplicated deltas only to `变更提案（PR）表`.
-- *Internal Feishu Bitable Portal (CHINT staff only)*: request the internal Bitable URL from the team owner and save it locally via `feishu_sync.py --base-url <url> status`.

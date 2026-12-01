@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import re
 import sys
 from pathlib import Path
+
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+import _common
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 BLACKLIST_FILE = SKILL_ROOT / "references" / "audit_blacklist.md"
@@ -30,46 +34,70 @@ ED5_CLAUSE_RE = re.compile(
 )
 ED5_GUARD_TAGS = ("60947-1", "60947-3", "14048.2", "GB/T", "GB ")
 
+_H2_NUM_RE = re.compile(r"##\s*(\d+)\.")
+_ITALIC_RE = re.compile(r"\*([^*]+)\*")
+_WS_RE = re.compile(r"\s+")
+_PAREN_NOTE_RE = re.compile(r"\*\([^)]*\)\*")
+_BACKTICK_RE = re.compile(r"`([^`]+)`")
+_SKIP_NOTE_RE = re.compile(r"\s*(?:\(skip[^)]*\)|（(?:跳过|不含|除)[^）]*）)", re.IGNORECASE)
 
-def _split_md_row(line: str) -> list[str]:
-    s = line.strip()
-    if s.startswith("|"):
-        s = s[1:]
-    if s.endswith("|") and not s.endswith(r"\|"):
-        s = s[:-1]
-    cells: list[str] = []
-    buf: list[str] = []
-    in_code = False
-    i = 0
-    while i < len(s):
-        ch = s[i]
-        if ch == "\\" and i + 1 < len(s) and s[i + 1] in {"|", "`"}:
-            buf.append(s[i : i + 2])
-            i += 2
-            continue
-        if ch == "`":
-            in_code = not in_code
-            buf.append(ch)
-        elif ch == "|" and not in_code:
-            cells.append("".join(buf).strip())
-            buf = []
-        else:
-            buf.append(ch)
-        i += 1
-    cells.append("".join(buf).strip())
-    return cells
+_RMS_DOT_RE = re.compile(r"\b\d+(?:\.\d+)?\s*kA\s*r\.m\.s\.?", re.IGNORECASE)
+_KA_UNIT_ERR_RE = re.compile(
+    r"\b(Icu1|Icu|Ics|Icw|Icm|Isu|Icc)\b(?![A-Za-z0-9_])[^;\n]{0,24}?(?:=|:|\s)\s*(\d+(?:\.\d+)?)\s*A(?![A-Za-z])"
+)
+_UIMP_UNIT_ERR_RE = re.compile(
+    r"\bU_?\{?imp\}?\b(?![A-Za-z0-9_])[^;\n]{0,24}?(?:=|:|\s)\s*(\d+(?:\.\d+)?)\s*(k?V)\b",
+    re.IGNORECASE,
+)
+_UI_UE_KV_RE = re.compile(
+    r"\b(Ui|Ue)\b(?![A-Za-z0-9_])[^;\n]{0,24}?(?:=|:|\s)\s*(\d+(?:\.\d+)?)\s*kV\b"
+)
+_ICU_PAT = re.compile(r"\bIcu\b[^;\n]{0,20}?(?:=|:|\s)\s*(\d+(?:\.\d+)?)\s*(k?A)\b", re.IGNORECASE)
+_ICS_PAT = re.compile(r"\bIcs\b[^;\n]{0,20}?(?:=|:|\s)\s*(\d+(?:\.\d+)?)\s*(k?A)\b", re.IGNORECASE)
+_UI_PAT = re.compile(r"\bUi\b[^;\n]{0,20}?(?:=|:|\s)\s*(\d+(?:\.\d+)?)\s*(k?V)\b", re.IGNORECASE)
+_UE_PAT = re.compile(r"\bUe\b[^;\n]{0,20}?(?:=|:|\s)\s*(\d+(?:\.\d+)?)\s*(k?V)\b", re.IGNORECASE)
+
+_PF_CONTEXT_RE = re.compile(r"(?i)power\s+factor|\bcos\s*[φϕ]?|功率因数")
+_TORQUE_MN_RE = re.compile(r"MN\s*[·.\*]?\s*m\b")
+_PPE_MASK_RE = re.compile(r"(?i)\b(?:arc[- ]?flash|ppe|protective|respirator|safety)\b")
+_CAT_A_RE = re.compile(
+    r"(?:Selectivity[ \t]+category[ \t]*[:：]?[ \t]*A\b|\bCategory[ \t]+A\b|选择性类别[ \t]*[:：]?[ \t]*A\b)(?![ \t]*[/、,])",
+    re.IGNORECASE,
+)
+_CAT_B_RE = re.compile(
+    r"(?:Selectivity[ \t]+category[ \t]*[:：]?[ \t]*B\b|选择性类别[ \t]*[:：]?[ \t]*B\b|\bCategory[ \t]+B\b)",
+    re.IGNORECASE,
+)
+_MODEL_HDR_RE = re.compile(r"^\s*(?:NX[AMF]\d|NM\d|NA\d)")
+_ST_RE = re.compile(r"\b(?:Isd|I_?sd|t_?sd|tsd)\b")
+_ICW_RE = re.compile(r"(?:\bI_?\{?cw\}?\b|\$I_\{cw\}\$)")
+_UNRESOLVED_SLOT_RE = re.compile(r"\{\{[^}]+\}\}")
+_TYPE_FB_RE = re.compile(r"\bType[ \t]+(?:F|B\+)\b", re.IGNORECASE)
+_HAS_60947_2_RE = re.compile(r"60947-2")
+_HAS_62423_RE = re.compile(r"62423|0664")
+_PAGE_LOC_RE = re.compile(r"^(P\d+):")
+_LINE_LOC_RE = re.compile(r"^Line\s+(\d+)$")
 
 
 def _clean_display(text: str) -> str:
     s = text.replace("**", "").replace("`", "").replace("\\|", "|")
-    s = re.sub(r"\*([^*]+)\*", r"\1", s)
-    return re.sub(r"\s+", " ", s).strip()
+    if "*" in s:
+        s = _ITALIC_RE.sub(r"\1", s)
+    return _WS_RE.sub(" ", s).strip()
 
 
-def _extract_backtick_tokens(cell: str) -> list[str]:
-    clean_cell = re.sub(r"\*\([^)]*\)\*", "", cell)
-    tokens = [t.strip().replace("\\|", "|") for t in re.findall(r"`([^`]+)`", clean_cell)]
-    return [t for t in tokens if t]
+def _extract_backtick_tokens(cell: str, *, is_regex: bool = False) -> list[str]:
+    clean_cell = _PAREN_NOTE_RE.sub("", cell)
+    if "`" in clean_cell:
+        tokens = [t.strip().replace("\\|", "|") for t in _BACKTICK_RE.findall(clean_cell)]
+        return [t for t in tokens if t]
+    plain = clean_cell.replace("\\|", "|").strip()
+    if not plain:
+        return []
+    if is_regex:
+        return [plain]
+    plain = _SKIP_NOTE_RE.sub("", plain).strip()
+    return [t.strip() for t in plain.split(",") if t.strip()]
 
 
 def _compile_en_pattern(token: str) -> str:
@@ -100,32 +128,11 @@ def load_rules_from_blacklist(md_path: Path | None = None) -> dict[str, list[tup
         "STD_CONCEPT_ZH": [],
         "STD_STATUTORY_ZH": [],
     }
-    section_num = 0
-    in_table = False
-    saw_sep = False
-
-    for raw_line in path.read_text(encoding="utf-8").splitlines():
-        s = raw_line.strip()
-        if s.startswith("## "):
-            m = re.match(r"##\s*(\d+)\.", s)
-            section_num = int(m.group(1)) if m else 0
-            in_table = False
-            saw_sep = False
+    for h2, _, cells in _common.iter_md_table_rows(path.read_text(encoding="utf-8")):
+        if len(cells) < 3:
             continue
-        if not s.startswith("|"):
-            in_table = False
-            saw_sep = False
-            continue
-        cells = _split_md_row(s)
-        if all(re.fullmatch(r":?-{2,}:?", c.replace(" ", "")) for c in cells if c):
-            saw_sep = True
-            continue
-        if not in_table:
-            in_table = True
-            continue
-        if not saw_sep or len(cells) < 3:
-            continue
-
+        m = _H2_NUM_RE.match(h2)
+        section_num = int(m.group(1)) if m else 0
         if section_num == 1:
             fix = _clean_display(cells[2])
             for tok in _extract_backtick_tokens(cells[0]):
@@ -139,7 +146,7 @@ def load_rules_from_blacklist(md_path: Path | None = None) -> dict[str, list[tup
         elif section_num == 3:
             rtype = _clean_display(cells[0])
             fix = _clean_display(cells[2])
-            for pat in _extract_backtick_tokens(cells[1]):
+            for pat in _extract_backtick_tokens(cells[1], is_regex=True):
                 if rtype == "STD_CONCEPT_ERROR":
                     rules["STD_CONCEPT_ZH"].append((pat, fix))
                 elif rtype == "GB_STATUTORY_ZH":
@@ -206,20 +213,18 @@ def _to_v(val_str: str, unit: str) -> float:
 
 
 def _scan_param_hard_errors(loc: str, txt: str, add_fn) -> None:
-    for m in re.finditer(r"\b\d+(?:\.\d+)?\s*kA\s*r\.m\.s\.?", txt, re.IGNORECASE):
-        add_fn(
-            loc,
-            "UNIT_CONVENTION",
-            m.group(0).strip(),
-            "IEC 60947-2:2024 uses bare kA (or kA RMS in Table 1 / Fig. K.2–K.6), never dotted r.m.s.",
-            txt,
-        )
+    if "r.m.s" in txt.lower():
+        for m in _RMS_DOT_RE.finditer(txt):
+            add_fn(
+                loc,
+                "UNIT_CONVENTION",
+                m.group(0).strip(),
+                "IEC 60947-2:2024 uses bare kA (or kA RMS in Table 1 / Fig. K.2–K.6), never dotted r.m.s.",
+                txt,
+            )
 
     # 1. Breaking / withstand / conditional short-circuit currents expressed in bare A instead of kA
-    for m in re.finditer(
-        r"\b(Icu1|Icu|Ics|Icw|Icm|Isu|Icc)\b(?![A-Za-z0-9_])[^;\n]{0,24}?(?:=|:|\s)\s*(\d+(?:\.\d+)?)\s*A(?![A-Za-z])",
-        txt,
-    ):
+    for m in _KA_UNIT_ERR_RE.finditer(txt):
         sym, val_s = m.group(1), m.group(2)
         val = float(val_s)
         if 1.0 <= val < 1000.0:
@@ -232,11 +237,7 @@ def _scan_param_hard_errors(loc: str, txt: str, add_fn) -> None:
             )
 
     # 2. Uimp unit drop (e.g. Uimp = 8 V) or extreme kV typo (e.g. Uimp = 8000 kV)
-    for m in re.finditer(
-        r"\bU_?\{?imp\}?\b(?![A-Za-z0-9_])[^;\n]{0,24}?(?:=|:|\s)\s*(\d+(?:\.\d+)?)\s*(k?V)\b",
-        txt,
-        re.IGNORECASE,
-    ):
+    for m in _UIMP_UNIT_ERR_RE.finditer(txt):
         val = float(m.group(1))
         unit = m.group(2)
         if (unit.upper() == "V" and val <= 25.0) or (unit.lower() == "kv" and val >= 1000.0):
@@ -249,10 +250,7 @@ def _scan_param_hard_errors(loc: str, txt: str, add_fn) -> None:
             )
 
     # 3. Ui / Ue expressed in kV with V-scale value (e.g. Ui = 1000 kV)
-    for m in re.finditer(
-        r"\b(Ui|Ue)\b(?![A-Za-z0-9_])[^;\n]{0,24}?(?:=|:|\s)\s*(\d+(?:\.\d+)?)\s*kV\b",
-        txt,
-    ):
+    for m in _UI_UE_KV_RE.finditer(txt):
         val = float(m.group(2))
         if val >= 100.0:
             add_fn(
@@ -265,40 +263,40 @@ def _scan_param_hard_errors(loc: str, txt: str, add_fn) -> None:
 
 
 def _scan_block_param_relations(items: list[tuple[str, str]], add_fn) -> None:
-    icu_pat = re.compile(r"\bIcu\b[^;\n]{0,20}?(?:=|:|\s)\s*(\d+(?:\.\d+)?)\s*(k?A)\b", re.IGNORECASE)
-    ics_pat = re.compile(r"\bIcs\b[^;\n]{0,20}?(?:=|:|\s)\s*(\d+(?:\.\d+)?)\s*(k?A)\b", re.IGNORECASE)
-    ui_pat = re.compile(r"\bUi\b[^;\n]{0,20}?(?:=|:|\s)\s*(\d+(?:\.\d+)?)\s*(k?V)\b", re.IGNORECASE)
-    ue_pat = re.compile(r"\bUe\b[^;\n]{0,20}?(?:=|:|\s)\s*(\d+(?:\.\d+)?)\s*(k?V)\b", re.IGNORECASE)
-
     for idx, (loc, txt) in enumerate(items):
-        win_blob = "\n".join(t for _, t in items[idx : min(len(items), idx + 3)])
-        m_icu = icu_pat.search(txt)
-        m_ics = ics_pat.search(win_blob)
-        if m_icu and m_ics:
-            icu_ka = _to_ka(m_icu.group(1), m_icu.group(2))
-            ics_ka = _to_ka(m_ics.group(1), m_ics.group(2))
-            if ics_ka > icu_ka > 0:
-                add_fn(
-                    loc,
-                    "PARAM_HARD_ERROR",
-                    f"Ics ({m_ics.group(1)} {m_ics.group(2)}) > Icu ({m_icu.group(1)} {m_icu.group(2)})",
-                    "Physical contradiction: Ics cannot exceed Icu (IEC 60947-2:2024 Cl. 5.3.6.2.4) — flag in Pending Verification List",
-                    txt,
-                )
+        win_blob: str | None = None
+        m_icu = _ICU_PAT.search(txt)
+        if m_icu:
+            win_blob = "\n".join(t for _, t in items[idx : min(len(items), idx + 3)])
+            m_ics = _ICS_PAT.search(win_blob)
+            if m_ics:
+                icu_ka = _to_ka(m_icu.group(1), m_icu.group(2))
+                ics_ka = _to_ka(m_ics.group(1), m_ics.group(2))
+                if ics_ka > icu_ka > 0:
+                    add_fn(
+                        loc,
+                        "PARAM_HARD_ERROR",
+                        f"Ics ({m_ics.group(1)} {m_ics.group(2)}) > Icu ({m_icu.group(1)} {m_icu.group(2)})",
+                        "Physical contradiction: Ics cannot exceed Icu (IEC 60947-2:2024 Cl. 5.3.6.2.4) — flag in Pending Verification List",
+                        txt,
+                    )
 
-        m_ui = ui_pat.search(txt)
-        m_ue = ue_pat.search(win_blob)
-        if m_ui and m_ue:
-            ui_v = _to_v(m_ui.group(1), m_ui.group(2))
-            ue_v = _to_v(m_ue.group(1), m_ue.group(2))
-            if 0 < ui_v < ue_v:
-                add_fn(
-                    loc,
-                    "PARAM_HARD_ERROR",
-                    f"Ui ({m_ui.group(1)} {m_ui.group(2)}) < Ue ({m_ue.group(1)} {m_ue.group(2)})",
-                    "Physical contradiction: rated insulation voltage Ui must be >= rated operational voltage Ue — flag in Pending Verification List",
-                    txt,
-                )
+        m_ui = _UI_PAT.search(txt)
+        if m_ui:
+            if win_blob is None:
+                win_blob = "\n".join(t for _, t in items[idx : min(len(items), idx + 3)])
+            m_ue = _UE_PAT.search(win_blob)
+            if m_ue:
+                ui_v = _to_v(m_ui.group(1), m_ui.group(2))
+                ue_v = _to_v(m_ue.group(1), m_ue.group(2))
+                if 0 < ui_v < ue_v:
+                    add_fn(
+                        loc,
+                        "PARAM_HARD_ERROR",
+                        f"Ui ({m_ui.group(1)} {m_ui.group(2)}) < Ue ({m_ue.group(1)} {m_ue.group(2)})",
+                        "Physical contradiction: rated insulation voltage Ui must be >= rated operational voltage Ue — flag in Pending Verification List",
+                        txt,
+                    )
 
 
 def scan_units(
@@ -321,60 +319,57 @@ def scan_units(
             "_full_line": line,
         })
 
-    pf_context_re = re.compile(r"(?i)power\s+factor|\bcos\s*[φϕ]?|功率因数")
-    torque_mn_re = re.compile(r"MN\s*[·.\*]?\s*m\b")
-    ppe_mask_re = re.compile(r"(?i)\b(?:arc[- ]?flash|ppe|protective|respirator|safety)\b")
-    cat_a_re = re.compile(
-        r"(?:Selectivity[ \t]+category[ \t]*[:：]?[ \t]*A\b|\bCategory[ \t]+A\b|选择性类别[ \t]*[:：]?[ \t]*A\b)(?![ \t]*[/、,])",
-        re.IGNORECASE,
-    )
-    cat_b_re = re.compile(
-        r"(?:Selectivity[ \t]+category[ \t]*[:：]?[ \t]*B\b|选择性类别[ \t]*[:：]?[ \t]*B\b|\bCategory[ \t]+B\b)",
-        re.IGNORECASE,
-    )
-    model_hdr_re = re.compile(r"^\s*(?:NX[AMF]\d|NM\d|NA\d)")
-    st_re = re.compile(r"\b(?:Isd|I_?sd|t_?sd|tsd)\b")
-    icw_re = re.compile(r"(?:\bI_?\{?cw\}?\b|\$I_\{cw\}\$)")
+    if mode == "en":
+        raw_bl = list(active_rules["BLACKLIST_COMMON"])
+        if dept in {"acb", "all"}:
+            raw_bl.extend(active_rules["BLACKLIST_ACB"])
+        if dept in {"mccb", "all"}:
+            raw_bl.extend(active_rules["BLACKLIST_MCCB"])
+        seen_bl_pats: set[str] = set()
+        bl_compiled: list[tuple[re.Pattern[str], str]] = []
+        for pat, fix in raw_bl:
+            if pat not in seen_bl_pats:
+                seen_bl_pats.add(pat)
+                bl_compiled.append((re.compile(pat, re.IGNORECASE), fix))
+
+        raw_comp = list(active_rules["COMPETITOR_RULES_COMMON"])
+        if dept in {"acb", "all"}:
+            raw_comp.extend(active_rules["COMPETITOR_RULES_ACB"])
+        comp_compiled = [(re.compile(c_pat), c_fix) for c_pat, c_fix in raw_comp]
+        zh_concept_compiled: list[tuple[re.Pattern[str], str]] = []
+        zh_statutory_compiled: list[tuple[re.Pattern[str], str]] = []
+    else:
+        bl_compiled = []
+        comp_compiled = []
+        zh_concept_compiled = [(re.compile(pat), fix) for pat, fix in active_rules["STD_CONCEPT_ZH"]]
+        zh_statutory_compiled = [(re.compile(pat), fix) for pat, fix in active_rules["STD_STATUTORY_ZH"]]
 
     blocks: dict[str, list[tuple[str, str]]] = {}
+    small_units = len(units) <= 40
     for loc, line in units:
-        m_page = re.match(r"^(P\d+):", loc)
+        m_page = _PAGE_LOC_RE.match(loc)
         if m_page:
             bkey = m_page.group(1)
-        elif len(units) <= 40:
+        elif small_units:
             bkey = "__all__"
         else:
-            m_line = re.match(r"^Line\s+(\d+)$", loc)
+            m_line = _LINE_LOC_RE.match(loc)
             bkey = f"__blk_{int(m_line.group(1)) // 12}" if m_line else loc
         blocks.setdefault(bkey, []).append((loc, line))
 
         if mode == "en":
-            raw_bl = list(active_rules["BLACKLIST_COMMON"])
-            if dept in {"acb", "all"}:
-                raw_bl.extend(active_rules["BLACKLIST_ACB"])
-            if dept in {"mccb", "all"}:
-                raw_bl.extend(active_rules["BLACKLIST_MCCB"])
-            bl: list[tuple[str, str]] = []
-            seen_bl_pats: set[str] = set()
-            for pat, fix in raw_bl:
-                if pat not in seen_bl_pats:
-                    seen_bl_pats.add(pat)
-                    bl.append((pat, fix))
-            for pat, fix in bl:
-                for m in re.finditer(pat, line, re.IGNORECASE):
-                    if m.group(0).lower() == "face mask" and ppe_mask_re.search(line):
+            for pat_re, fix in bl_compiled:
+                for m in pat_re.finditer(line):
+                    if m.group(0).lower() == "face mask" and _PPE_MASK_RE.search(line):
                         continue
                     add(loc, "BLACKLIST_CHINGLISH_UL", m.group(0), fix, line)
 
-            comp_rules = list(active_rules["COMPETITOR_RULES_COMMON"])
-            if dept in {"acb", "all"}:
-                comp_rules.extend(active_rules["COMPETITOR_RULES_ACB"])
-            for c_pat, c_fix in comp_rules:
-                for m in re.finditer(c_pat, line):
+            for comp_re, c_fix in comp_compiled:
+                for m in comp_re.finditer(line):
                     tok = m.group(0)
-                    if "(PF)" in tok.upper() and pf_context_re.search(line):
+                    if "(PF)" in tok.upper() and _PF_CONTEXT_RE.search(line):
                         continue
-                    if tok == "MN" and torque_mn_re.search(line[max(0, m.start()) : min(len(line), m.end() + 6)]):
+                    if tok == "MN" and _TORQUE_MN_RE.search(line[max(0, m.start()) : min(len(line), m.end() + 6)]):
                         continue
                     add(loc, "COMPETITOR_CODE", tok, c_fix, line)
 
@@ -383,36 +378,36 @@ def scan_units(
                 if not any(tag in window for tag in ED5_GUARD_TAGS):
                     add(loc, "OBSOLETE_CLAUSE_ED5", m.group(0), "Use IEC 60947-2:2024 Ed. 6.0 clause numbers", line)
         else:
-            for pat, fix in active_rules["STD_CONCEPT_ZH"]:
-                for m in re.finditer(pat, line):
+            for pat_re, fix in zh_concept_compiled:
+                for m in pat_re.finditer(line):
                     add(loc, "STD_CONCEPT_ERROR", m.group(0), fix, line)
-            for pat, fix in active_rules["STD_STATUTORY_ZH"]:
-                for m in re.finditer(pat, line):
+            for pat_re, fix in zh_statutory_compiled:
+                for m in pat_re.finditer(line):
                     add(loc, "GB_STATUTORY_ZH", m.group(0), fix, line)
 
         _scan_param_hard_errors(loc, line, add)
 
-        for m in re.finditer(r"\{\{[^}]+\}\}", line):
-            add(loc, "UNRESOLVED_SLOT", m.group(0), "Resolve value slot from datasheet or rewrite qualitatively", line)
+        if "{{" in line:
+            for m in _UNRESOLVED_SLOT_RE.finditer(line):
+                add(loc, "UNRESOLVED_SLOT", m.group(0), "Resolve value slot from datasheet or rewrite qualitatively", line)
 
-    type_fb_re = re.compile(r"\bType[ \t]+(?:F|B\+)\b", re.IGNORECASE)
     for items in blocks.values():
         _scan_block_param_relations(items, add)
         for idx, (loc, txt) in enumerate(items):
-            m_a = cat_a_re.search(txt)
+            m_a = _CAT_A_RE.search(txt)
             if m_a:
                 win_lines = []
-                if idx > 0 and not cat_b_re.search(items[idx - 1][1]):
+                if idx > 0 and not _CAT_B_RE.search(items[idx - 1][1]):
                     win_lines.append(items[idx - 1][1])
                 win_lines.append(txt)
                 for fwd in range(idx + 1, min(len(items), idx + 4)):
                     ntxt = items[fwd][1]
-                    if cat_b_re.search(ntxt) or model_hdr_re.search(ntxt):
+                    if _CAT_B_RE.search(ntxt) or _MODEL_HDR_RE.search(ntxt):
                         break
                     win_lines.append(ntxt)
                 win_blob = "\n".join(win_lines)
-                m_st = st_re.search(win_blob)
-                if m_st and not icw_re.search(win_blob):
+                m_st = _ST_RE.search(win_blob)
+                if m_st and not _ICW_RE.search(win_blob):
                     add(
                         loc,
                         "TECH_CONTRADICTION",
@@ -421,11 +416,11 @@ def scan_units(
                         txt,
                     )
 
-            m_fb = type_fb_re.search(txt)
+            m_fb = _TYPE_FB_RE.search(txt)
             if m_fb:
                 lo, hi = max(0, idx - 2), min(len(items), idx + 3)
                 local_blob = "\n".join(t for _, t in items[lo:hi])
-                if re.search(r"60947-2", local_blob) and not re.search(r"62423|0664", local_blob):
+                if _HAS_60947_2_RE.search(local_blob) and not _HAS_62423_RE.search(local_blob):
                     add(
                         loc,
                         "TECH_CONTRADICTION",
@@ -438,35 +433,6 @@ def scan_units(
 
 def strip_internal_fields(findings: list[dict]) -> list[dict]:
     return [{k: v for k, v in f.items() if not k.startswith("_")} for f in findings]
-
-
-def build_chunks(units: list[tuple[str, str]], chunk_size: int) -> list[list[tuple[str, str]]]:
-    if chunk_size <= 0 or not units:
-        return [units] if units else []
-    return [units[i:i + chunk_size] for i in range(0, len(units), chunk_size)]
-
-
-def format_report_md(loaded: dict, findings: list[dict]) -> str:
-    high = [f for f in findings if f["severity"] == "HIGH"]
-    med = [f for f in findings if f["severity"] != "HIGH"]
-    lines = [
-        "### Translation Lint Summary",
-        "| Total units | Scanned | HIGH hits | MEDIUM hits |",
-        "| :--- | :--- | :--- | :--- |",
-        f"| {loaded['total']} | {loaded['scanned']} | {len(high)} | {len(med)} |",
-        "",
-        "### HIGH-Severity Findings (Verbatim, up to 60 rows)",
-        "| Location | Category | Quoted Match | Unique Statutory Fix |",
-        "| :--- | :--- | :--- | :--- |",
-    ]
-    if high:
-        for f in high[:60]:
-            m_clean = f["match"].replace("|", "\\|")
-            fix_clean = f["fix"].replace("|", "\\|")
-            lines.append(f"| `{f['location']}` | `{f['category']}` | `{m_clean}` | {fix_clean} |")
-    else:
-        lines.append("| — | — | None | — |")
-    return "\n".join(lines)
 
 
 def run_self_test() -> int:
@@ -554,17 +520,7 @@ def run_self_test() -> int:
 
 
 def _maybe_auto_sync_terms() -> None:
-    sync_path = SKILL_ROOT / "scripts" / "sync_terms.py"
-    if not sync_path.is_file():
-        return
-    try:
-        spec = importlib.util.spec_from_file_location("_chint_sync_terms", str(sync_path))
-        if spec and spec.loader:
-            mod = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(mod)
-            mod.ensure_synced()
-    except Exception:
-        pass
+    _common.maybe_auto_sync_terms(SKILL_ROOT)
 
 
 def main() -> int:
@@ -574,10 +530,6 @@ def main() -> int:
     parser.add_argument("--dept", choices=["acb", "mccb", "all"], default="all")
     parser.add_argument("--mode", choices=["en", "zh"], default="en")
     parser.add_argument("--json", action="store_true", help="Output structured JSON")
-    parser.add_argument("--report-md", action="store_true", help="Output deduplicated Markdown report")
-    parser.add_argument("--chunk-size", type=int, default=0, help="Split units into chunks of N non-empty lines")
-    parser.add_argument("--chunk-index", type=int, default=0, help="Inspect 1-based chunk K only")
-    parser.add_argument("--chunks-info", action="store_true", help="Print chunk manifest with per-chunk hit counts")
     parser.add_argument("--exit-zero", action="store_true", help="Exit 0 even when findings exist")
     parser.add_argument("--self-test", action="store_true", help="Run built-in verification suite")
     args = parser.parse_args()
@@ -593,41 +545,7 @@ def main() -> int:
         units = loaded["units"]
         rules = load_rules_from_blacklist()
 
-        if args.chunks_info:
-            csize = args.chunk_size if args.chunk_size > 0 else 50
-            chunks = build_chunks(units, csize)
-            manifest_chunks = []
-            for idx, ch in enumerate(chunks, 1):
-                cf = scan_units(ch, args.dept, args.mode, rules)
-                manifest_chunks.append({
-                    "index": idx,
-                    "start_location": ch[0][0],
-                    "end_location": ch[-1][0],
-                    "unit_count": len(ch),
-                    "high_hits": sum(1 for f in cf if f["severity"] == "HIGH"),
-                    "medium_hits": sum(1 for f in cf if f["severity"] != "HIGH"),
-                })
-            manifest = {
-                "source": loaded["source"],
-                "total_units": len(units),
-                "chunk_size": csize,
-                "total_chunks": len(chunks),
-                "chunks": manifest_chunks,
-            }
-            print(json.dumps(manifest, ensure_ascii=False, indent=2) if args.json else f"Total units: {manifest['total_units']} | Chunks: {manifest['total_chunks']}")
-            return 0
-
-        active_units = units
-        chunk_meta = None
-        if args.chunk_index > 0:
-            csize = args.chunk_size if args.chunk_size > 0 else 50
-            chunks = build_chunks(units, csize)
-            if args.chunk_index > len(chunks):
-                raise ValueError(f"--chunk-index {args.chunk_index} out of range 1..{len(chunks)}")
-            active_units = chunks[args.chunk_index - 1]
-            chunk_meta = {"index": args.chunk_index, "total_chunks": len(chunks), "unit_count": len(active_units)}
-
-        findings = scan_units(active_units, args.dept, args.mode, rules)
+        findings = scan_units(units, args.dept, args.mode, rules)
         clean_findings = strip_internal_fields(findings)
         report = {
             "source": loaded["source"],
@@ -640,13 +558,9 @@ def main() -> int:
             "medium_count": sum(1 for f in clean_findings if f["severity"] != "HIGH"),
             "findings": clean_findings,
         }
-        if chunk_meta:
-            report["chunk"] = chunk_meta
 
         if args.json:
             print(json.dumps(report, ensure_ascii=False, indent=2))
-        elif args.report_md:
-            print(format_report_md(loaded, clean_findings))
         else:
             print(f"Scanned {report['scanned_units']}/{report['total_units']} units | findings={report['finding_count']} (HIGH={report['high_count']}, MEDIUM={report['medium_count']})")
             for f in clean_findings:

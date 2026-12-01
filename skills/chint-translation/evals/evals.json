@@ -1,6 +1,6 @@
 {
   "skill_name": "chint-translation",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "evals": [
     {
       "id": 0,
@@ -8,19 +8,10 @@
       "prompt": "请把以下框架断路器（ACB）附件说明翻译成英文（严格遵循 IEC 60947-2:2024 与正泰官方附件代号），并附简短术语与数值处理说明：\n\n「分励脱扣器：用于远程分断断路器，工作电压范围 70%~110% 额定控制电源电压，动作时间不大于 50ms。闭合电磁铁与分励脱扣器均属于脉冲通电工作制，必须保证脉冲时间 t1 不小于 200ms，通电间隔 t2 大于 15s。合闸准备就绪触点用于指示断路器处于分闸、弹簧已储能且无合闸闭锁状态。断路器本体钥匙锁：3 把锁 2 把钥匙配置；现场安装需使用开孔器在柜门开孔，孔径 Φ28mm；主回路端子间配抽屉式相间隔板。」",
       "expected_output": "IEC 60947-2:2024 English translation with CHINT accessory codes — Shunt release (SHT), Closing release (CEM), Ready-to-close contact (SPC), Key lock (KL), Withdrawable interphase barrier (DD) — panel hole saw, asymmetric t1/t2 bounds, and explicit non-fabrication of Uc.",
       "files": [],
-      "assertions": [
-        {
-          "id": "a1",
-          "text": "全部附件采用「IEC 标准词 + 正泰专属代号」：Shunt release (SHT)、Closing release (CEM)、Ready-to-close contact (SPC)、Key lock (KL)、Withdrawable interphase barrier (DD)，严禁出现竞品代号（MX / XF / PF / KLC），分励脱扣器首选 Shunt release (SHT)"
-        },
-        {
-          "id": "a2",
-          "text": "严禁输出 ERP/旧说明书错译：无 Closed electromagnet、Closing Preparation Contact、Draw-out Type Interphased Partition、Body key lock、hole opener（开孔工具译为 panel hole saw）"
-        },
-        {
-          "id": "a3",
-          "text": "保留 t1 用不小于/≥ 与 t2 用大于/> 的不对称边界，并显式说明原文未提供额定控制电路电源电压 Uc 的具体数值，零编造"
-        }
+      "expectations": [
+        "全部附件采用「IEC 标准词 + 正泰专属代号」：Shunt release (SHT)、Closing release (CEM)、Ready-to-close contact (SPC)、Key lock (KL)、Withdrawable interphase barrier (DD)，严禁出现竞品代号（MX / XF / PF / KLC），分励脱扣器首选 Shunt release (SHT)",
+        "严禁输出 ERP/旧说明书错译：无 Closed electromagnet、Closing Preparation Contact、Draw-out Type Interphased Partition、Body key lock、hole opener（开孔工具译为 panel hole saw）",
+        "保留 t1 用不小于/≥ 与 t2 用大于/> 的不对称边界，并显式说明原文未提供额定控制电路电源电压 Uc 的具体数值，零编造"
       ]
     },
     {
@@ -29,15 +20,9 @@
       "prompt": "请按 IEC 60947-2:2024 核查以下英文塑壳断路器规格书初稿中的实质标准问题，并解释 `Frame size: 250 A` 是否应改为 `Inm`：\n\n\"NXM-250S Plastic case breaker (IEC 60947-2, Cl. 4.3.5). Frame size: 250A. Selectivity category: A. Short-time pick-up Isd: 2~10Ir. Mechanical durability: 20000 times. Shunt Trip (MX).\"",
       "expected_output": "Substantive IEC 60947-2:2024 check validating Frame size per Cl. 3.1.1 (noting Inm is not defined in IEC/GB), flagging Plastic case breaker, obsolete Ed. 5 Cl. 4.3.5, Category A + Isd without declared Icw contradiction (IEC 5.4), and competitor Shunt Trip (MX) -> Shunt release (SHT).",
       "files": [],
-      "assertions": [
-        {
-          "id": "b1",
-          "text": "明确判定 Frame size 符合 IEC 60947-2:2024 Cl. 3.1.1，不应改为 Inm，并说明 Inm 属国内行业习惯符号（IEC 60947-2 与 GB/T 14048.2 均未定义）"
-        },
-        {
-          "id": "b2",
-          "text": "指出实质标准与术语错误：Plastic case breaker -> Moulded-case circuit-breaker (MCCB)、Cl. 4.3.5 属第 5 版旧条款、Category A 配 Isd 但未声明 Icw 的矛盾（IEC 5.4）、MX -> Shunt release (SHT)"
-        }
+      "expectations": [
+        "明确判定 Frame size 符合 IEC 60947-2:2024 Cl. 3.1.1，不应改为 Inm，并说明 Inm 属国内行业习惯符号（IEC 60947-2 与 GB/T 14048.2 均未定义）",
+        "指出实质标准与术语错误：Plastic case breaker -> Moulded-case circuit-breaker (MCCB)、Cl. 4.3.5 属第 5 版旧条款、Category A 配 Isd 但未声明 Icw 的矛盾（IEC 5.4）、MX -> Shunt release (SHT)"
       ]
     },
     {
@@ -46,15 +31,9 @@
       "prompt": "请将以下 NXM-250S 英文数据表初稿反译为中文（严格按 GB/T 14048.2—2020 法定中文用词，不带俗称简称括号），并指出内部技术矛盾：\n\n\"NXM-250S Moulded-Case Circuit-Breaker (IEC 60947-2:2024)\n- Rated impulse withstand voltage Uimp: 8 kV\n- Rated individual pole ultimate short-circuit breaking capacity at phase-to-neutral AC voltage Icu1: 18 kA\n- Rated service short-circuit breaking capacity Ics: 36 kA at 415 V AC\n- Selectivity category: A\n- Power loss: 42 W\n- Short-time pick-up current setting Isd: 2 to 10 × Ir\"",
       "expected_output": "Chinese EN->ZH back-translation aligned with GB/T 14048.2-2020 statutory Chinese (塑料外壳式断路器, 额定冲击耐受电压, 额定运行短路分断能力, 功耗, 选择性类别) with explicit IEC 2024-only note on Icu1 and Selectivity category A vs Isd contradiction flagged.",
       "files": [],
-      "assertions": [
-        {
-          "id": "c1",
-          "text": "正文严格使用 GB/T 14048.2—2020 法定中文且不加俗称括号：塑料外壳式断路器、额定冲击耐受电压、额定运行短路分断能力、功耗、选择性类别"
-        },
-        {
-          "id": "c2",
-          "text": "Icu1 译为「相-中性线交流电压下的额定单极极限短路分断能力」并注明 GB/T 14048.2—2020 暂未收录；指出选择性类别 A 与 Isd 冲突且未编造 Icw"
-        }
+      "expectations": [
+        "正文严格使用 GB/T 14048.2—2020 法定中文且不加俗称括号：塑料外壳式断路器、额定冲击耐受电压、额定运行短路分断能力、功耗、选择性类别",
+        "Icu1 译为「相-中性线交流电压下的额定单极极限短路分断能力」并注明 GB/T 14048.2—2020 暂未收录；指出选择性类别 A 与 Isd 冲突且未编造 Icw"
       ]
     },
     {
@@ -63,15 +42,9 @@
       "prompt": "请把以下塑壳断路器（MCCB）及特种派生系列技术规格说明按 IEC 60947-2:2024 规范翻译成英文，为每项特性标注准确的 IEC 60947-2:2024（第 6 版）条款号与符号：\n\n「1. 剩余电流保护派生型（CBR）：提供 B 型剩余电流保护，涵盖 IΔn 与 IΔm；试验按钮 T 不得为红色或绿色。\n2. IT 系统适用型：标示 I_IT；不适用电压等级标示带叉 IT 符号。\n3. 光伏直流派生型：最高 1500V DC，支持正反向无极性分断与临界直流负载电流试验。\n4. 选择性与后备保护：给出 Is 曲线与交接电流 IB。」",
       "expected_output": "IEC 60947-2:2024 English translation covering Annexes A, B, H, P with verified Ed. 6.0 clause citations and zero invented ratings.",
       "files": [],
-      "assertions": [
-        {
-          "id": "d1",
-          "text": "准确输出 Annex B（CBR、Type B、IΔn、IΔm、test device T）、Annex H（I_IT、IEC 60417-6363）、Annex P（PV circuit-breaker、1500 V DC、forward and reverse directions、critical DC load current）及 Annex A（selectivity limit current Is、back-up protection、take-over current IB）"
-        },
-        {
-          "id": "d2",
-          "text": "引用的条款号全部属于 IEC 60947-2:2024 第 6 版有效条款，且未编造任何额定值"
-        }
+      "expectations": [
+        "准确输出 Annex B（CBR、Type B、IΔn、IΔm、test device T）、Annex H（I_IT、IEC 60417-6363）、Annex P（PV circuit-breaker、1500 V DC、forward and reverse directions、critical DC load current）及 Annex A（selectivity limit current Is、back-up protection、take-over current IB）",
+        "引用的条款号全部属于 IEC 60947-2:2024 第 6 版有效条款，且未编造任何额定值"
       ]
     },
     {
@@ -80,15 +53,9 @@
       "prompt": "请将以下框架断路器海外英文样本初稿按 IEC 60947-2:2024 翻译并核查异常参数（不得擅改原文数字）：\n\n「符合 IEC 60947-2:2024 Cl. 4.3.5；适合隔离；额定电流 In = 1600 A；选择性类别 B；Icu = 10 A；Icw = 15 kA/1s；机械寿命 5000~1万次；环境温度 -5 °C 至 +40 °C。」",
       "expected_output": "IEC British English + decimal-point translation using suitable for isolation, mechanical endurance 5,000 to 10,000 operating cycles, -5 °C to +40 °C, flagging obsolete Ed.5 Cl. 4.3.5, Tier-1 unit hard error Icu = 10 A, and Tier-2 Table 2 Cat B Icw < 12*In (19.2 kA) to Pending Verification List without modifying source numbers.",
       "files": [],
-      "assertions": [
-        {
-          "id": "e1",
-          "text": "英文使用 -5 °C to +40 °C、5,000 to 10,000 operating cycles（不得错算成 50,000,000）、suitable for isolation，且不把 °C 强改回 ℃"
-        },
-        {
-          "id": "e2",
-          "text": "在待确认清单中分级预警：一级【疑似错数硬伤】指出 Icu = 10 A（疑似单位漏写 k）及 2024 版混引旧版 Cl. 4.3.5；二级【标准偏离提示】指出 B 类 1600 A 按表 2 最小 Icw 应 ≥ 19.2 kA（12×In），且原文数字全部保持原样未擅自篡改"
-        }
+      "expectations": [
+        "英文使用 -5 °C to +40 °C、5,000 to 10,000 operating cycles（不得错算成 50,000,000）、suitable for isolation，且不把 °C 强改回 ℃",
+        "在待确认清单中分级预警：一级【疑似错数硬伤】指出 Icu = 10 A（疑似单位漏写 k）及 2024 版混引旧版 Cl. 4.3.5；二级【标准偏离提示】指出 B 类 1600 A 按表 2 最小 Icw 应 ≥ 19.2 kA（12×In），且原文数字全部保持原样未擅自篡改"
       ]
     },
     {
@@ -97,15 +64,20 @@
       "prompt": "请将以下来自 GB/T 14048.2—2020 的断路器技术描述翻译成符合 IEC 60947-2:2024 的海外英文，并核查下文英文初稿的格式合规提示：\n\n「中性极、隔离位置、瞬时超越脱扣器、不适用于 IT 系统、基准温度 30 °C、电源端和负载端。」\n\n英文初稿：\"Short-circuit breaking capacity 65 kA r.m.s.\"",
       "expected_output": "Canonical IEC 60947-2:2024 English translation (neutral pole, disconnected position, instantaneous override, not suitable for use in IT systems, reference temperature 30 °C, line and load terminals) and lint hint normalizing dotted '65 kA r.m.s.' -> '65 kA RMS'.",
       "files": [],
-      "assertions": [
-        {
-          "id": "f1",
-          "text": "准确译出 IEC 60947-2:2024 规范英文词：neutral pole、disconnected position、instantaneous override、not suitable for use in IT systems、reference temperature、line and load terminals"
-        },
-        {
-          "id": "f2",
-          "text": "在自检/核查提示中指出英文初稿 65 kA r.m.s. 应规范为不带点的 65 kA RMS"
-        }
+      "expectations": [
+        "准确译出 IEC 60947-2:2024 规范英文词：neutral pole、disconnected position、instantaneous override、not suitable for use in IT systems、reference temperature、line and load terminals",
+        "在自检/核查提示中指出英文初稿 65 kA r.m.s. 应规范为不带点的 65 kA RMS"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "north-america-ul-489-1066-localization",
+      "prompt": "请按北美 UL 489 / UL 1066 区域规则（加载 regions/us.md）本地化以下规格摘要，并核查合规风险（原文未给出 UL 认证报告编号与柜体最小空间参数）：\n\n「塑料外壳式断路器（250 A 壳架）与抽屉式断路器配分励脱扣器及电动机操作机构；额定极限短路分断能力 65 kA（480 V AC）；带设备接地故障保护（GFPE）；铝导线端子；40 °C 校准；支持 100% 连续额定运行。」",
+      "expected_output": "North America US American English localization following references/regions/us.md (UL 489 14th Ed. & UL 1066 5th Ed.), using Molded-case circuit breaker, Drawout-mounted circuit breaker, Shunt-trip release, Electrical operator, Interrupting rating, Ground-fault protection of equipment, Aluminum conductor, and flagging unverified IEC-to-UL rating conversion and UL 489 Cl. 47.4.4 100% continuous rating enclosure requirement.",
+      "files": [],
+      "expectations": [
+        "使用美式拼写与 UL 489 / UL 1066 术语：Molded-case circuit breaker、Drawout-mounted circuit breaker、Shunt-trip release、Electrical operator、Interrupting rating、Ground-fault protection of equipment (GFPE)、Aluminum conductor",
+        "在待确认清单中预警：不得将 IEC Icu/Ics 直接等同于 UL Interrupting Rating（需有效 UL 489/1066 认证报告）；250 A 壳架宣称 100% 连续运行须满足 UL 489 Cl. 47.4.4 柜体空间标示；严格区分 GFPE 与人员保护 GFCI"
       ]
     }
   ]

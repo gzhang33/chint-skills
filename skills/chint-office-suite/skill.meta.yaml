@@ -1,12 +1,17 @@
 name: chint-office-suite
-version: 1.0.1
-description: "Extract structured text and visual-page maps from .pdf/.docx/.xlsx, write non-destructive PDF review annotations, or route generic office authoring — standalone or when another skill calls it."
-author: CHINT Overseas PM Team
+version: 2.0.0
+description: "Unified CHINT document workbench for creation, editing, structured extraction, proofreading/compliance auditing (L1/L2/L3+IEC), CHINT 2026 VI PowerPoint deck generation/editing, and non-destructive 3-tier PDF annotation across .pptx, .pdf, .docx/.doc, .xlsx/.xlsm/.xls, .md, and .txt."
+author: CHINT PM Team
 tags:
   - office
+  - document
+  - pptx
   - pdf
   - docx
   - xlsx
-  - annotation
-  - catalogue
+  - markdown
+  - proofreading
+  - audit
+  - pdf-annotation
   - extraction
+  - chint

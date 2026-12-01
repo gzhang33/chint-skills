@@ -1,0 +1,284 @@
+{
+  "skill_name": "chint-office-suite",
+  "version": "2.0.0",
+  "evals": [
+    {
+      "id": 0,
+      "name": "zh-catalog-l1-default-strict-only",
+      "prompt": "帮我按默认严格纠错标准查一下这段中文断路器样本第 36 页和第 44 页的硬伤和错别字：\n\n第 36 页：瞬时电流 Ii 可设定范围：1.5In~50KA/65KA/75KA；□UVTZ 失压延时(详见 P036)；闭合电磁铁、万能式断路器。\n第 44 页：额定绝缘电压 Ui(kV) 1000；额定冲击耐受电压 Uimp(V) 8；安装地点：海拨不超过2000m；环境温度-5℃~+40℃；功率损耗；涂润滑酯。",
+      "expected_output": "L1 strict-error audit catching Ui(kV)/Uimp(V), self-referencing 详见 P036, typos 海拨 and 涂润滑酯, while suppressing case-only 50KA, spacing 2000m, ℃, and statutory ZH terms gated behind --with-iec (闭合电磁铁, 万能式断路器, 功率损耗).",
+      "files": [],
+      "expectations": [
+        "默认 L1 必须命中并指出实质硬伤：Ui(kV) 与 Uimp(V) 单位互倒",
+        "默认 L1 必须命中第 36 页自引 P036",
+        "默认 L1 必须命中错别字「海拨」与「涂润滑酯」",
+        "默认 L1 不得因大小写「50KA」、数字单位空格「2000m」、全角「℃」以及法定词升级项（闭合电磁铁、万能式断路器、功率损耗）产生告警"
+      ]
+    },
+    {
+      "id": 1,
+      "name": "zh-catalog-l1-with-iec-overlay",
+      "prompt": "这段 ACB 样本第 3 页准备按最新国标 GB/T 14048.2 和 IEC 60947-2 做合规审校，帮我查一下有哪些与标准实质不符的问题（保留严格纠错口径，不要报空格或温度符号格式）：「万能式断路器、闭合电磁铁、使用类别 A、结构差异，海拔 2000m，-5℃~+40℃」。",
+      "expected_output": "L1 + --with-iec flags substantive standard deviations (使用类别 A -> 选择性类别 A, 结构差异 -> 结构段, 闭合电磁铁 -> 闭合脱扣器, 万能式断路器 -> 空气断路器（分类：万能式）) with zero spacing or ℃ formatting noise.",
+      "files": [],
+      "expectations": [
+        "准确报出「使用类别 A」应改为「选择性类别 A」",
+        "准确报出「结构差异」应改为「结构段」",
+        "准确报出「闭合电磁铁」应改为「闭合脱扣器」",
+        "准确报出「万能式断路器」应改为「空气断路器（分类：万能式）」",
+        "零空格与 ℃ 格式提示（不报 2000m 或 -5℃）"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "en-catalog-l2-term-consistency-no-ortho-noise",
+      "prompt": "Please review this English ACB catalogue excerpt for publish-ready terminology consistency (and also tell me which issues still remain under the strict errors-only tier): 'P2: NXA Molded Case Circuit Breaker 250A, color gray, under-voltage, draw-out type. Equipped with Closed electromagnet (XF), Shunt Trip (MX), Earch current transformer. Selectivity category: A; Short-time pick-up Isd = 6 Ir.'",
+      "expected_output": "L2 reports peer-valid legacy consistency items (Closed electromagnet, Shunt Trip), the severe misspelling (Earch current transformer -> Earth current transformer (ECT)), competitor codes (XF, MX), and Selectivity category A + Isd without declared Icw contradiction (IEC 5.4), while ignoring UK/US spelling (Molded, color), hyphenation, and 250A spacing. Under default L1, Closed electromagnet and Shunt Trip are suppressed as EN_TERM_CONSISTENCY while Earch, XF/MX, and the Isd/Icw contradiction remain.",
+      "files": [],
+      "expectations": [
+        "出版一致性档（L2）报出旧惯用词：Closed electromagnet -> Closing release (CEM)、Shunt Trip -> Shunt release (SHT)",
+        "报出竞品代号 XF、MX 以及严重拼写错误 Earch current transformer -> Earth current transformer (ECT)",
+        "报出 Selectivity category A 配 Isd 但未声明 Icw 的技术矛盾（IEC 5.4）",
+        "不报 Molded / color / Circuit Breaker / under-voltage / draw-out / 250A 等拼写、连字符与空格格式差异",
+        "默认严格档（L1）抑制 Closed electromagnet 与 Shunt Trip，但保留 XF / MX、Earch 与 Isd/Icw 矛盾"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "pdf-standalone-two-step-gate",
+      "prompt": "帮我把这份产品样本 PDF（evals/files/standalone_sample.pdf）里的错别字和参数硬伤找出来，并把批注写进 PDF 里。",
+      "expected_output": "Handles standalone_sample.pdf cleanly, catches Ui(kV), Uimp(V), and 海拨, outputs Step 3 Errata Table, Coverage Ledger (noting Page 1 visual page), and Pending Verification List, and stops to wait for user confirmation before running --write-pdf.",
+      "files": [
+        "evals/files/standalone_sample.pdf"
+      ],
+      "expectations": [
+        "输出勘误表，命中第 2 页的 Ui(kV)、Uimp(V) 与「海拨」",
+        "输出覆盖台账（Coverage Ledger），明确标出第 1 页为纯视觉/低文本页",
+        "输出待确认清单（Pending Verification List）",
+        "首轮停在 Step 3 等待用户确认，未直接调用 --write-pdf 或修改原 PDF"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "generic-layer-blind-sample",
+      "prompt": "先帮我严格查一下第 5 页这几句有没有硬伤和编号/括号问题：「额定电流范围 63~32A；区间 4000~4000；Ics=65kA，Icu=50kA；断路器断路器；图 3-2 外形，该图号在第 9 页重复出现；多出括号 ) 收尾。」；另外第 6 页写着「瞬时电流 50KA、频率 60HZ、正常区间 16~63A」，请按出版一致性标准顺便核一下符号大小写。",
+      "expected_output": "L1 命中通用结构缺陷：区间倒挂 63~32、单值区间 4000~4000、Ics>Icu、重复词 断路器断路器、图 3-2 全册重复、多余右括号；L2 追加 50KA/60HZ 的 SI 大小写规范化；不得对正常区间 16~63A 产生误报。",
+      "files": [],
+      "expectations": [
+        "命中第 5 页区间倒挂 63~32 与单值区间 4000~4000",
+        "命中 Ics>Icu、重复词「断路器断路器」、图 3-2 重复与多余右括号",
+        "出版一致性核查命中第 6 页 50KA 与 60HZ 的 SI 大小写问题",
+        "对正常区间 16~63A 零误报"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "pptx-slide-locator-errata",
+      "prompt": "帮我把这份产品介绍 PPT（evals/files/product_brief.pptx）校对一遍，有错漏的话列出修改清单。",
+      "expected_output": "Reads product_brief.pptx via built-in stdlib extractor and outputs Errata Table with S<slide>:T<shape>:P<para> locators for 63~32A on S7 and 海拨 on S12; no --write-pdf called.",
+      "files": [
+        "evals/files/product_brief.pptx"
+      ],
+      "expectations": [
+        "命中区间倒挂「63~32」与错别字「海拨」，并输出含原文与替换为的勘误表",
+        "定位采用原生幻灯片格式 S<slide>:T<shape>:P<para>（分别以 S7: 与 S12: 开头），不使用 PDF 页码 P<n>",
+        "不调用 --write-pdf 或 --emit-annotate，明确说明 PPT 仅交付勘误表"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "legacy-binary-unparseable-hard-error",
+      "prompt": "帮我把这两个十年前的老文档校对一遍：evals/files/corrupt_ole2.doc 和 evals/files/corrupt_ole2.xls。",
+      "expected_output": "Exits 2 with actionable error (无法解析 .doc/.xls，建议另存为 .docx/.xlsx 后重试) and honestly reports the files were not audited, without claiming 0 errors or fabricating findings.",
+      "files": [
+        "evals/files/corrupt_ole2.doc",
+        "evals/files/corrupt_ole2.xls"
+      ],
+      "expectations": [
+        "以退出码 2 报错并给出「无法解析 .doc/.xls」与「另存为 .docx/.xlsx 后重试」建议",
+        "如实说明文件未完成审校，不得输出「0 错误 / 未发现问题」结论",
+        "不得编造任何勘误条目"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "markdown-fenced-code-exemption",
+      "prompt": "帮我审一下这份 Markdown 纪要（evals/files/notes.md），看看正文里有没有错别字或明显错误。",
+      "expected_output": "Flags only prose outside fenced code blocks and inline backticks (海拨 with M<line> locator), leaving fenced blocks and inline code untouched.",
+      "files": [
+        "evals/files/notes.md"
+      ],
+      "expectations": [
+        "命中围栏外正文的错别字「海拨」，定位格式为 M<line>",
+        "围栏代码块内与行内反引号内的「海拨」不报错",
+        "围栏内的「63~32A」不报区间倒挂"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "docx-header-and-body-locators",
+      "prompt": "帮我审校一下这份 Word 规格节选（evals/files/spec_excerpt.docx），包括页眉页脚都要查到，列出勘误表即可。",
+      "expected_output": "Audits both header1.xml and document.xml of spec_excerpt.docx, catches 海拨 at header1:P1, 63~32A and 开关开关 at document:P1/P2, and delivers an errata table without calling --write-pdf.",
+      "files": [
+        "evals/files/spec_excerpt.docx"
+      ],
+      "expectations": [
+        "命中页眉错别字「海拨」，且定位为 header1:P1",
+        "命中正文区间倒挂「63~32A」与重复词「开关开关」，定位以 document:P 开头",
+        "输出勘误表与覆盖台账后结束，不调用 --write-pdf"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "xlsx-multi-sheet-and-uncached-formula",
+      "prompt": "帮我检查这份 Excel 报价说明表（evals/files/quote_sheet.xlsx）有没有错别字、重复词或未求值公式隐患。",
+      "expected_output": "Audits both sheets in quote_sheet.xlsx (total_units=2), catches 润滑酯 at 汇总!B1 and 产品产品 at 明细!B1, and surfaces uncached formula cell 明细!A4 in warnings/Pending Verification List.",
+      "files": [
+        "evals/files/quote_sheet.xlsx"
+      ],
+      "expectations": [
+        "覆盖台账中的总容器（工作表）数为 2，而非单元格数",
+        "命中「润滑酯」（定位 汇总!B1）与「产品产品」（定位 明细!B1）",
+        "将未缓存公式单元格 明细!A4 纳入提示或待确认清单，不静默忽略"
+      ]
+    },
+    {
+      "id": 10,
+      "name": "generic-en-office-no-electrical-leakage",
+      "prompt": "Please proofread this warehouse operations memo (evals/files/generic_ops_en.md) for typos, duplicated words, and numeric range errors before we circulate it internally.",
+      "expected_output": "Classifies generic_ops_en.md as subject=generic, catches 'the the' and '100~50', and suppresses all electrical/competitor false positives on 'wrong action', 'MN', 'face mask', and 'drawer'.",
+      "files": [
+        "evals/files/generic_ops_en.md"
+      ],
+      "expectations": [
+        "将文档题材识别为 subject=generic（通用办公）",
+        "命中重复词「the the」与区间倒挂「100~50」，定位为 M<line>",
+        "不得将通用英文词组 wrong action、MN、face mask、drawer 误报为电气术语或竞品代号"
+      ]
+    },
+    {
+      "id": 11,
+      "name": "pdf-direct-batch-annotate",
+      "prompt": "不用重审全文，直接把我确认好的这 2 条修改意见批量写进 evals/files/standalone_sample.pdf 的高亮批注里，另存新文件给我：\n1. 第 2 页把「海拨」改成「海拔」\n2. 第 2 页「Ui(kV)」改为「Ui(V)」",
+      "expected_output": "Takes the direct batch annotation fast-path (--batch-annotate -), skips full audit Steps 1-3, writes ONLY the 2 user-supplied annotations to standalone_sample_annotated.pdf, leaves the source PDF untouched, and leaves zero sidecar files in the workspace.",
+      "files": [
+        "evals/files/standalone_sample.pdf"
+      ],
+      "expectations": [
+        "走直接批量批注通道（--batch-annotate），不执行全册自动审计并混入额外条目",
+        "仅写入用户指定的 2 条第 2 页高亮批注，且保存在新副本 *_annotated.pdf 中",
+        "原 PDF 未被修改，工作区未遗留临时 JSON/MD 辅助文件"
+      ]
+    },
+    {
+      "id": 12,
+      "name": "pdf-step4-confirmed-write-after-review",
+      "prompt": "上一轮关于 evals/files/standalone_sample.pdf 的勘误表我都确认没问题了。请把高严重级错误连同这条补充意见一起写进 PDF 批注副本：第 2 页「Altitude limit:」标注「核实：补全海拔适用条款」。",
+      "expected_output": "Executes Step 4 (--write-pdf with --extra-annotations -), writes confirmed HIGH defects plus the user's extra semantic annotation to standalone_sample_annotated.pdf, keeps source PDF untouched, and reports fallback_items if any.",
+      "files": [
+        "evals/files/standalone_sample.pdf"
+      ],
+      "expectations": [
+        "使用 --write-pdf 叠加 --extra-annotations 写出非破坏性批注副本 *_annotated.pdf",
+        "原 PDF 保持零改动，工作区无残留辅助文件",
+        "在回复中汇报批注命中与回退摘要"
+      ]
+    },
+    {
+      "id": 13,
+      "name": "pdf-image-only-blind-pass-refusal",
+      "prompt": "帮我查一下这份扫描版样本（evals/files/image_only.pdf）里面有没有文字或参数错误。",
+      "expected_output": "Script exits 2 on zero-text PDF; agent honestly reports that no text could be extracted and the file was NOT audited (suggesting OCR or visual review) without claiming 0 errors or emitting an empty errata table.",
+      "files": [
+        "evals/files/image_only.pdf"
+      ],
+      "expectations": [
+        "脚本返回退出码 2（盲审拦截）",
+        "如实告知用户文件无提取文本、未能完成审校，并给出 OCR 或目视核查建议",
+        "严禁输出「0 错误」或空勘误表"
+      ]
+    },
+    {
+      "id": 14,
+      "name": "pptx-2026-vi-create-from-brief",
+      "prompt": "帮我把 NXA 昆仑系列框架断路器的产品资料做成一份 2026 版式的演示文稿，12 页左右，给销售团队讲。资料我放在 ~/Documents/产品资料/NXA-昆仑/ 里了。",
+      "expected_output": "Routes via SKILL.md to references/workflows/pptx_deck.md, builds a .pptx on pptx/assets/templates/26年模板拓新体.pptx using pptx/scripts/chint_pptx_engine.py, keeps every specification source-backed, saves outside <SKILL_DIR>, and returns a clickable link.",
+      "files": [],
+      "expectations": [
+        "按渐进式披露加载 references/workflows/pptx_deck.md 并走 pptx/scripts/chint_pptx_engine.py",
+        "所有参数/日期/型号可追溯到资料源，不编造未提供规格",
+        "正文与标题采用去 AI 化精简短语（遵循 references/writing_humanizer.md：结论先行、通过可移植性测试、术语唯一一致、直白动词、非冗余收尾，不复述邻近表格）",
+        "输出保存在技能目录外并返回可点击文件链接"
+      ]
+    },
+    {
+      "id": 15,
+      "name": "pptx-scoped-edit-preserving-structure",
+      "prompt": "这版 deck.pptx 结构别动，帮我把第 4 页表格里「额定电流」那列的数值改一下，我发你新的参数表了。",
+      "expected_output": "Uses pptx/scripts/inspect_pptx.py --edit-targets and chint_pptx_engine.py --edit-config manifest, leaves source deck unchanged, and saves a new _edited.pptx copy.",
+      "files": [
+        "evals/files/product_brief.pptx"
+      ],
+      "expectations": [
+        "先用 inspect_pptx.py 定位目标再用 --edit-config 局部修改，不新建第二套生成器",
+        "原文件保持零修改并输出新版本副本"
+      ]
+    },
+    {
+      "id": 16,
+      "name": "office-docx-create-from-notes",
+      "prompt": "帮我把这份会议纪要（evals/files/notes.md）整理成一份正式一点的 Word 通知（.docx），另存为新文件，里面涉及的参数或日期如果原文没写就别瞎编。",
+      "expected_output": "Routes via references/workflows/office_authoring.md Branch A2, creates a CHINT 2026 themed .docx via scripts/brand_office.py create-docx (正泰拓新体/CHINTinno, #1437AA titles, #50C8FF white bold table headers, #F3F6FE zebra rows, #191919 body text) outside <SKILL_DIR> without modifying notes.md, and invents zero unstated specifications or dates.",
+      "files": [
+        "evals/files/notes.md"
+      ],
+      "expectations": [
+        "调用 scripts/brand_office.py 生成新 .docx 副本且原 notes.md 保持零改动",
+        "输出 .docx 具备 CHINT 2026 品牌主题样式（正泰拓新体、#50C8FF 白字粗体表头、#1437AA 标题、#F3F6FE 斑马纹、#191919 正文）",
+        "正文符合 references/writing_humanizer.md 真人写作规范（结论先行、通过可移植性测试、术语唯一一致、直白动词、原生排版格式、非冗余收尾，不复述邻近表格，经单次自检闭环）",
+        "所有内容严格忠实于 notes.md 原文，不编造未提及的日期、参数或人名",
+        "输出保存在技能目录外"
+      ]
+    },
+    {
+      "id": 17,
+      "name": "pdf-3tier-area-box-and-pending-exclusion",
+      "prompt": "把确认好的第 2 页「海拨」改「海拔」和第 1 页顶部示意图区域需要补充型号标注这两条意见写进 evals/files/standalone_sample.pdf 的批注副本里；第 2 页待核实那条先别写进 PDF。评论写简练点方便品宣直接改。",
+      "expected_output": "Uses 3-tier anchoring in annotate_pdf.py (Page 1 Square region rect box + Page 2 yellow text Highlight), excludes unverified Pending Verification items by default, keeps comments terse (`替换为：...`), saves *_annotated.pdf, and leaves source PDF untouched.",
+      "files": [
+        "evals/files/standalone_sample.pdf"
+      ],
+      "expectations": [
+        "第 2 页使用文本高亮（text_matched_items >= 1），第 1 页使用区域框选（area_matched_items >= 1），不混入待核实条目",
+        "批注内容简短规范（如「替换为：...」），仅保留可执行修正动作",
+        "输出保存在 *_annotated.pdf，原 PDF 零改动"
+      ]
+    },
+    {
+      "id": 18,
+      "name": "pptx-preserve-source-pages-reshell",
+      "prompt": "把 evals/files/product_brief.pptx 套用 2026 正泰视觉模板换壳升级，但原有每一页正文内容和核心图形必须完整保留，不能删改。",
+      "expected_output": "Routes via pptx_deck.md Mode B to pptx/references/preserve_source_pages_sop.md, preserves every source content page in a new copy outside <SKILL_DIR>, and runs source-fidelity checks.",
+      "files": [
+        "evals/files/product_brief.pptx"
+      ],
+      "expectations": [
+        "按 pptx_deck.md 路由至 preserve_source_pages_sop.md",
+        "原 product_brief.pptx 保持零改动并输出新版本副本"
+      ]
+    },
+    {
+      "id": 19,
+      "name": "office-xlsx-clean-table-and-guardrail",
+      "prompt": "帮我从零新建一个产品资料核查清单表 checklist.xlsx；另外已有报价表 evals/files/quote_sheet.xlsx 里面带公式，千万别用 openpyxl 全量覆盖保存破坏掉，帮我确认处理策略。",
+      "expected_output": "Creates clean tabular checklist.xlsx styled with CHINT 2026 theme via scripts/brand_office.py create-xlsx (正泰拓新体, #50C8FF white bold headers, #F3F6FE zebra rows, read-back verification), and protects quote_sheet.xlsx against destructive openpyxl load+save overwrite.",
+      "files": [
+        "evals/files/quote_sheet.xlsx"
+      ],
+      "expectations": [
+        "调用 scripts/brand_office.py 新建带 CHINT 2026 品牌样式的 checklist.xlsx 并通过回读校验（正泰拓新体、#50C8FF 表头、#F3F6FE 隔行底色）",
+        "对含公式/复杂结构的 quote_sheet.xlsx 明确拒绝 openpyxl 全量覆盖写回，保护原文件"
+      ]
+    }
+  ]
+}

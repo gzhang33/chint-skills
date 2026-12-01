@@ -11,6 +11,10 @@ from pathlib import Path
 
 SCHEMA_ID = "chint-office-annotate/v1"
 YELLOW = (1.0, 0.92, 0.23)
+AREA_STROKE = (0.95, 0.35, 0.0)
+AREA_FILL = (1.0, 0.92, 0.23)
+AREA_BORDER_WIDTH = 1.5
+AREA_OPACITY = 0.38
 
 
 def _ensure_utf8_stdio() -> None:
@@ -45,6 +49,52 @@ def _collect_terms(item: dict) -> list[str]:
         if t and t not in seen:
             seen.add(t)
             out.append(t)
+    return out
+
+
+def _collect_area_rects(item: dict, page, fitz) -> list:
+    """Parse optional `rect` / `rects` coordinates into page-space fitz.Rect objects."""
+    raw_rects: list = []
+    if item.get("rect") is not None:
+        raw_rects.append(item["rect"])
+    if item.get("rects") is not None:
+        rects_val = item["rects"]
+        if not isinstance(rects_val, (list, tuple)):
+            raise ValueError("'rects' must be a list of [x0, y0, x1, y1] coordinates.")
+        raw_rects.extend(rects_val)
+    if not raw_rects:
+        return []
+
+    rect_unit = str(item.get("rect_unit") or "auto").lower()
+    if rect_unit not in {"auto", "ratio", "pt"}:
+        raise ValueError(f"Invalid rect_unit {rect_unit!r} (expected auto|ratio|pt).")
+
+    prect = page.rect
+    out: list = []
+    for raw in raw_rects:
+        if not isinstance(raw, (list, tuple)) or len(raw) != 4:
+            raise ValueError(f"Invalid rect {raw!r} (expected [x0, y0, x1, y1]).")
+        if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in raw):
+            raise ValueError(f"Invalid rect {raw!r} (coordinates must be numbers).")
+        rx0, ry0, rx1, ry1 = (float(v) for v in raw)
+        if rx0 < 0 or ry0 < 0 or rx0 >= rx1 or ry0 >= ry1:
+            raise ValueError(f"Invalid rect {raw!r} (expected 0 <= x0 < x1 and 0 <= y0 < y1).")
+
+        use_ratio = (rect_unit == "ratio") or (rect_unit == "auto" and rx1 <= 1.0 and ry1 <= 1.0)
+        if use_ratio:
+            if rx1 > 1.0 or ry1 > 1.0:
+                raise ValueError(f"Ratio rect {raw!r} exceeds 1.0 page bounds.")
+            mapped = fitz.Rect(
+                prect.x0 + rx0 * prect.width,
+                prect.y0 + ry0 * prect.height,
+                prect.x0 + rx1 * prect.width,
+                prect.y0 + ry1 * prect.height,
+            )
+        else:
+            mapped = fitz.Rect(prect.x0 + rx0, prect.y0 + ry0, prect.x0 + rx1, prect.y0 + ry1) & prect
+        if mapped.is_empty:
+            raise ValueError(f"Rect {raw!r} falls outside page bounds.")
+        out.append(mapped)
     return out
 
 
@@ -196,7 +246,8 @@ def annotate_pdf(input_pdf: Path, items: list[dict], output_pdf: Path, default_a
     try:
         if doc.is_encrypted:
             raise ValueError(f"PDF '{input_pdf}' is encrypted/password-protected; decrypt before annotation.")
-        matched_items, highlights, rect_count, stickies = 0, 0, 0, 0
+        matched_items, text_matched_items, area_matched_items = 0, 0, 0
+        highlights, rect_count, area_annots, stickies = 0, 0, 0, 0
         page_stickies: dict[int, int] = {}
         page_line_cache: dict[int, list] = {}
         fallback_items: list[dict] = []
@@ -211,6 +262,7 @@ def annotate_pdf(input_pdf: Path, items: list[dict], output_pdf: Path, default_a
             if pno not in page_line_cache:
                 page_line_cache[pno] = _page_lines_chars(page)
             terms = _collect_terms(item)
+            area_rects = _collect_area_rects(item, page, fitz)
             comment = str(item.get("comment", "")).strip()
             author = str(item.get("author") or default_author)
             mode = str(item.get("match_mode") or "all").lower()
@@ -219,9 +271,10 @@ def annotate_pdf(input_pdf: Path, items: list[dict], output_pdf: Path, default_a
             ww = item.get("whole_word")
             cs = item.get("case_sensitive")
 
-            occ_groups = _find_occurrence_groups(page, page_line_cache[pno], terms, ww, cs)
+            occ_groups = _find_occurrence_groups(page, page_line_cache[pno], terms, ww, cs) if terms else []
             if occ_groups:
                 matched_items += 1
+                text_matched_items += 1
                 if mode == "merged":
                     flat_rects = [r for grp in occ_groups for r in grp]
                     annot = page.add_highlight_annot(flat_rects)
@@ -239,6 +292,17 @@ def annotate_pdf(input_pdf: Path, items: list[dict], output_pdf: Path, default_a
                         annot.update()
                         highlights += 1
                         rect_count += len(grp)
+            elif area_rects:
+                matched_items += 1
+                area_matched_items += 1
+                for r in area_rects:
+                    annot = page.add_rect_annot(r)
+                    annot.set_colors(stroke=AREA_STROKE, fill=AREA_FILL)
+                    annot.set_border(width=AREA_BORDER_WIDTH)
+                    annot.set_opacity(AREA_OPACITY)
+                    annot.set_info(title=author, content=comment)
+                    annot.update()
+                    area_annots += 1
             else:
                 idx_on_page = page_stickies.get(pno, 0)
                 page_stickies[pno] = idx_on_page + 1
@@ -272,8 +336,11 @@ def annotate_pdf(input_pdf: Path, items: list[dict], output_pdf: Path, default_a
             "output": str(output_pdf),
             "total": len(items),
             "matched_items": matched_items,
+            "text_matched_items": text_matched_items,
+            "area_matched_items": area_matched_items,
             "highlight_annotations": highlights,
             "highlighted_rects": rect_count,
+            "area_annotations": area_annots,
             "sticky_fallback_count": stickies,
             "fallback_items": fallback_items,
         }
@@ -305,28 +372,43 @@ def run_self_test() -> int:
         d.close()
 
         items = [
-            {"page": 1, "search": "MN", "match_mode": "all", "comment": "Replace standalone code"},
+            {"page": 1, "search": "MN", "rect": [0.10, 0.50, 0.30, 0.55], "match_mode": "all", "comment": "Replace standalone code"},
             {"page": 1, "search": "250A", "match_mode": "all", "comment": "Exact token spacing"},
             {"page": 1, "search": "Split line phrase", "match_mode": "all", "comment": "Wrapped phrase"},
             {"page": 1, "searches": ["1000A", "1600A", "2000A"], "match_mode": "merged", "comment": "Merged spacing (3 items)"},
+            {"page": 1, "rect": [0.10, 0.60, 0.40, 0.70], "comment": "Single ratio area box"},
+            {"page": 1, "rects": [[72, 480, 180, 505], [200, 480, 300, 505]], "rect_unit": "pt", "comment": "Multi pt area boxes"},
+            {"page": 1, "search": "OUTLINED_CURVE", "rect": [0.10, 0.72, 0.40, 0.78], "comment": "Area fallback over sticky"},
             {"page": 1, "search": "UNMATCHED_TOKEN", "comment": "Fallback sticky note"},
             {"page": 2, "search": "Rotated Heading", "match_mode": "first", "comment": "Rotated page check"},
+            {"page": 2, "rect": [0.20, 0.30, 0.50, 0.45], "comment": "Rotated area box"},
         ]
         summary = annotate_pdf(src, items, dst, default_author="Office Reviewer")
-        assert summary["matched_items"] == 5 and summary["sticky_fallback_count"] == 1, summary
+        assert summary["matched_items"] == 9 and summary["sticky_fallback_count"] == 1, summary
+        assert summary["text_matched_items"] == 5 and summary["area_matched_items"] == 4, summary
         assert summary["highlight_annotations"] == 6 and summary["highlighted_rects"] == 10, summary
+        assert summary["area_annotations"] == 5, summary
         with fitz.open(str(src)) as sdoc, fitz.open(str(dst)) as ddoc:
             assert len(list(sdoc[0].annots())) == 1, "Original PDF was modified!"
-            p1_ann = [(a.type[1], len(a.vertices or []), a.colors.get("stroke"), a.info.get("title"), a.info.get("content")) for a in ddoc[0].annots()]
-            assert len(p1_ann) == 7, f"Expected 1 legacy + 6 new annots on P1, got {len(p1_ann)}: {p1_ann}"
+            p1_ann = [(a.type[1], len(a.vertices or []), a.colors.get("stroke"), a.info.get("title"), a.info.get("content"), a.opacity) for a in ddoc[0].annots()]
+            assert len(p1_ann) == 11, f"Expected 1 legacy + 10 new annots on P1, got {len(p1_ann)}: {p1_ann}"
             assert p1_ann[0][3] == "Legacy Reviewer", p1_ann[0]
-            assert p1_ann[1][0] == "Highlight" and p1_ann[1][1] == 4, f"MN must match only 1 rect: {p1_ann[1]}"
+            assert p1_ann[1][0] == "Highlight" and p1_ann[1][1] == 4, f"MN must prefer Highlight over rect: {p1_ann[1]}"
             assert p1_ann[2][0] == "Highlight" and p1_ann[2][1] == 4, f"250A must not match 1250A: {p1_ann[2]}"
             assert p1_ann[3][1] == 8 and p1_ann[4][1] == 8, f"Wrapped phrase must emit 2 2-quad highlights: {p1_ann[3:5]}"
             assert p1_ann[5][1] == 12, p1_ann[5]
-            assert p1_ann[6][0] == "Text" and "[UNMATCHED_TOKEN]" in (p1_ann[6][4] or ""), p1_ann[6]
-            assert len(list(ddoc[1].annots())) == 1, "Rotated page missing highlight!"
-    print("SELF-TEST PASS: annotate_pdf.py verified (word-boundary/case guard, wrapped multi-line, legacy preserved, rotated page, sticky margin).")
+            assert p1_ann[6][0] == "Square" and abs(p1_ann[6][5] - AREA_OPACITY) < 0.05, p1_ann[6]
+            assert p1_ann[7][0] == "Square" and p1_ann[8][0] == "Square", p1_ann[7:9]
+            assert p1_ann[9][0] == "Square" and p1_ann[9][4] == "Area fallback over sticky", p1_ann[9]
+            assert p1_ann[10][0] == "Text" and "[UNMATCHED_TOKEN]" in (p1_ann[10][4] or ""), p1_ann[10]
+            p2_ann = [a.type[1] for a in ddoc[1].annots()]
+            assert p2_ann == ["Highlight", "Square"], f"Rotated page unexpected annots: {p2_ann}"
+        try:
+            annotate_pdf(src, [{"page": 1, "rect": [0.6, 0.2, 0.3, 0.4], "comment": "bad"}], dst)
+            raise AssertionError("Invalid rect should have raised ValueError")
+        except ValueError:
+            pass
+    print("SELF-TEST PASS: annotate_pdf.py verified (word-boundary/case guard, wrapped multi-line, area rect boxes, legacy preserved, rotated page, sticky margin).")
     return 0
 
 

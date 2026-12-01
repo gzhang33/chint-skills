@@ -9,6 +9,7 @@ This document specifies the authoritative color standards for all CHINT branded 
 | Color Token | Hex Code | RGB | Semantic Meaning & Application |
 |:---|:---|:---|:---|
 | `--chint-primary` | `#1E50E6` | `(30, 80, 230)` | **CHINT Electric Blue** — Primary buttons, active tabs, header icons, key chart series. |
+| `--chint-accent` | `#50C8FF` | `(80, 200, 255)` | **重点色（文档强调色）** — Table title rows and headers; fill `#50C8FF` with white bold text. Source: current `本体/清单.xlsx` title row (user-set). |
 | `--chint-primary-hover` | `#1E62DE` | `(30, 98, 222)` | Interactive hover state for primary elements. |
 | `--chint-primary-dark` | `#1E50C8` | `(30, 80, 200)` | Deep blue banner gradient end, pressed states, card active borders. |
 | `--chint-primary-light` | `#50C8FF` | `(80, 200, 255)` | Electric Cyan — Banner gradient start, glowing accents, badge highlights. |

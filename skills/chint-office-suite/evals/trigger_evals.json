@@ -1,0 +1,82 @@
+[
+  {
+    "query": "帮我用国标 GB/T 14048.2 和 IEC 60947-2 查一下刚导出的 NXA_样本册_v3.pdf 有没有参数矛盾（比如 Ics 大于 Icu、Ui/Uimp 单位写反）或者法定术语用错，先出勘误表。",
+    "should_trigger": true
+  },
+  {
+    "query": "领导明早要用的产品介绍 ppt（Desktop/nxa_v3_draft.pptx）我总觉得里面有错别字或者数字前后对不上，帮我快速顺一遍找下硬伤。",
+    "should_trigger": true
+  },
+  {
+    "query": "我这有一份老版本的汇报 slide.pptx，老板嫌界面太土了，帮我直接换成今年正泰最新视觉样式，里面的业务内容一页都别删。",
+    "should_trigger": true
+  },
+  {
+    "query": "帮我把 NXA 昆仑系列产品资料做成一份 12 页的 2026 版式产品介绍 PPT，用正泰拓新体和标准表格布局。",
+    "should_trigger": true
+  },
+  {
+    "query": "品宣那边要改的地方我都画在表里了，第 3 页图里标错了开关代号，第 8 页那段话多了一个字，帮我直接在 pdf 上圈出来写好批注另存一版，省得他们一页页翻。",
+    "should_trigger": true
+  },
+  {
+    "query": "帮我查查这份 Word 版技术说明书（NXM_选型手册_2026.docx），包括页眉页脚有没有错别字或前后称谓不统一。",
+    "should_trigger": true
+  },
+  {
+    "query": "发给经销商前的那个报价明细 excel（quote_v2.xlsx）能帮我看一眼吗？怕有错别字或者公式没算出来的单元格闹笑话。",
+    "should_trigger": true
+  },
+  {
+    "query": "帮我把这个 120 页的产品样本 PDF 提取成带页码和低文本页标记的结构化文本，顺便查一下有没有错别字。",
+    "should_trigger": true
+  },
+  {
+    "query": "刚开完上市会，我手里只有一份零散的 md 会议记录，能不能直接帮我整理成一份像样的 word 正式通知发大家？别动我原文件就行。",
+    "should_trigger": true
+  },
+  {
+    "query": "上次你列出的 NXA_2026.pdf 勘误表我都核对确认了，现在按高严重级条目把高亮与区域框选批注写进 PDF 副本里吧。",
+    "should_trigger": true
+  },
+  {
+    "query": "帮我法证级核对一下这份 2026 Q1 低压市场分析.xlsx 和白皮书 PDF 里的 ACB 市场容量、增速数字有没有出入，每个数据都要标注 [文件, p.页码] 来源。",
+    "should_trigger": false
+  },
+  {
+    "query": "把这段 NXA 中文技术参数说明书翻译成地道英文，按 IEC 60947-2 最新双标术语表给中英对照，尤其注意闭合电磁铁、抽出式和分离位置的官方译法。",
+    "should_trigger": false
+  },
+  {
+    "query": "帮我把这页 NXA 卖点文案按 FAB 结构润色得更有打动力一点，输出 3 条一页纸价值主张卡片，不用帮我审错别字。",
+    "should_trigger": false
+  },
+  {
+    "query": "我要向领导做 2026 上半年 ACB 业务复盘（QBR），帮我把这份零散数据写成高管视角的汇报标题、核心洞察和决策备忘录。",
+    "should_trigger": false
+  },
+  {
+    "query": "检查一下我们 Web 仪表盘前端页面的配色、字体大小、Logo 留白是否符合正泰品牌 VI 视觉规范，并导出 CSS Token。",
+    "should_trigger": false
+  },
+  {
+    "query": "帮我在销售明细表 sales_2026.xlsx 里新建一个数据透视表，按行业统计 NXA 系列同比替换率并画一张柱状图。",
+    "should_trigger": false
+  },
+  {
+    "query": "按照最新的 RAT 立项模板，帮我把下一代框架断路器的项目背景、目标成本和研发里程碑填进立项一页纸里。",
+    "should_trigger": false
+  },
+  {
+    "query": "我想分析过去两年华东区 MCCB 和 ACB 的销售额同比增长趋势和终端客户行业归因，出一份多维经营分析报告。",
+    "should_trigger": false
+  },
+  {
+    "query": "帮我把飞书多维表格里的翻译术语变更提案同步拉取到本地词库并提交 PR。",
+    "should_trigger": false
+  },
+  {
+    "query": "这段 ACB 竞品宣传语太像 AI 写的了，帮我按务实工业品风格去 AI 腔润色一下。",
+    "should_trigger": false
+  }
+]

@@ -5,14 +5,12 @@ on:
     branches: [main]
     paths:
       - "skills/chint-translation/**"
-      - "skills/chint-doc-proofi/**"
       - "skills/chint-office-suite/**"
       - "scripts/verify_doc_skills.py"
       - ".github/workflows/doc-skills-sync.yml"
   pull_request:
     paths:
       - "skills/chint-translation/**"
-      - "skills/chint-doc-proofi/**"
       - "skills/chint-office-suite/**"
       - "scripts/verify_doc_skills.py"
       - ".github/workflows/doc-skills-sync.yml"
@@ -50,7 +48,7 @@ jobs:
           python3 skills/chint-translation/scripts/sync_terms.py --self-test
           python3 skills/chint-translation/scripts/feishu_sync.py --self-test
 
-      - name: Install doc-proofi runtime dependencies & run 7-gate verification
+      - name: Install chint-office-suite runtime dependencies & run 7-gate verification
         run: |
-          python3 -m pip install --no-cache-dir -r skills/chint-doc-proofi/requirements.txt
+          python3 -m pip install --no-cache-dir -r skills/chint-office-suite/requirements.txt
           python3 scripts/verify_doc_skills.py
