@@ -1,12 +1,13 @@
 name: chint-translation
-version: 1.2.0
-description: "Translate CHINT ACB/MCCB specs (ZH→EN IEC 60947-2:2024, EN→ZH GB/T 14048.2—2020), verify dual-standard terminology SSOT, or supply IEC/GB rules when chint-doc-proofi runs standard checks."
+version: 1.3.0
+description: "Translate and localize CHINT ACB/MCCB specs (ZH→EN IEC 60947-2:2024 British English, EN→ZH GB/T 14048.2—2020 statutory Chinese), decode accessory codes (SHT/CEM/SPC/MOD/KL/DD), flag two-tier parameter anomalies verbatim, and sync the portable Excel/Feishu Bitable term bank. Not for full-doc typo proofreading/PDF annotations (use chint-doc-proofi)."
 author: CHINT Overseas PM Team
 tags:
   - translation
   - localization
   - low-voltage
   - iec-60947-2-2024
+  - gb-t-14048-2
   - acb
   - mccb
   - cbr
@@ -15,3 +16,5 @@ tags:
   - icb
   - pv-dc
   - cbar
+  - term-bank
+  - feishu-sync

@@ -32,6 +32,7 @@ def gate_1_self_tests() -> None:
     scripts = [
         TRN_DIR / "scripts" / "glossary_lookup.py",
         TRN_DIR / "scripts" / "lint_text.py",
+        TRN_DIR / "scripts" / "feishu_sync.py",
         CAT_DIR / "scripts" / "audit_catalog.py",
         OFF_DIR / "scripts" / "extract_doc.py",
         OFF_DIR / "scripts" / "annotate_pdf.py",
@@ -39,37 +40,31 @@ def gate_1_self_tests() -> None:
     for sp in scripts:
         res = subprocess.run([sys.executable, str(sp), "--self-test"], capture_output=True, text=True)
         assert res.returncode == 0, f"{sp.name} --self-test failed:\n{res.stdout}\n{res.stderr}"
-    print("[PASS] Gate 1: All 5 script --self-test suites passed.")
+    sync_res = subprocess.run([sys.executable, str(TRN_DIR / "scripts" / "sync_terms.py"), "--check"], capture_output=True, text=True)
+    assert sync_res.returncode == 0, f"sync_terms.py --check failed:\n{sync_res.stdout}\n{sync_res.stderr}"
+    print("[PASS] Gate 1: All 6 script --self-test suites + sync_terms --check passed.")
 
 
 def gate_2_ssot_parity() -> None:
     lint = _load_mod("_lint_text", TRN_DIR / "scripts" / "lint_text.py")
     cat = _load_mod("_audit_catalog", CAT_DIR / "scripts" / "audit_catalog.py")
-    ssot_live, src, _ = cat.load_translation_ssot(TRN_DIR)
-    assert src == "sibling:chint-translation"
-    keys = (
-        "BLACKLIST_COMMON",
-        "BLACKLIST_ACB",
-        "BLACKLIST_MCCB",
-        "COMPETITOR_RULES_COMMON",
-        "COMPETITOR_RULES_ACB",
-        "STD_CONCEPT_ZH",
-        "STD_STATUTORY_ZH",
-        "ED5_GUARD_TAGS",
-    )
-    for k in keys:
-        assert ssot_live[k] == cat.BUILTIN_SSOT_FALLBACK[k], f"SSOT drift on {k}"
-    assert ssot_live["ED5_CLAUSE_RE"].pattern == cat.BUILTIN_SSOT_FALLBACK["ED5_CLAUSE_RE"].pattern
 
+    # chint-translation lint_text.py must be purely data-driven from audit_blacklist.md
+    for legacy_const in ("BLACKLIST_COMMON", "BLACKLIST_ACB", "BLACKLIST_MCCB", "COMPETITOR_RULES_COMMON", "COMPETITOR_RULES_ACB", "STD_CONCEPT_ZH", "STD_STATUTORY_ZH"):
+        assert not hasattr(lint, legacy_const), f"lint_text.py still hardcodes {legacy_const}"
+    rules = lint.load_rules_from_blacklist()
+    assert all(len(v) > 0 for v in rules.values()), rules
+    assert "60947-2:2024" not in lint.ED5_GUARD_TAGS and "60947-2:20" not in lint.ED5_GUARD_TAGS
+
+    # chint-doc-proofi audit_catalog.py owns its standalone SSOT with fixed Ed.5 guard
+    ssot_live, src, _ = cat.load_translation_ssot(TRN_DIR)
+    assert src == "builtin-with-sibling", src
+    assert "60947-2:2024" not in ssot_live["ED5_GUARD_TAGS"] and "60947-2:20" not in ssot_live["ED5_GUARD_TAGS"]
     sample_en = [("P1:L1", "Closed electromagnet (XF), Shunt Trip (MX), Earch current transformer, Cl. 4.3.5.")]
-    sample_zh = [("P2:L1", "使用类别 A、使用类别 AC-22、热磁脱扣器、闭合电磁铁、漏电互感器。")]
-    r_sib_en = cat.scan_units(sample_en, profile="L3", mode="en", with_iec=True, dept="acb", ssot=ssot_live)
     r_blt_en = cat.scan_units(sample_en, profile="L3", mode="en", with_iec=True, dept="acb", ssot=cat.BUILTIN_SSOT_FALLBACK)
-    r_sib_zh = cat.scan_units(sample_zh, profile="L3", mode="zh", with_iec=True, dept="acb", ssot=ssot_live)
-    r_blt_zh = cat.scan_units(sample_zh, profile="L3", mode="zh", with_iec=True, dept="acb", ssot=cat.BUILTIN_SSOT_FALLBACK)
-    assert cat.strip_internal_fields(r_sib_en) == cat.strip_internal_fields(r_blt_en)
-    assert cat.strip_internal_fields(r_sib_zh) == cat.strip_internal_fields(r_blt_zh)
-    print("[PASS] Gate 2: 9-key SSOT and live-vs-builtin scan_units parity verified.")
+    assert any(f["match"] == "Cl. 4.3.5" for f in r_blt_en), r_blt_en
+    assert any(f["category"] == "OBSOLETE_CLAUSE_ED5" for f in lint.scan_units([("P1:L1", "Compliant with IEC 60947-2:2024 Cl. 4.3.5.")], "acb", "en", rules))
+    print("[PASS] Gate 2: Data-driven translation SSOT & decoupled standalone catalog-audit SSOT verified.")
 
 
 def gate_3_office_parity() -> None:
@@ -146,6 +141,7 @@ def gate_3_office_parity() -> None:
         e_xl_sib = ext.extract_document(str(xlsx_p))
         e_xl_blt = cat._extract_office_builtin(str(xlsx_p))
         assert e_xl_sib["units"] == e_xl_blt["units"]
+        assert e_xl_sib["total_units"] == e_xl_blt["total_units"], (e_xl_sib, e_xl_blt)
         assert e_xl_sib["uncached_formula_cells"] == e_xl_blt["uncached_formula_cells"] == ["Specs!B1"]
     print("[PASS] Gate 3: Standalone vs sibling PDF annotation & Office extractor parity verified.")
 
@@ -172,11 +168,12 @@ def gate_4_glossary_contract() -> None:
         res = gl.lookup_terms([("L1", tok)], mccb_e, "en2zh")
         assert res["match_count"] == 1, (tok, res)
     for e in acb_e + mccb_e:
+        assert not re.search(r"Cl\.|Industry|\{\{|[\u4e00-\u9fff]", e["en"]), f"Polluted EN target: {e}"
         if "单极极限" in e["zh"]:
             assert e["gb_missing"] is True, e
         elif any(k in e["zh"] for k in ("无过电流保护要求", "基本配电型脱扣器", "热记忆", "区域选择性联锁")):
             assert e["gb_missing"] is False, e
-    print("[PASS] Gate 4: Glossary zero-bracket target, 0 unsplit, 0 truncation, 0 LaTeX glitches, exact gb_missing.")
+    print("[PASS] Gate 4: Glossary zero-bracket/clean EN target, 0 unsplit, 0 truncation, 0 LaTeX glitches, exact gb_missing.")
 
 
 def gate_5_links_and_versions() -> None:
@@ -184,7 +181,7 @@ def gate_5_links_and_versions() -> None:
     for sk_dir in (TRN_DIR, CAT_DIR, OFF_DIR):
         md_files = [sk_dir / "SKILL.md"] + sorted((sk_dir / "references").rglob("*.md") if (sk_dir / "references").exists() else [])
         for md in md_files:
-            txt = md.read_text(encoding="utf-8")
+            txt = re.sub(r"`[^`]+`", "", md.read_text(encoding="utf-8"))
             for raw_t in link_re.findall(txt):
                 if raw_t.startswith(("http://", "https://", "file://", "#")):
                     continue
@@ -195,8 +192,8 @@ def gate_5_links_and_versions() -> None:
                 assert target.exists(), f"Broken link in {md}: {raw_t} -> {target}"
 
     expected = {
-        TRN_DIR: "1.2.0",
-        CAT_DIR: "2.0.0",
+        TRN_DIR: "1.3.0",
+        CAT_DIR: "2.1.0",
         OFF_DIR: "1.0.1",
     }
     for sk_dir, ver in expected.items():
@@ -227,8 +224,10 @@ def gate_6_eval_smoke() -> None:
     import fitz
 
     gl = _load_mod("_glossary_lookup", TRN_DIR / "scripts" / "glossary_lookup.py")
+    lint = _load_mod("_lint_text", TRN_DIR / "scripts" / "lint_text.py")
     cat = _load_mod("_audit_catalog", CAT_DIR / "scripts" / "audit_catalog.py")
     ssot_live, _, _ = cat.load_translation_ssot(TRN_DIR)
+    lint_rules = lint.load_rules_from_blacklist()
 
     trn_evals = json.loads((TRN_DIR / "evals" / "evals.json").read_text(encoding="utf-8"))["evals"]
     acb_e = gl.build_glossary("acb", None)
@@ -253,6 +252,19 @@ def gate_6_eval_smoke() -> None:
     r3 = gl.lookup_terms([("P1:L1", ln) for ln in e3_zh.splitlines()], mccb_e, "zh2en")
     t3_blob = " | ".join(m["target"] for m in r3["matches"])
     assert {"Residual current protection", "Critical DC load current", "Back-up protection", "Take-over current"} <= {m["target"] for m in r3["matches"]}, t3_blob
+
+    e4_zh = _prompt_quote(trn_evals[4]["prompt"])
+    r4 = gl.lookup_terms([("P1:L1", ln) for ln in e4_zh.splitlines()], acb_e, "zh2en")
+    assert any(m["target"] == "5,000 to 10,000 operating cycles" for m in r4["matches"]), r4
+    f4 = lint.scan_units([("P1:L1", "IEC 60947-2:2024 Cl. 4.3.5; Icu = 10 A; Ambient -5 °C to +40 °C; 65 kA RMS.")], "acb", "en", lint_rules)
+    assert {"OBSOLETE_CLAUSE_ED5", "PARAM_HARD_ERROR"} == {f["category"] for f in f4}, f4
+
+    e5_zh = _prompt_quote(trn_evals[5]["prompt"])
+    r5 = gl.lookup_terms([("P1:L1", ln) for ln in e5_zh.splitlines()], acb_e, "zh2en")
+    t5 = {m["target"].lower() for m in r5["matches"]}
+    assert {"neutral pole", "disconnected position", "instantaneous override", "reference temperature"} <= t5, r5["matches"]
+    f5 = lint.scan_units([("P1:L1", "Short-circuit breaking capacity 65 kA r.m.s.")], "acb", "en", lint_rules)
+    assert len(f5) >= 1 and any("r.m.s" in f["match"] for f in f5), f5
 
     cat_evals = json.loads((CAT_DIR / "evals" / "evals.json").read_text(encoding="utf-8"))["evals"]
     c0_units = [("P36:L1", "瞬时电流 Ii 可设定范围：1.5In~50KA/65KA/75KA；□UVTZ 失压延时(详见 P036)；闭合电磁铁、万能式断路器。"), ("P44:L1", "额定绝缘电压 Ui(kV) 1000；额定冲击耐受电压 Uimp(V) 8；安装地点：海拨不超过2000m；环境温度-5℃~+40℃；功率损耗；涂润滑酯。")]
@@ -341,8 +353,58 @@ def gate_6_eval_smoke() -> None:
         c7_hits = cat.scan_units(c7_loaded["units"], profile="L1", mode="zh", ssot=cat.BUILTIN_SSOT_FALLBACK)
         assert len(c7_hits) == 1 and c7_hits[0]["location"].startswith("M") and c7_hits[0]["match"] == "海拨", c7_hits
 
-    assert len(cat_evals) >= 8, len(cat_evals)
-    print("[PASS] Gate 6: All 12 evals.json deterministic smoke checks passed.")
+        # New v2.1.0 fixtures: docx header+body, xlsx multi-sheet+uncached, generic EN no leakage, image-only exit 2, --batch-annotate
+        c8_loaded = cat.load_units(str(CAT_DIR / "evals/files/spec_excerpt.docx"), office_dir=OFF_DIR)
+        c8_hits = cat.scan_units(c8_loaded["units"], profile="L1", mode="zh", ssot=cat.BUILTIN_SSOT_FALLBACK)
+        assert any(f["location"] == "header1:P1" and f["match"] == "海拨" for f in c8_hits), c8_hits
+        assert any(f["location"].startswith("document:P") and "63~32" in f["match"] for f in c8_hits), c8_hits
+
+        c9_loaded = cat.load_units(str(CAT_DIR / "evals/files/quote_sheet.xlsx"), office_dir=OFF_DIR)
+        assert c9_loaded["total"] == 2 and "明细!A4" in c9_loaded["uncached_formula_cells"], c9_loaded
+        c9_hits = cat.scan_units(c9_loaded["units"], profile="L1", mode="zh", ssot=cat.BUILTIN_SSOT_FALLBACK)
+        assert any(f["location"] == "汇总!B1" and f["match"] == "润滑酯" for f in c9_hits), c9_hits
+        assert any(f["location"] == "明细!B1" and "产品产品" in f["match"] for f in c9_hits), c9_hits
+
+        c10_loaded = cat.load_units(str(CAT_DIR / "evals/files/generic_ops_en.md"), office_dir=None)
+        assert c10_loaded["subject"] == "generic", c10_loaded
+        c10_hits = cat.scan_units(c10_loaded["units"], profile="L2", mode="en", ssot=cat.BUILTIN_SSOT_FALLBACK)
+        c10_matches = {f["match"] for f in c10_hits}
+        assert {"the the", "100~50"} <= c10_matches, c10_hits
+        assert not (c10_matches & {"wrong action", "MN", "face mask", "drawer"}), c10_hits
+
+        r13 = subprocess.run(
+            [sys.executable, "-B", str(CAT_DIR / "scripts" / "audit_catalog.py"), str(CAT_DIR / "evals/files/image_only.pdf"), "--profile", "L1"],
+            capture_output=True, text=True,
+        )
+        assert r13.returncode == 2 and "BLIND PASS" in r13.stderr, (r13.returncode, r13.stderr)
+
+        batch_out_pdf = Path(tmp) / "standalone_batch_annotated.pdf"
+        batch_payload = json.dumps({
+            "schema": "chint-office-annotate/v1",
+            "annotations": [
+                {"page": 2, "search": "海拨", "comment": "替换为：海拔", "match_mode": "all"},
+                {"page": 2, "search": "Ui(kV)", "comment": "替换为：Ui(V)", "match_mode": "all"},
+            ],
+        }, ensure_ascii=False)
+        r11 = subprocess.run(
+            [
+                sys.executable, "-B", str(CAT_DIR / "scripts" / "audit_catalog.py"),
+                str(CAT_DIR / "evals/files/standalone_sample.pdf"),
+                "--batch-annotate", "-", "--output", str(batch_out_pdf),
+            ],
+            input=batch_payload, capture_output=True, text=True,
+        )
+        assert r11.returncode == 0, (r11.returncode, r11.stderr)
+        b_res = json.loads(r11.stdout)
+        assert b_res["total"] == 2 and b_res["matched_items"] == 2 and batch_out_pdf.exists(), b_res
+
+    for trig_path in (TRN_DIR / "evals" / "trigger_evals.json", CAT_DIR / "evals" / "trigger_evals.json"):
+        trig_evals = json.loads(trig_path.read_text(encoding="utf-8"))
+        assert isinstance(trig_evals, list) and len(trig_evals) == 20, (trig_path.name, len(trig_evals))
+        assert sum(1 for q in trig_evals if q.get("should_trigger") is True) == 10, trig_path
+        assert sum(1 for q in trig_evals if q.get("should_trigger") is False) == 10, trig_path
+    assert len(trn_evals) >= 6 and len(cat_evals) >= 14, (len(trn_evals), len(cat_evals))
+    print("[PASS] Gate 6: All 20+ evals.json & dual trigger_evals.json deterministic smoke checks passed.")
 
 
 # --- Gate 7 registry: deliberately duplicated cross-skill helpers -------------

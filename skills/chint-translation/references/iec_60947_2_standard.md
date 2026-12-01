@@ -35,6 +35,24 @@
 | **IEC 3.18, 8.1.8** / **GB 2.22, 7.1.8** | 可编程逻辑控制器 / 数字输入与输出 | **`programmable logic controller (PLC)`** / **`digital inputs and outputs`** | Refs `IEC 60947-1:2020 Annex S` / `GB/T 14048.1—2012 附录 S`. |
 | **IEC 3.19** / **GB 2.23** | 闭合脱扣器 | **`closing release`** | Synonym `closing coil` / `闭合线圈` (`GB 2.23`). |
 | *IEC 60947-3* / *GB/T 14048.3* | 隔离开关 | **`switch-disconnector`** | Distinct from `Annex L` `CBI`. |
+| **IEC 1, Table 4 (1.2), 8.1.3, 8.2.6** / **GB 1.1, 表 13 (1.2), 7.1.3, 7.2.7** | 适合隔离 | **`suitable for isolation`** | Ed. 6.0 makes isolation suitability mandatory (`Cl. 1`); symbol `IEC 60617-S00287 + S00220`. |
+| **IEC 8.1.3, 9.3.4.3, 9.3.4.6.3** / **GB 7.1.3** | 脱扣位置 | **`tripped position`** | Ed. 6.0 dielectric & leakage current test position (`≤ 0.5 mA` at `1.1 Ue`). |
+| **IEC Annex M/R; 8.2.4.2** / **GB 附录 M/R; 7.2.4.2** | 机械寿命 / 电气寿命 | **`mechanical endurance`** / **`electrical endurance`** | Standard overseas datasheet labels (`Annex M/R`); test title uses `operational performance capability without/with current` (`Cl. 8.2.4.2`). |
+| **IEC Table 4 (3.12, 3.14)** / **GB 表 13 (3.12)** | 电流降容 | **`current derating`** | Temperature/altitude/enclosure derating curves (`Table 4 (3.12, 3.14)`). |
+| **IEC 8.2.1.2.1** / **GB 7.2.1.2.1** | 自由脱扣 | **`trip-free`** | Operating mechanism trips regardless of manual closing force (`Cl. 8.2.1.2.1`). |
+| **IEC 8.2.3.8** / *—* | 保护分隔电路 | **`circuits with protective separation`** | Ed. 6.0 addition; references `IEC 60947-1:2020 Annex N`. |
+| **IEC 8.1.4** / **GB 7.1.4** | 电气间隙与爬电距离 | **`clearances and creepage distances`** | Minimum insulation clearances per `Table 4` / `IEC 60947-1:2020`. |
+| **IEC 5.3.3.4, 8.1.7, Table 4 (2.20)** / **GB 4.3.3.4, 7.1.7, 表 13 (2.17)** | 中性极 | **`neutral pole`** | Includes unprotected neutral & identified neutral (`1.2×` overload test). |
+| **IEC Table 4 (2.6), H.5** / **GB 表 13 (2.6), H.5** | 不适用于 IT 系统 | **`not suitable for use in IT systems`** | Marking required when IT suitability fails (`H.5`). |
+| **IEC 8.2.1.2.4 a), 9.3.6.1 Note** / **GB 7.2.1.2.4 a), 8.3.5.1 注** | 瞬时超越脱扣器 | **`instantaneous override`** | Non-adjustable self-protection trip overriding intentional short-time delay. |
+| **IEC 8.2.1.2.4, Table 5** / **GB 7.2.1.2.4, 表 6** | 约定不脱扣电流 / 约定脱扣电流 | **`conventional non-tripping current`** / **`conventional tripping current`** | `1.05` / `1.30` × setting (`2 h`, or `1 h` for $I_n \le 63\text{ A}$). |
+| **IEC Table K.1** / **GB 表 K.1** | 过载脱扣时间 / 短延时脱扣时间 / 瞬时最大脱扣时间 / 接地故障脱扣时间 | **`corresponding tripping time`** / **`corresponding intentional time-delay`** / **`maximum corresponding tripping time`** / **`corresponding tripping time`** | Symbols $t_r$ / $t_{sd}$ / $t_i$ / $t_g$ (`Fig. K.1`: `LT / ST / INST / GF`). |
+| **IEC Table 4 (2.19)** / **GB 表 13 (2.16)** | 电源端和负载端 | **`line and load terminals`** | Marking if not bidirectional (`9.3.3.1`, `Table 15`: `forward connections` / `connections reversed`). |
+| **IEC Table 4 (3.11)** / **GB 表 13 (3.11)** | 拧紧力矩 | **`tightening torque`** | Manufacturer-specified terminal screw/bolt torque (`Table 4 (3.11)`). |
+| **IEC 8.1.2** / **GB 7.1.2, 2.5** | 隔离位置 | **`disconnected position`** | Isolating distance verified in `disconnected position` (`GB 2.5` `抽出位置`). |
+| **IEC 7 (60947-1 Cl. 7)** / **GB 6** | 污染等级 | **`pollution degree`** | Default `pollution degree 3` (`污染等级 3`) unless stated otherwise. |
+| **IEC Table 4 (3.8), J.1** / **GB 表 13 (3.8), J.1** | 环境 A / 环境 B | **`Environment A`** / **`Environment B`** | EMC classification (`Annex J`, `Table 4 (3.8)`). |
+| **IEC 5.7.3, 8.2.1.2.4** / **GB 4.7.3, 7.2.1.2.4** | 基准温度 | **`reference temperature`** | `+30 °C ± 2 °C` for ambient-sensitive thermal overload releases. |
 <!-- AUTO:END standard/§1 -->
 
 ---
@@ -42,11 +60,11 @@
 ## 2. Classification, Ratings & Releases (`IEC Cl. 4–5` ⟷ `GB Cl. 3–4`)
 
 ### 2.1 Classification (`IEC Cl. 4.1–4.5` ⟷ `GB Cl. 3.1, 3.4, 3.6–3.8`)
-- **Selectivity category (`IEC Cl. 4.1, 5.4` / `GB Cl. 3.1, 4.4`, `选择性类别`: `A 类` / `B 类`)**: **`selectivity category`** — **`Category A`** (no min $I_{cw}$ per `IEC 5.3.6.4 / GB 4.3.6.4`; intentional short-time delay permitted if declared $I_{cw}$ passes Seq IV per `IEC 5.4, 9.3.7 / GB 4.4, 8.3.6`) or **`Category B`** (delay $\ge 0.05\text{ s}$, preferred `0.05 – 0.1 – 0.25 – 0.5 – 1 s`; min $I_{cw} = 12\,I_n$ or `5 kA` [whichever is the greater / 取较大者] for $I_n \le 2\,500\text{ A}$, `30 kA` for $I_n > 2\,500\text{ A}$ per `IEC Table 2 / GB 表 3`). Distinct from **`utilization category`** (`使用类别`: `AC-3`, `AC-15`, `AC-22`, `DC-13`).
+- **Selectivity category (`IEC Cl. 4.1, 5.4` / `GB Cl. 3.1, 4.4`, `选择性类别`: `A 类` / `B 类`)**: **`selectivity category`** — **`Category A`** (lowercased mid-sentence as `selectivity category A`; no minimum $I_{cw}$ requirement per `IEC 5.4 / GB 4.4`; intentional short-time delay permitted if declared $I_{cw}$ passes Seq IV per `IEC 5.4, 9.3.7 / GB 4.4, 8.3.6`) or **`Category B`** (delay $\ge 0.05\text{ s}$, preferred `0.05 – 0.1 – 0.25 – 0.5 – 1 s`; min $I_{cw} = 12\,I_n$ or `5 kA` [whichever is the greater / 取较大者] for $I_n \le 2\,500\text{ A}$, `30 kA` for $I_n > 2\,500\text{ A}$ per `IEC 5.3.6.4, Table 2 / GB 4.3.6.4, 表 3`). Distinct from **`utilization category`** (`使用类别`: `AC-3`, `AC-15`, `AC-22`, `DC-13`).
 - **Operating control (`IEC 4.2` / `GB 3.4`) & closing (`IEC 8.2.1.1` / `GB 7.2.1.1`)**: **`dependent manual operation`** (`有关人力操作`), **`independent manual operation`** (`无关人力操作`), **`dependent power operation`** (`有关动力操作`), **`independent power operation`** (`无关动力操作`), **`stored energy operation`** (`储能操作`); closing forms use `closing` / `闭合`.
 - **Maintenance (`IEC 4.3` / `GB 3.6`)**: **`maintainable`** (`需要维修`) vs **`non-maintainable`** (`不需要维修`).
 - **Installation (`IEC 4.4` / `GB 3.7`)**: **`fixed`** (`固定式`), **`plug-in`** (`插入式`), **`withdrawable`** (`抽屉式`).
-- **Enclosure (`IEC 4.5` / `GB 3.8` 外壳防护等级)**: **`degree of protection`** (`{{IP_code}}`, `IEC 60529` / `GB/T 14048.1—2012 Cl. 7.1.12`).
+- **Enclosure (`IEC 4.5` / `GB 3.8` 外壳防护等级)**: **`degree of protection`** (`{{IP_code}}`, `IEC 60947-1:2020 Cl. 8.1.12, Annex C` [indirectly `IEC 60529`] / `GB/T 14048.1—2012 Cl. 7.1.12`).
 
 ### 2.2 Main-Circuit, Control & Release Characteristics (`IEC 5.3–5.7` ⟷ `GB 4.3–4.7`)
 
@@ -59,15 +77,15 @@
 | **$I_{th}$** | 约定自由空气发热电流 | **`Conventional free air thermal current`** | `IEC 5.3.3.1` / `GB 4.3.3.1` | `{{Ith: A}}` |
 | **$I_{the}$** | 约定封闭发热电流 | **`Conventional enclosed thermal current`** | `IEC 5.3.3.2` / `GB 4.3.3.2` | `{{Ithe: A}}` |
 | **$I_n$** | 额定电流 | **`Rated current`** | `IEC 5.3.3.3` / `GB 4.3.3.3` ($= I_u = I_{th}$) | `{{In: A}}` |
-| **$f_n$** / **Duty** | 额定频率 / 额定工作制 | **`Rated frequency`** / **`Rated duty`** (`eight-hour duty` / `uninterrupted duty`) | `IEC 5.3.4–5.3.5` / `GB 4.3.4–4.3.5` | `{{fn: Hz}}` (`八小时工作制` / `不间断工作制`) |
+| **$f_n$** / **Duty** | 额定频率 / 额定工作制 | **`Rated frequency`** / **`Rated duty`** (`eight-hour duty` / `uninterrupted duty`) | `IEC 5.3.4–5.3.5` / `GB 4.3.4–4.3.5` (*$f_n$ is Industry; 5.3.4 defines no symbol*) | `{{fn: Hz}}` (`八小时工作制` / `不间断工作制`) |
 | **$I_{cm}$** | 额定短路接通能力 | **`Rated short-circuit making capacity`** | `IEC 5.3.6.1, 5.3.6.3` / `GB 4.3.6.1, 4.3.6.3` | `{{Icm: kA peak}}` ($\ge n \times I_{cu}$ AC; $\ge I_{cu}$ DC) |
 | **$I_{cu}$** | 额定极限短路分断能力 | **`Rated ultimate short-circuit breaking capacity`** | `IEC 5.3.6.2.2` / `GB 4.3.6.2.2` | `{{Icu: kA}}` |
 | **$I_{cu1}$** | 相-中性线交流电压下的额定单极极限短路分断能力 *(国标 2020 暂未收录，按 IEC 2024 译)* | **`Rated individual pole ultimate short-circuit breaking capacity at phase-to-neutral AC voltage`** | `IEC 5.3.6.2.3, 9.3.11` / *—* | `{{Icu1: kA}}` |
 | **$I_{cs}$** | 额定运行短路分断能力 | **`Rated service short-circuit breaking capacity`** | `IEC 5.3.6.2.4` / `GB 4.3.6.2.3` ($\ge 25\%\,I_{cu}$) | `{{Ics: kA}}` (`{{Ics_ratio: % of Icu}}`) |
 | **$I_{cw}$** | 额定短时耐受电流 | **`Rated short-time withstand current`** | `IEC 5.3.6.4, Table 2` / `GB 4.3.6.4, 表 3` | `{{Icw: kA}}` for `{{Icw_duration: s}}` |
-| **$U_s$ / $U_c$** | 额定控制电路电源电压 ($U_s$) / 额定控制电路电压 ($U_c$) | **`Rated control circuit supply voltage`** / **`Rated control circuit voltage`** | `IEC 5.5.1, Table 3, 5.7.2` / `GB 4.5.1, 表 5, 4.7.2` | `{{Us: V}}` (discrete preferred: DC `24 – 48 – 110 – 125 – 220 – 250 V`; 1~ AC `24 – 48 – 110 – 127 – 220 – 230 V`) |
+| **$U_s$ / $U_c$** | 额定控制电路电源电压 ($U_s$) / 额定控制电路电压 ($U_c$) | **`Rated control circuit supply voltage`** / **`Rated control circuit voltage`** | `IEC 5.5.1, Table 3, 5.7.2` (`U_s` via `IEC 60947-1:2020 Cl. 5.5.1`; `Table K.1` lists `U_c`) / `GB 4.5.1, 表 5, 4.7.2` | `{{Us: V}}` (discrete preferred: DC `24 – 48 – 110 – 125 – 220 – 250 V`; 1~ AC `24 – 48 – 110 – 127 – 220 – 230 V`) |
 | **Aux** | 辅助电路 / 辅助开关 | **`Auxiliary circuits`** / **`Auxiliary switches`** | `IEC 5.6` / `GB 4.6` (`IEC 3.9, L.1` / `GB 2.13, L.1`) | `{{aux_config}}` |
-| **Releases** | 分励脱扣器 / 过电流脱扣器 / 欠电压脱扣器 / 闭合脱扣器 | **`Shunt release`** (`8.2.1.2.3; GB 7.2.1.2.3`) / **`Overcurrent release`** (`instantaneous`, `definite time-delay`, `inverse time-delay`, `ground-fault` *IEC 2024*) / **`Undervoltage release`** (`8.2.1.2.2; GB 7.2.1.2.2`) / **`Closing release`** (`3.19; GB 2.23`) | `IEC 5.7.1–5.7.4` / `GB 4.7.1–4.7.4` | Thermal ref `+30℃ ± 2℃`; non-thermal/electronic `-5℃` to `+40℃` (`IEC 5.7.3` `overload releases` / `GB 4.7.3`); ambient-compensated thermal band $\ge \pm 10\text{ K}$ within `0.3 %/K` (`IEC 8.2.1.2.4 b) 2), 9.3.4.2.3 b)` / `GB 7.2.1.2.4 b) 2), 8.3.3.2.3 b)`). |
+| **Releases** | 分励脱扣器 / 过电流脱扣器 / 欠电压脱扣器 / 闭合脱扣器 | **`Shunt release`** (`8.2.1.2.3; GB 7.2.1.2.3`) / **`Overcurrent release`** (`instantaneous`, `definite time-delay`, `inverse time-delay`, `ground-fault` *IEC 2024*) / **`Undervoltage release`** (`8.2.1.2.2; GB 7.2.1.2.2`) / **`Closing release`** (`3.19; GB 2.23`) | `IEC 5.7.1–5.7.4` / `GB 4.7.1–4.7.4` (`5.7.1 (2b/2c)` standalone list: `definite time delay` / `inverse time delay`; `(3)`: `undervoltage release (for opening)`) | Thermal ref `+30 °C ± 2 °C`; non-thermal/electronic `-5 °C` to `+40 °C` (`IEC 5.7.3` `overload releases` / `GB 4.7.3`); ambient-independent (`substantially independent of ambient temperature`) band $\ge \pm 10\text{ K}$ within `0.3 %/K` (`IEC 8.2.1.2.4 b) 2), 9.3.4.2.3 b)` / `GB 7.2.1.2.4 b) 2), 8.3.3.2.3 b)`). |
 <!-- AUTO:END standard/§2.2 -->
 
 > **`ground-fault` vs `earth fault`**: G-stage protection (`IEC 5.7.1, 8.2.1.2.4 c)`, `Table K.1`) uses **`ground-fault`** (`GB 表 K.1 / 图 K.1`: `接地故障电流整定值` / `GF 接地故障`). Earth fault current (`Annex B.2.1.1`) uses **`earth fault`** (`GB 附录 B.2.1.1`: `接地故障电流`).
@@ -76,12 +94,12 @@
 
 ## 3. Product Information, Conditions & Tests (`IEC Cl. 6–9` ⟷ `GB Cl. 5–8`)
 
-- **Product Info (`IEC Cl. 6, Table 4` / `GB Cl. 5.2, 表 13`)**: Visible `1.1–1.3` (`O`/`I` [`GB` `○`/`│`]), body `2.1–2.21` (`GB`: `2.1–2.18`), literature/instructions `3.1–3.19` (`GB` `资料`: `3.1–3.12`), auxiliaries `4.1–4.4`; `power loss` (`IEC 6.1` / `GB 5.1 功耗`); decommissioning & dismantling (`IEC 6.3` / `GB 5.3` `安装、操作及维修说明书`: `断路器停运和拆除的附加信息`).
-- **Service Conditions (`IEC Cl. 7` / `GB Cl. 6`)**: Default **`pollution degree 3`** (`污染等级 3`); `-5℃` to `+40℃` (`24 h` avg $\le +35\,\text{℃}$); altitude $\le 2\,000\text{ m}$; glow-wire (`IEC 8.1.1` / `GB 7.1.1`): `960℃` / `850℃`.
-- **Withdrawable Positions (`IEC 8.1.2` / `GB 7.1.2`)**: Statutory **`disconnected position`** (`隔离位置`; `GB 2.5` `抽出位置`); **`connected position`** and **`test position`** are *Industry* terms.
-- **Calibration & Temperature-Rise (`IEC 8.2.1.2.4, Table 5–6` / `GB 7.2.1.2.4, 表 6–7`)**: Short-circuit `±20 %`; instantaneous/definite-time `±10 %`; inverse-time **`conventional non-tripping current`** (`约定不脱扣电流` `1.05`), **`conventional tripping current`** (`约定脱扣电流` `1.30`), **`conventional time`** (`约定时间` `2 h` / `1 h` for $I_n \le 63\text{ A}$); temperature-rise terminals `80 K`, handle `25 K` (metal) / `35 K` (non-metal).
-- **Operational Performance (`IEC 8.2.4.2, Table 7` / `GB 7.2.4.2, 表 8`)**: Use **`operational performance without/with current`** (`不通电流/通电流的操作性能`; `GB 8.3.3.4.3–4`: `不带电/带电操作性能能力`) & **`operating cycles`** (`操作循环次数`); `Annex B`: **`operational performance capability`** (`操作性能能力`), `Annex M`: **`mechanical and electrical endurance`** (`机械和电气寿命`), `Annex R`: **`mechanical endurance`** (`机械耐久性`). Minimums (`Table 7 / 表 8`): `8 500+1 500` ($\le 100\text{ A}$), `7 000+1 000` ($\le 315\text{ A}$), `4 000+1 000` ($\le 630\text{ A}$), `2 500+500` ($\le 2\,500\text{ A}$), `1 500+500` ($> 2\,500\text{ A}$).
-- **Tests (`IEC Cl. 9` / `GB Cl. 8`)**: **`type tests`** (`型式试验`), **`routine tests`** (`常规试验`), **`special tests`** (`特殊试验`); **Seq I–VI (`9.3.4–9.3.9` / `8.3.3–8.3.8`)**, **Seq VII (`9.3.10` / `8.3.9`)** **`Critical DC load current`** (`临界直流负载电流`: `4, 8, 16, 32, 63 A DC`), **Seq VIII (`9.3.11`, *IEC 2024 only*)** $I_{cu1}$.
+- **Product Info (`IEC Cl. 6, Table 4` / `GB Cl. 5.2, 表 13`)**: Visible `1.1–1.3` (`O`/`I` [`GB` `○`/`│`], `1.2` suitability for isolation); body `2.1–2.21` (`GB`: `2.1–2.18`; incl. `2.2` `type designation or catalogue reference`, `2.6` `not suitable for IT systems`, `2.15` ground-fault, `2.19` `line and load terminals`, `2.20` `neutral pole terminals`, `2.21` `protective earth terminal`); literature/instructions `3.1–3.19` (`GB` `资料`: `3.1–3.12`; incl. `3.6` enclosure/ventilation, `3.7` earthed metal distance, `3.8` `environment A / B`, `3.9` `RMS sensing`, `3.11` `tightening torque`, `3.12/3.14` `current derating`, `3.15` pole series-connection diagram, `3.16` `CI-A / CI-B` ground-fault type); auxiliaries `4.1–4.4` (`motor-operators`, `no-voltage release`, `indirect overcurrent releases`, `auxiliary contacts`); `power loss` (`IEC 6.1` / `GB 5.1 功耗`); decommissioning & dismantling (`IEC 6.3` / `GB 5.3`).
+- **Service Conditions (`IEC Cl. 7` / `GB Cl. 6`)**: Part 2 states **`pollution degree 3`** (`污染等级 3`) verbatim and inherits `-5 °C` to `+40 °C` (`24 h` avg $\le +35\,\text{°C}$) and altitude $\le 2\,000\text{ m}$ from `IEC 60947-1:2020 Cl. 7` / `GB/T 14048.1—2012 Cl. 6`; glow-wire (`IEC 8.1.1` / `GB 7.1.1`): `960 °C` / `850 °C`.
+- **Withdrawable Positions (`IEC 8.1.2` / `GB 7.1.2`)**: Statutory **`disconnected position`** (`隔离位置`; `GB 2.5` `抽出位置`; `Fig. J.1 Note` calls cradle `draw-out cradle`); **`connected position`** and **`test position`** are *Industry* terms.
+- **Calibration & Temperature-Rise (`IEC 8.2.1.2.4, Table 5–6` / `GB 7.2.1.2.4, 表 6–7`)**: Short-circuit releases (instantaneous $I_i$ & definite time-delay $I_{sd}$) `±20 %` (`8.2.1.2.4 a)`); **overload** instantaneous/definite time-delay `±10 %` (`8.2.1.2.4 b) 1)`); inverse-time **`conventional non-tripping current`** (`1.05`), **`conventional tripping current`** (`1.30`), **`conventional time`** (`2 h` / `1 h` for $I_n \le 63\text{ A}$); ground-fault `CI-A`/`CI-B` (`8.2.1.2.4 c)`, `IEC 60947-1:2020 Annex T`). Temperature-rise (`Table 6`): `Terminals for external connections` `80 K` (`70 K` in individual enclosures per `9.3.3.1 b)`), `Manual operating means` `25 K` (metallic) / `35 K` (non-metallic), `Parts intended to be touched but not hand-held` `40/50 K`, `Parts not to be touched` `50/60 K`.
+- **Operational Performance (`IEC 8.2.4.2, Table 7` / `GB 7.2.4.2, 表 8`)**: Main-body Cl. 8.2.4.2 heading & `Cl. 9.3.4.4.3–4` ARE **`operational performance capability`** (`without/with current`); bullets shorten to `operational performance without/with current`. For overseas product datasheets, **`mechanical endurance`** / **`electrical endurance`** (`Annex M/R`) are standard catalogue labels, while test reports use `operational performance capability without/with current` & **`operating cycles`**. Minimums (`Table 7 / 表 8`): `8 500+1 500` ($\le 100\text{ A}$), `7 000+1 000` ($\le 315\text{ A}$), `4 000+1 000` ($\le 630\text{ A}$), `2 500+500` ($\le 2\,500\text{ A}$), `1 500+500` ($> 2\,500\text{ A}$) — *exempt: Annex P PV DC `Table P.3` with-current `300/200/200/100/100`*.
+- **Tests & Ed. 6.0 Safety (`IEC Cl. 8–9` / `GB Cl. 7–8`)**: **`type tests`**, **`routine tests`**, **`special tests`**; **Seq I–VI (`9.3.4–9.3.9` / `8.3.3–8.3.8`)**, **Seq VII (`9.3.10` / `8.3.9`)** **`Critical DC load current`** (`4, 8, 16, 32, 63 A DC`; `GB 表 9` lists `8.3.9` without Roman numeral `Ⅶ`), **Seq VIII (`9.3.11`, *IEC 2024 only*)** $I_{cu1}$. Ed. 6.0 adds mandatory isolation (`Cl. 1`, `8.1.3`, `8.2.6`), AC voltage `> 1 000 V` up to `1 500 V AC` (`Cl. 1`, `8.2.3.2`), `protective separation` (`8.2.3.8`), tripped-position dielectric/leakage (`9.3.4.3`, `9.3.4.6.3`: `≤ 0.5 / 2 / 6 mA`), and general DC dielectric tests (`9.3.4.6.2`, `9.4.6`).
 
 ---
 
@@ -91,9 +109,26 @@
 | ✅ Statutory Chinese (`GB/T 14048.2—2020`) | ✅ Unique Canonical IEC English (`IEC 60947-2:2024`) | Symbol | IEC 2024 / GB/T 2020 | Technical Meaning |
 | :--- | :--- | :--- | :--- | :--- |
 | 断路器与串联在同一电路中的另一台短路保护装置在短路条件下的配合 | **`Coordination between a circuit-breaker and another short-circuit protective device associated in the same circuit`** | — | `IEC 8.2.8, Annex A` / `GB 7.2.9, 附录 A` | `GB 2.17` = `过电流保护配合`, `GB 2.17.1` = `过电流选择性`. |
-| 过电流选择性 / 全选择性 / 局部选择性 | **`Selectivity`** / **`total selectivity`** / **`partial selectivity`** | — | `IEC 60947-1:2020, Annex A (A.5)` / `GB 2.17.1–2.17.3, 附录 A (A.5)` | Downstream CB clears faults up to $I_s$ without upstream SCPD tripping (`GB A.1 / A.3.1 / A.5.2`). |
-| 选择性极限电流 | **`Selectivity limit current`** | **$I_s$** | `IEC 8.2.7, A.5` / `GB 2.17.4` | Max prospective current ensuring selectivity (`{{Is: kA}}`). |
-| 后备保护 | **`Back-up protection`** | — | `IEC Annex A (A.6), 60947-1 Annex X` / `GB 附录 A (A.6), 图 A.1, 图 A.3` | Upstream SCPD assists downstream CB above its standalone $I_{cu}$. |
-| 交接电流 | **`Take-over current`** | **$I_B$** | `IEC 9.3.8` / `GB 2.17.5, 8.3.7` | Current where upstream SCPD takes over interruption (`1.1 I_B`). |
+| 过电流选择性 / 全选择性 / 局部选择性 | **`Selectivity`** / **`total selectivity`** / **`partial selectivity`** | — | `IEC 60947-2:2024 Annex A (A.5), IEC 60947-1:2020 Annex X (X.5)` / `GB 2.17.1–2.17.3, 附录 A (A.5)` | Downstream CB clears faults up to $I_s$ without upstream SCPD tripping (`GB A.1 / A.3.1 / A.5.2`). |
+| 选择性极限电流 | **`Selectivity limit current`** | **$I_s$** | `IEC 8.2.7, 9.3.8.2, Table K.1` (`A.5` → `60947-1 X.5`) / `GB 2.17.4` | Max prospective current ensuring selectivity (`{{Is: kA}}`). |
+| 后备保护 | **`Back-up protection`** | — | `IEC Annex A (A.6), 60947-1 Annex X` / `GB 附录 A (A.6), 图 A.1, 图 A.3` | Upstream SCPD assists downstream CB above its standalone $I_{cu}$ (`A.6` NOTE: `Combined short-circuit protection`). |
+| 交接电流 | **`Take-over current`** | **$I_B$** | `IEC 9.3.8.6, Table K.1` / `GB 2.17.5, 8.3.7` | Current where upstream SCPD takes over interruption (`1.1 I_B`). |
 | 额定限制短路电流 | **`Rated conditional short-circuit current`** | **$I_{cc}$** | `Annex L / M, Table K.1` | Symbol for CBIs & MRCDs is **$I_{cc}$** (reserve $I_q$ for general switchgear). |
 <!-- AUTO:END standard/§4 -->
+
+---
+
+## 5. Overseas English House Style & Two-Tier Parameter / IEC Table Limit Checklist
+
+- **House Style**: Default **`IEC British English`** (`moulded`, `aluminium`, `catalogue`; US spelling only via `regions/`) + **international decimal point** (`0.05 s`, `0.3 %/K`) + **` °C`** (space + U+00B0 + `C`, e.g. `-5 °C to +40 °C`; `0` occurrences of CJK `℃` in IEC 2024). Use bare `kA` for ratings (`kA RMS` valid per `Table 1` / `Fig. K.2–K.6`; never `r.m.s.`). Use present indicative for product specs; reserve `shall` for mandatory safety/installation limits.
+- **Tier 1 — Suspected Hard Errors (`PARAM_HARD_ERROR`, flag to Pending Verification List, NEVER auto-modify)**:
+  - Breaking/withstand current (`Icu`, `Ics`, `Icw`, `Icm`, `Icu1`, `Is`, `Isu`, `Icc`) expressed in bare `A` (`1 <= val < 1000`, e.g. `Icu = 10 A`) instead of `kA`.
+  - `Uimp` in `V` (`<= 25 V`) or `kV` (`>= 1000 kV`), or `Ui` / `Ue` in `kV` (`>= 100 kV`).
+  - Physical contradictions: `Ics > Icu`, `Ui < Ue`, `Selectivity category A` + `Isd`/`tsd` without declared `Icw` (`IEC 5.4`), or `Type F` / `Type B+` claimed under `IEC 60947-2` without `IEC 62423` / `VDE 0664-400`.
+- **Tier 2 — Full IEC 60947-2:2024 Table Limit Checklist (`STANDARD_DEVIATION_HINT`, flag with exemptions)**:
+  - **Table 1 (`5.3.6.3`)**: $I_{cm} \ge n \times I_{cu}$ (AC power factor table) / $\ge I_{cu}$ (DC); $I_{cs} \ge 25\%\,I_{cu}$ (`5.3.6.2.4`).
+  - **Table 2 (`5.3.6.4`)**: Category B minimum $I_{cw} \ge \max(12\,I_n, 5\text{ kA})$ for $I_n \le 2\,500\text{ A}$, $\ge 30\text{ kA}$ for $I_n > 2\,500\text{ A}$ *(exempt: Category A with Seq IV `9.3.7`)*.
+  - **Table 5 (`8.2.1.2.4`)**: Overload `1.05` non-trip / `1.30` trip (`2 h` or `1 h` for $I_n \le 63\text{ A}$); overload `±10 %`; short-circuit `±20 %`.
+  - **Table 6 (`8.2.2`)**: Terminals `80 K` (`70 K` enclosed); metallic/non-metallic handle `25 K / 35 K`.
+  - **Table 7 (`8.2.4.2`)**: Operating cycles (`8 500+1 500` to `1 500+500`) *(exempt: Annex P PV DC `Table P.3` with-current `300/200/200/100/100`; Annex M/R specials)*.
+  - **Scope (`Cl. 1, 8.2.3.2`)**: AC `≤ 1 000 V` (extended `> 1 000 V` up to `1 500 V AC`); DC `≤ 1 500 V DC`.

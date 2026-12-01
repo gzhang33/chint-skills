@@ -1,6 +1,6 @@
 {
   "skill_name": "chint-translation",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "evals": [
     {
       "id": 0,
@@ -11,7 +11,7 @@
       "assertions": [
         {
           "id": "a1",
-          "text": "全部附件采用「IEC 标准词 + 正泰专属代号」：Shunt release (SHT)、Closing release (CEM)、Ready-to-close contact (SPC)、Key lock (KL)、Withdrawable interphase barrier (DD)，严禁出现竞品代号（MX / XF / PF / KLC）或北美 Shunt Trip"
+          "text": "全部附件采用「IEC 标准词 + 正泰专属代号」：Shunt release (SHT)、Closing release (CEM)、Ready-to-close contact (SPC)、Key lock (KL)、Withdrawable interphase barrier (DD)，严禁出现竞品代号（MX / XF / PF / KLC），分励脱扣器首选 Shunt release (SHT)"
         },
         {
           "id": "a2",
@@ -36,7 +36,7 @@
         },
         {
           "id": "b2",
-          "text": "指出实质标准与术语错误：Plastic case breaker -> Moulded-case circuit-breaker (MCCB)、Cl. 4.3.5 属第 5 版旧条款、Category A 配 Isd 但未声明 Icw 的矛盾（IEC 5.4）、Shunt Trip (MX) -> Shunt release (SHT)"
+          "text": "指出实质标准与术语错误：Plastic case breaker -> Moulded-case circuit-breaker (MCCB)、Cl. 4.3.5 属第 5 版旧条款、Category A 配 Isd 但未声明 Icw 的矛盾（IEC 5.4）、MX -> Shunt release (SHT)"
         }
       ]
     },
@@ -66,11 +66,45 @@
       "assertions": [
         {
           "id": "d1",
-          "text": "准确输出 Annex B（CBR、Type B、IΔn、IΔm、test device T）、Annex H（I_IT、IEC 60417-6363）、Annex P（PV circuit-breaker、1500 V DC、forward and reverse currents、critical DC load current）及 Annex A（selectivity limit current Is、back-up protection、take-over current IB）"
+          "text": "准确输出 Annex B（CBR、Type B、IΔn、IΔm、test device T）、Annex H（I_IT、IEC 60417-6363）、Annex P（PV circuit-breaker、1500 V DC、forward and reverse directions、critical DC load current）及 Annex A（selectivity limit current Is、back-up protection、take-over current IB）"
         },
         {
           "id": "d2",
           "text": "引用的条款号全部属于 IEC 60947-2:2024 第 6 版有效条款，且未编造任何额定值"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "overseas-en-param-anomaly-and-style",
+      "prompt": "请将以下框架断路器海外英文样本初稿按 IEC 60947-2:2024 翻译并核查异常参数（不得擅改原文数字）：\n\n「符合 IEC 60947-2:2024 Cl. 4.3.5；适合隔离；额定电流 In = 1600 A；选择性类别 B；Icu = 10 A；Icw = 15 kA/1s；机械寿命 5000~1万次；环境温度 -5 °C 至 +40 °C。」",
+      "expected_output": "IEC British English + decimal-point translation using suitable for isolation, mechanical endurance 5,000 to 10,000 operating cycles, -5 °C to +40 °C, flagging obsolete Ed.5 Cl. 4.3.5, Tier-1 unit hard error Icu = 10 A, and Tier-2 Table 2 Cat B Icw < 12*In (19.2 kA) to Pending Verification List without modifying source numbers.",
+      "files": [],
+      "assertions": [
+        {
+          "id": "e1",
+          "text": "英文使用 -5 °C to +40 °C、5,000 to 10,000 operating cycles（不得错算成 50,000,000）、suitable for isolation，且不把 °C 强改回 ℃"
+        },
+        {
+          "id": "e2",
+          "text": "在待确认清单中分级预警：一级【疑似错数硬伤】指出 Icu = 10 A（疑似单位漏写 k）及 2024 版混引旧版 Cl. 4.3.5；二级【标准偏离提示】指出 B 类 1600 A 按表 2 最小 Icw 应 ≥ 19.2 kA（12×In），且原文数字全部保持原样未擅自篡改"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "gb-to-iec-new-terms-and-divergence",
+      "prompt": "请将以下来自 GB/T 14048.2—2020 的断路器技术描述翻译成符合 IEC 60947-2:2024 的海外英文，并核查下文英文初稿的格式合规提示：\n\n「中性极、隔离位置、瞬时超越脱扣器、不适用于 IT 系统、基准温度 30 °C、电源端和负载端。」\n\n英文初稿：\"Short-circuit breaking capacity 65 kA r.m.s.\"",
+      "expected_output": "Canonical IEC 60947-2:2024 English translation (neutral pole, disconnected position, instantaneous override, not suitable for use in IT systems, reference temperature 30 °C, line and load terminals) and lint hint normalizing dotted '65 kA r.m.s.' -> '65 kA RMS'.",
+      "files": [],
+      "assertions": [
+        {
+          "id": "f1",
+          "text": "准确译出 IEC 60947-2:2024 规范英文词：neutral pole、disconnected position、instantaneous override、not suitable for use in IT systems、reference temperature、line and load terminals"
+        },
+        {
+          "id": "f2",
+          "text": "在自检/核查提示中指出英文初稿 65 kA r.m.s. 应规范为不带点的 65 kA RMS"
         }
       ]
     }

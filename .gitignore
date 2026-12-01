@@ -16,3 +16,6 @@ node_modules/
 
 # 历史技能评测临时工作区（不入库）
 skills/*-workspace/
+
+# 飞书多维表格本地增量同步基线（不入库）
+**/.feishu_baseline.json

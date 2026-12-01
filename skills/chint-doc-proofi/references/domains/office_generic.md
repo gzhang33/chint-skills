@@ -1,13 +1,11 @@
 # General Office, Markdown & Legacy Binary Guide
 
-Load this reference when auditing non-catalogue documents (`doc_type` = `office-generic` | `markdown` | `legacy-binary` | `text`) — meeting notes, internal notices, product intro decks, quote sheets, Markdown files, or legacy `.doc`/`.xls` files. If a `.md`/`.doc`/`.xls`/`.txt` file is actually an electrical catalogue or manual, load [electrical_catalogue.md](electrical_catalogue.md) for domain rules and keep §2 below for container locator caveats.
+Load this reference when auditing non-catalogue documents (`subject=generic`, `doc_type` = `office-generic` | `markdown` | `legacy-binary` | `text`) — meeting notes, internal notices, product intro decks, quote sheets, Markdown files, or legacy `.doc`/`.xls` files. If an office file is actually an electrical catalogue or manual (or `--subject electrical` is passed), load [electrical_catalogue.md](electrical_catalogue.md) for domain rules and keep §2 below for container locator caveats.
 
-## 1. Unified Engine & Domain-Hit Triage
+## 1. Subject Gating & Clean Generic Proofreading
 
-- **Why the Same Engine Runs**: Universal defects (Chinese typos like `海拨`/`润滑酯`, duplicated words, inverted/equal numeric ranges, unbalanced brackets, duplicate or skipped numbering, out-of-range cross-references) break accuracy in any office document. Running one rule set avoids splitting maintenance across separate detectors.
-- **Triage Incidental Electrical Hits**: Because product-line and electrical rules also run here, inspect any rating-table or IEC/electrical terminology hit against the document's purpose before placing it in the final errata table:
-  - Keep true generic typos, logic/numbering defects, and clear unit mistakes (`63~32A`, `断路器断路器`, `Ui(kV) 1000` when stating electrical ratings).
-  - Verify whether incidental electrical vocabulary on a meeting deck, business quote sheet, or administrative notice is genuine product-domain copy needing correction or out-of-context noise, and triage transparently rather than deleting hits silently.
+- **Why the Same Engine Runs**: Universal defects (Chinese typos like `海拨`/`润滑酯`, duplicated words, inverted/equal numeric ranges, unbalanced brackets/quotes, duplicate or skipped numbering, out-of-range cross-references) break accuracy in any office document. Running one rule set avoids splitting maintenance across separate detectors.
+- **Electrical Noise Gated Off in Code**: When `subject=generic`, `audit_catalog.py` automatically suppresses CHINT electrical rating checks (`Ics/Icu`, `Ui/Uimp`), English electrical blacklists (`wrong action`, `face mask`, `drawer`), competitor accessory codes (`MX`/`XF`/`MN`), and `domain="electrical"` entries in `catalog_rules.json`. Only literal, structural, and generic notation defects run — no manual false-positive triage is needed unless the file actually discusses electrical specs (override with `--subject electrical`).
 
 ## 2. Format Extraction & Delivery Boundaries
 

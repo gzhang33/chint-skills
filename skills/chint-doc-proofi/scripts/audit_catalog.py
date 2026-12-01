@@ -89,12 +89,25 @@ def check_env(office_dir: str | None = None, translation_dir: str | None = None)
     }
     off = resolve_office_skill(office_dir)
     trn = resolve_translation_skill(translation_dir)
+    ready_by_fmt = {
+        "pdf": bool(deps["pymupdf"]["available"]),
+        "xlsx": bool(deps["openpyxl"]["available"]),
+        "xlsm": bool(deps["openpyxl"]["available"]),
+        "docx": True,
+        "pptx": True,
+        "md": True,
+        "txt": True,
+        "doc": True,
+        "xls": True,
+    }
     return {
         "python_version": platform.python_version(),
         "python_executable": sys.executable,
         "platform": sys.platform,
+        "standalone_ready_for_stdlib": True,
         "standalone_ready_for_text_and_docx": True,
         "standalone_ready_for_pdf_and_xlsx": all(bool(v["available"]) for v in deps.values()),
+        "ready_by_format": ready_by_fmt,
         "dependencies": deps,
         "siblings": {
             "chint-office-suite": str(off) if off else None,
@@ -202,30 +215,14 @@ BUILTIN_SSOT_FALLBACK: dict[str, object] = {
         r"(?:Cl\.|Clause)\s*(?:2\.(?:[1-9]|1\d|2[0-3])(?:\.\d+)?|4\.3\.[1-6](?:\.\d+)?|4\.[6-8](?:\.\d+)?|7\.[12](?:\.\d+)?|8\.3\.[1-9](?:\.\d+)?|8\.[45](?:\.\d+)?)\b",
         re.IGNORECASE,
     ),
-    "ED5_GUARD_TAGS": ("60947-1", "60947-3", "14048.2", "GB/T", "GB ", "60947-2:2024", "60947-2:20"),
+    "ED5_GUARD_TAGS": ("60947-1", "60947-3", "14048.2", "GB/T", "GB "),
 }
 
 
 def load_translation_ssot(translation_dir: Path | None) -> tuple[dict, str, str | None]:
-    if translation_dir is not None:
-        lint_path = translation_dir / "scripts" / "lint_text.py"
-        if lint_path.is_file():
-            spec = importlib.util.spec_from_file_location("_chint_translation_ssot", str(lint_path))
-            if spec is not None and spec.loader is not None:
-                mod = importlib.util.module_from_spec(spec)
-                spec.loader.exec_module(mod)
-                ssot = {
-                    "BLACKLIST_COMMON": list(getattr(mod, "BLACKLIST_COMMON", [])),
-                    "BLACKLIST_ACB": list(getattr(mod, "BLACKLIST_ACB", [])),
-                    "BLACKLIST_MCCB": list(getattr(mod, "BLACKLIST_MCCB", [])),
-                    "COMPETITOR_RULES_COMMON": list(getattr(mod, "COMPETITOR_RULES_COMMON", [])),
-                    "COMPETITOR_RULES_ACB": list(getattr(mod, "COMPETITOR_RULES_ACB", [])),
-                    "STD_CONCEPT_ZH": list(getattr(mod, "STD_CONCEPT_ZH", [])),
-                    "STD_STATUTORY_ZH": list(getattr(mod, "STD_STATUTORY_ZH", [])),
-                    "ED5_CLAUSE_RE": getattr(mod, "ED5_CLAUSE_RE", None),
-                    "ED5_GUARD_TAGS": tuple(getattr(mod, "ED5_GUARD_TAGS", ())),
-                }
-                return ssot, "sibling:chint-translation", str(translation_dir)
+    """Return standalone catalogue-audit SSOT decoupled from chint-translation's data-driven linter."""
+    if translation_dir is not None and (translation_dir / "SKILL.md").is_file():
+        return dict(BUILTIN_SSOT_FALLBACK), "builtin-with-sibling", str(translation_dir)
     return dict(BUILTIN_SSOT_FALLBACK), "builtin-standalone", None
 
 
@@ -914,8 +911,19 @@ def _extract_md_units(text: str) -> list[dict]:
 
 
 _ELECTRICAL_SIGNAL_RE = re.compile(
-    r"\b(?:Icu|Ics|Inm|Icw|Ue|Ui|Uimp)\b|额定|壳架|分断|断路器", re.IGNORECASE
+    r"\b(?:Icu|Ics|Inm|Icw|Ue|Ui|Uimp|Isd|ACB|MCCB|RCCB|RCBO|ETU|UVT|SHT|CEM)\b"
+    r"|IEC\s*60947|GB/?T?\s*14048|selectivity\s+category|circuit[- ]?breaker"
+    r"|electromagnet|shunt\s+(?:trip|release|opening)|withdrawable"
+    r"|额定|壳架|分断|断路器|脱扣器|抽屉式|选择性类别|闭合电磁铁|欠电压",
+    re.IGNORECASE,
 )
+
+
+def classify_subject(units: list[tuple[str, str]]) -> str:
+    """`electrical` | `generic`, decided purely by content regardless of file format."""
+    blob = " ".join(t for _, t in units[:400])
+    signals = {m.group(0).lower() for m in _ELECTRICAL_SIGNAL_RE.finditer(blob)}
+    return "electrical" if len(signals) >= 2 else "generic"
 
 
 def classify_doc_type(units: list[tuple[str, str]], ext: str) -> str:
@@ -932,9 +940,7 @@ def classify_doc_type(units: list[tuple[str, str]], ext: str) -> str:
         return "markdown"
     if ext in {".txt", ""}:
         return "text"
-    blob = " ".join(t for _, t in units[:400])
-    signals = {m.group(0).lower() for m in _ELECTRICAL_SIGNAL_RE.finditer(blob)}
-    return "catalogue" if len(signals) >= 2 else "office-generic"
+    return "catalogue" if classify_subject(units) == "electrical" else "office-generic"
 
 
 def _check_not_lfs_pointer(p: Path) -> None:
@@ -980,10 +986,12 @@ def _extract_office_builtin(source: str, pages_filter: set[int] | None = None) -
             "uncached_formula_cells": [],
             "units": units,
             "doc_type": "legacy-binary",
+            "subject": classify_subject([(u["location"], u["text"]) for u in units]),
         }
 
     if ext == ".pptx":
         units, low_slides, slide_count = _extract_pptx_units(p)
+        unit_pairs = [(u["location"], u["text"]) for u in units]
         return {
             "schema": "chint-office-extract/v1",
             "source": str(p),
@@ -993,7 +1001,8 @@ def _extract_office_builtin(source: str, pages_filter: set[int] | None = None) -
             "low_text_pages": low_slides,
             "uncached_formula_cells": [],
             "units": units,
-            "doc_type": classify_doc_type([(u["location"], u["text"]) for u in units], ext),
+            "doc_type": classify_doc_type(unit_pairs, ext),
+            "subject": classify_subject(unit_pairs),
         }
 
     if ext == ".md":
@@ -1008,6 +1017,7 @@ def _extract_office_builtin(source: str, pages_filter: set[int] | None = None) -
             "uncached_formula_cells": [],
             "units": units,
             "doc_type": "markdown",
+            "subject": classify_subject([(u["location"], u["text"]) for u in units]),
         }
 
     if ext == ".pdf":
@@ -1109,22 +1119,24 @@ def _extract_office_builtin(source: str, pages_filter: set[int] | None = None) -
         if uncached:
             sample = ", ".join(uncached[:5]) + ("..." if len(uncached) > 5 else "")
             print(f"WARNING: {len(uncached)} uncached .xlsx formula cell(s) ({sample}).", file=sys.stderr)
+        unit_pairs = [(u["location"], u["text"]) for u in units]
         return {
             "schema": "chint-office-extract/v1",
             "source": str(p),
             "format": ext.lstrip("."),
-            "total_units": len(units),
-            "scanned_units": len(units),
+            "total_units": sheet_cnt,
+            "scanned_units": sheet_cnt,
             "sheets": sheet_cnt,
             "low_text_pages": [],
             "uncached_formula_cells": uncached,
             "units": units,
-            "doc_type": classify_doc_type([(u["location"], u["text"]) for u in units], ext),
+            "doc_type": classify_doc_type(unit_pairs, ext),
+            "subject": classify_subject(unit_pairs),
         }
 
     lines = _read_text_any(p).splitlines()
     units = [{"location": f"Line {i}", "text": l} for i, l in enumerate(lines, 1) if l.strip()]
-    return {"schema": "chint-office-extract/v1", "source": str(p), "format": ext.lstrip(".") or "text", "total_units": len(lines), "scanned_units": len(lines), "low_text_pages": [], "uncached_formula_cells": [], "units": units, "doc_type": "text"}
+    return {"schema": "chint-office-extract/v1", "source": str(p), "format": ext.lstrip(".") or "text", "total_units": len(lines), "scanned_units": len(lines), "low_text_pages": [], "uncached_formula_cells": [], "units": units, "doc_type": "text", "subject": classify_subject([(u["location"], u["text"]) for u in units])}
 
 
 def _read_text_any(p: Path) -> str:
@@ -1211,29 +1223,33 @@ def load_units(source: str, pages_spec: str | None = None, office_dir: Path | No
         # the sibling extractor rejects .doc/.xls outright and knows nothing of pptx/md.
         if ext in {".pdf", ".docx", ".xlsx", ".xlsm"}:
             if office_dir is not None and (office_dir / "scripts" / "extract_doc.py").is_file():
-                spec = importlib.util.spec_from_file_location("_chint_office_extract", str(office_dir / "scripts" / "extract_doc.py"))
-                if spec is not None and spec.loader is not None:
-                    mod = importlib.util.module_from_spec(spec)
-                    spec.loader.exec_module(mod)
-                    obj = mod.extract_document(str(p), mod.parse_page_spec(pages_spec))
-                    units = [(str(u["location"]), str(u["text"])) for u in obj.get("units", [])]
-                    tables = obj.get("tables") or []
-                    if not tables and ext == ".pdf":
-                        # The sibling extractor emits text only; tables are this skill's
-                        # concern, so extract them here rather than forking the sibling.
-                        tables = _pdf_tables(str(p), pages_filter)
-                    return {
-                        "source": obj.get("source", source),
-                        "format": obj.get("format", ext.lstrip(".")),
-                        "office_engine": "sibling:chint-office-suite",
-                        "total": obj.get("total_units", len(units)),
-                        "scanned": obj.get("scanned_units", len(units)),
-                        "low_text_pages": obj.get("low_text_pages", []),
-                        "uncached_formula_cells": obj.get("uncached_formula_cells", []),
-                        "units": units,
-                        "tables": tables,
-                        "doc_type": obj.get("doc_type") or classify_doc_type(units, ext),
-                    }
+                try:
+                    spec = importlib.util.spec_from_file_location("_chint_office_extract", str(office_dir / "scripts" / "extract_doc.py"))
+                    if spec is not None and spec.loader is not None:
+                        mod = importlib.util.module_from_spec(spec)
+                        spec.loader.exec_module(mod)
+                        obj = mod.extract_document(str(p), mod.parse_page_spec(pages_spec))
+                        units = [(str(u["location"]), str(u["text"])) for u in obj.get("units", [])]
+                        tables = obj.get("tables") or []
+                        if not tables and ext == ".pdf":
+                            # The sibling extractor emits text only; tables are this skill's
+                            # concern, so extract them here rather than forking the sibling.
+                            tables = _pdf_tables(str(p), pages_filter)
+                        return {
+                            "source": obj.get("source", source),
+                            "format": obj.get("format", ext.lstrip(".")),
+                            "office_engine": "sibling:chint-office-suite",
+                            "total": obj.get("total_units", len(units)),
+                            "scanned": obj.get("scanned_units", len(units)),
+                            "low_text_pages": obj.get("low_text_pages", []),
+                            "uncached_formula_cells": obj.get("uncached_formula_cells", []),
+                            "units": units,
+                            "tables": tables,
+                            "doc_type": obj.get("doc_type") or classify_doc_type(units, ext),
+                            "subject": obj.get("subject") or classify_subject(units),
+                        }
+                except Exception as exc:
+                    print(f"WARNING: sibling chint-office-suite extractor failed ({exc}); falling back to built-in.", file=sys.stderr)
         if ext in {".pdf", ".docx", ".xlsx", ".xlsm", ".doc", ".xls", ".pptx", ".md"}:
             obj = _extract_office_builtin(str(p), pages_filter)
             units = [(str(u["location"]), str(u["text"])) for u in obj.get("units", [])]
@@ -1248,6 +1264,7 @@ def load_units(source: str, pages_spec: str | None = None, office_dir: Path | No
                 "units": units,
                 "tables": obj.get("tables", []),
                 "doc_type": obj.get("doc_type") or classify_doc_type(units, ext),
+                "subject": obj.get("subject") or classify_subject(units),
             }
 
     raw = sys.stdin.read() if source == "-" else _read_text_any(Path(source))
@@ -1267,7 +1284,9 @@ def load_units(source: str, pages_spec: str | None = None, office_dir: Path | No
                     "low_text_pages": obj.get("low_text_pages", []),
                     "uncached_formula_cells": obj.get("uncached_formula_cells", []),
                     "units": units,
+                    "tables": obj.get("tables", []),
                     "doc_type": obj.get("doc_type") or classify_doc_type(units, fmt_ext or ".json"),
+                    "subject": obj.get("subject") or classify_subject(units),
                 }
         except json.JSONDecodeError:
             pass
@@ -1282,7 +1301,9 @@ def load_units(source: str, pages_spec: str | None = None, office_dir: Path | No
         "low_text_pages": [],
         "uncached_formula_cells": [],
         "units": units,
+        "tables": [],
         "doc_type": "text",
+        "subject": classify_subject(units),
     }
 
 
@@ -1537,14 +1558,76 @@ def write_annotated_pdf(
     office_dir: Path | None = None,
 ) -> dict:
     if office_dir is not None and (office_dir / "scripts" / "annotate_pdf.py").is_file():
-        spec = importlib.util.spec_from_file_location("_chint_office_annotate", str(office_dir / "scripts" / "annotate_pdf.py"))
-        if spec is not None and spec.loader is not None:
-            mod = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(mod)
-            res = mod.annotate_pdf(input_pdf, items, output_pdf, default_author=default_author)
-            res["office_engine"] = "sibling:chint-office-suite"
-            return res
+        try:
+            spec = importlib.util.spec_from_file_location("_chint_office_annotate", str(office_dir / "scripts" / "annotate_pdf.py"))
+            if spec is not None and spec.loader is not None:
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                res = mod.annotate_pdf(input_pdf, items, output_pdf, default_author=default_author)
+                res["office_engine"] = "sibling:chint-office-suite"
+                return res
+        except Exception as exc:
+            print(f"WARNING: sibling chint-office-suite annotator failed ({exc}); falling back to built-in.", file=sys.stderr)
     return _annotate_pdf_builtin(input_pdf, items, output_pdf, default_author=default_author)
+
+
+def _load_and_validate_batch_annotations(spec: str, pdf_path: Path, default_author: str = "CHINT Catalog Edit") -> list[dict]:
+    """Load and validate user-supplied `chint-office-annotate/v1` batch annotations for direct PDF writing."""
+    if not pdf_path.exists():
+        raise FileNotFoundError(f"Input PDF not found: {pdf_path}")
+    if pdf_path.suffix.lower() != ".pdf":
+        raise ValueError(f"--batch-annotate only supports .pdf inputs (got '{pdf_path.suffix or pdf_path.name}').")
+    _check_not_lfs_pointer(pdf_path)
+
+    fitz = _import_fitz()
+    doc = fitz.open(str(pdf_path))
+    try:
+        if doc.is_encrypted:
+            raise ValueError(f"PDF '{pdf_path}' is encrypted/password-protected; decrypt before annotating.")
+        page_count = len(doc)
+    finally:
+        doc.close()
+
+    raw = sys.stdin.read() if spec == "-" else _read_text_any(Path(spec))
+    try:
+        obj = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Invalid JSON for --batch-annotate: {exc}") from exc
+
+    if isinstance(obj, dict):
+        if "annotations" not in obj or not isinstance(obj["annotations"], list):
+            raise ValueError("--batch-annotate JSON object must contain an 'annotations' list.")
+        raw_items = obj["annotations"]
+    elif isinstance(obj, list):
+        raw_items = obj
+    else:
+        raise ValueError("--batch-annotate input must be a JSON object with 'annotations' or a JSON array.")
+
+    if not raw_items:
+        raise ValueError("--batch-annotate annotations list is empty; nothing to write.")
+
+    normalized: list[dict] = []
+    for idx, item in enumerate(raw_items, 1):
+        if not isinstance(item, dict):
+            raise ValueError(f"--batch-annotate item #{idx} must be a JSON object.")
+        page = item.get("page")
+        if not isinstance(page, int) or isinstance(page, bool) or not (1 <= page <= page_count):
+            raise ValueError(f"--batch-annotate item #{idx} has invalid page {page!r} (valid range 1..{page_count}).")
+        comment = str(item.get("comment") or "").strip()
+        if not comment:
+            raise ValueError(f"--batch-annotate item #{idx} is missing a non-empty 'comment'.")
+        mode = str(item.get("match_mode") or "all")
+        if mode not in {"all", "merged", "first"}:
+            raise ValueError(f"--batch-annotate item #{idx} has invalid match_mode {mode!r} (expected all|merged|first).")
+        entry = dict(item)
+        entry["page"] = page
+        entry["comment"] = comment
+        entry["match_mode"] = mode
+        entry["author"] = str(item.get("author") or default_author)
+        normalized.append(entry)
+
+    normalized.sort(key=lambda x: (int(x["page"]), 0 if str(x.get("match_mode", "all")) == "all" else 1))
+    return normalized
 
 
 # ---------------------------------------------------------------------------
@@ -1706,6 +1789,7 @@ HIGH_CATS = {
     "DUPLICATE_WORD",
     "NUMERIC_RANGE",
     "BRACKET_UNBALANCED",
+    "QUOTE_UNBALANCED",
 }
 
 
@@ -1723,6 +1807,21 @@ def detect_mode(units: list[tuple[str, str]]) -> str:
 def _page_key(loc: str) -> str:
     m = re.match(r"^(P\d+):", loc)
     return m.group(1) if m else "__all__"
+
+
+def _block_key(loc: str) -> str:
+    """Scope block-level detectors by container (PDF page, PPTX slide, Excel sheet, DOCX XML part)."""
+    if m := re.match(r"^(P\d+):", loc):
+        return m.group(1)
+    if m := re.match(r"^(S\d+):", loc):
+        return m.group(1)
+    if m := re.match(r"^([^!]+)![A-Z]+\d+$", loc):
+        return f"SHEET:{m.group(1)}"
+    if m := re.match(r"^(X[^:]+):R\d+$", loc):
+        return m.group(1)
+    if m := re.match(r"^([A-Za-z0-9_]+):P\d+$", loc):
+        return f"DOCX:{m.group(1)}"
+    return "__all__"
 
 
 def _severity(cat: str) -> str:
@@ -1801,6 +1900,7 @@ def scan_units(
     total_pages: int | None = None,
     tables: list[dict] | None = None,
     external_reference: bool = False,
+    subject: str = "auto",
 ) -> list[dict]:
     if mode == "auto":
         mode = detect_mode(units)
@@ -1812,6 +1912,14 @@ def scan_units(
     downgrade_terms = tuple(
         t.lower() for t in rules.get("severity_overrides", {}).get("downgrade_if_pattern_contains", [])
     )
+
+    if subject in {"electrical", "generic"}:
+        eff_subject = subject
+    elif with_iec or profile == "L3" or dept in {"acb", "mccb"} or classify_subject(units) == "electrical":
+        eff_subject = "electrical"
+    else:
+        eff_subject = "generic"
+    is_electrical = eff_subject == "electrical"
 
     # Competitor codes (MX/XF/MN/SDE/MCH/KLC) are CHINT-internal reminders: their fix is a
     # CHINT code. Only suppress them when --external-reference is passed OR the document has
@@ -1827,8 +1935,66 @@ def scan_units(
     )
 
     run_l2 = profile in {"L2", "L3"}
-    run_iec_concept = with_iec or profile == "L3"
-    run_iec_statutory = with_iec or profile == "L3"
+    run_iec_concept = is_electrical and (with_iec or profile == "L3")
+    run_iec_statutory = is_electrical and (with_iec or profile == "L3")
+
+    active_zh_typos = [
+        (re.compile(r["pattern"]), r["fix"])
+        for r in rules["zh_typos"]
+        if r.get("domain", "electrical") == "generic" or is_electrical
+    ]
+    active_same_page = [
+        (g["desc"], [(re.compile(v["pattern"]), v["label"]) for v in g["variants"]])
+        for g in rules["same_page_conflicts"]
+        if g.get("domain", "electrical") == "generic" or is_electrical
+    ]
+    active_cross_page = [
+        (g["desc"], g["fix"], [(re.compile(v["pattern"]), v["label"]) for v in g["variants"]])
+        for g in rules["cross_page_synonyms"]
+        if g.get("domain", "electrical") == "generic" or is_electrical
+    ]
+    active_case_notation = (
+        [
+            (re.compile(r["pattern"]), r["fix"])
+            for r in rules["case_notation"]
+            if r.get("domain", "electrical") == "generic" or is_electrical
+        ]
+        if run_l2
+        else []
+    )
+
+    bl_compiled: list[tuple[re.Pattern[str], str, str]] = []
+    comp_compiled: list[tuple[re.Pattern[str], str]] = []
+    if is_electrical and mode == "en":
+        raw_bl = list(ssot.get("BLACKLIST_COMMON", []))
+        if dept in {"acb", "all"}:
+            raw_bl.extend(ssot.get("BLACKLIST_ACB", []))
+        if dept in {"mccb", "all"}:
+            raw_bl.extend(ssot.get("BLACKLIST_MCCB", []))
+        seen_bl_pats: set[str] = set()
+        for pat, fix in raw_bl:
+            if pat not in seen_bl_pats:
+                seen_bl_pats.add(pat)
+                downgraded = any(t in pat.lower() for t in downgrade_terms)
+                if downgraded and not run_l2:
+                    continue
+                cat = "EN_TERM_CONSISTENCY" if downgraded else "EN_SEVERE_ERROR"
+                bl_compiled.append((re.compile(pat, re.IGNORECASE), cat, fix))
+        comp_rules = [] if ssot.get("external_document") else list(ssot.get("COMPETITOR_RULES_COMMON", []))
+        if dept in {"acb", "all"} and comp_rules:
+            comp_rules.extend(ssot.get("COMPETITOR_RULES_ACB", []))
+        comp_compiled = [(re.compile(c_pat), c_fix) for c_pat, c_fix in comp_rules]
+
+    std_concept_compiled = (
+        [(re.compile(pat), fix) for pat, fix in ssot.get("STD_CONCEPT_ZH", [])]
+        if run_iec_concept and mode == "zh"
+        else []
+    )
+    std_statutory_compiled = (
+        [(re.compile(pat), fix) for pat, fix in ssot.get("STD_STATUTORY_ZH", [])]
+        if run_iec_statutory and mode == "zh"
+        else []
+    )
 
     findings: list[dict] = []
 
@@ -1852,20 +2018,22 @@ def scan_units(
     st_re = re.compile(r"\bIsd\b")
     icw_re = re.compile(r"\bIcw\b")
     type_fb_re = re.compile(r"\bType[ \t]+(?:F|B\+)\b", re.IGNORECASE)
+    quote_left_dup_re = re.compile(r"“[^“”\n]{1,30}“")
+    quote_right_dup_re = re.compile(r"”[^“”\n]{1,30}”")
 
     blocks: dict[str, list[tuple[str, str]]] = {}
     for loc, line in units:
-        # Page-scoped units group by page; everything else (docx paragraphs, text lines,
-        # JSON extracts) groups as one document block. Previously this fell back to one
-        # block per line once a document exceeded 40 units, which silently disabled every
-        # cross-line detector (same-page conflicts, bracket balance, AC/DC pairs, A+Isd).
-        bkey = _page_key(loc) if _PAGE_LOC_RE.match(loc) else "__all__"
-        blocks.setdefault(bkey, []).append((loc, line))
+        blocks.setdefault(_block_key(loc), []).append((loc, line))
 
     for loc, line in units:
-        for rule in rules["zh_typos"]:
-            for m in re.finditer(rule["pattern"], line):
-                add(loc, "TYPO_GRAMMAR_ZH", m.group(0), rule["fix"], line)
+        for pat_re, fix in active_zh_typos:
+            for m in pat_re.finditer(line):
+                add(loc, "TYPO_GRAMMAR_ZH", m.group(0), fix, line)
+
+        for m in quote_left_dup_re.finditer(line):
+            add(loc, "QUOTE_UNBALANCED", m.group(0), "引号成对使用「“…”」（前后同为左引号）", line)
+        for m in quote_right_dup_re.finditer(line):
+            add(loc, "QUOTE_UNBALANCED", m.group(0), "引号成对使用「“…”」（前后同为右引号）", line)
 
         for m in DUP_WORD_ZH_RE.finditer(line):
             if _is_legit_reduplication(line, m):
@@ -1912,33 +2080,34 @@ def scan_units(
             elif lo == hi and not re.search(r"[+\-−]", m.group(0)[1:]):
                 add(loc, "NUMERIC_RANGE", m.group(0), "单值区间（上下限相同），核实是否漏写范围", line)
 
-        m_pair = ICU_ICS_PAIR_RE.search(line)
-        m_ics, m_icu = ICS_RE.search(line), ICU_RE.search(line)
-        if m_pair:
-            sym_a, sym_b = m_pair.group(1).lower(), m_pair.group(2).lower()
-            val = {sym_a: _num(m_pair.group(3)), sym_b: _num(m_pair.group(4))}
-            if "ics" in val and "icu" in val and val["ics"] > val["icu"]:
-                add(loc, "TECH_HARD_ERROR", m_pair.group(0), "Ics 不得大于 Icu（IEC 60947-2 / GB/T 14048.2）", line)
-        elif m_ics and m_icu and m_ics.group(2) == m_icu.group(2) and _num(m_ics.group(1)) > _num(m_icu.group(1)):
-            add(loc, "TECH_HARD_ERROR", f"{m_ics.group(0)} + {m_icu.group(0)}", "Ics 不得大于 Icu（IEC 60947-2 / GB/T 14048.2）", line)
+        if is_electrical:
+            m_pair = ICU_ICS_PAIR_RE.search(line)
+            m_ics, m_icu = ICS_RE.search(line), ICU_RE.search(line)
+            if m_pair:
+                sym_a, sym_b = m_pair.group(1).lower(), m_pair.group(2).lower()
+                val = {sym_a: _num(m_pair.group(3)), sym_b: _num(m_pair.group(4))}
+                if "ics" in val and "icu" in val and val["ics"] > val["icu"]:
+                    add(loc, "TECH_HARD_ERROR", m_pair.group(0), "Ics 不得大于 Icu（IEC 60947-2 / GB/T 14048.2）", line)
+            elif m_ics and m_icu and m_ics.group(2) == m_icu.group(2) and _num(m_ics.group(1)) > _num(m_icu.group(1)):
+                add(loc, "TECH_HARD_ERROR", f"{m_ics.group(0)} + {m_icu.group(0)}", "Ics 不得大于 Icu（IEC 60947-2 / GB/T 14048.2）", line)
 
-        for m_a, m_b, fix in (
-            (IN_RE.search(line), INM_RE.search(line), "In 不得超过壳架等级额定电流（GB/T 14048.2—2020 Cl. 2.1.1 壳架等级；Inm 为行业惯用符号，标准未定义）"),
-            (UE_RE.search(line), UI_RE.search(line), "Ue 不得超过额定绝缘电压 Ui（GB/T 14048.2—2020 / IEC 60947-2:2024）"),
-        ):
-            if m_a and m_b:
-                pair = _scaled_pair(m_a, m_b)
-                if pair and pair[0] > pair[1]:
-                    add(loc, "TECH_HARD_ERROR", f"{m_a.group(0)} + {m_b.group(0)}", fix, line)
+            for m_a, m_b, fix in (
+                (IN_RE.search(line), INM_RE.search(line), "In 不得超过壳架等级额定电流（GB/T 14048.2—2020 Cl. 2.1.1 壳架等级；Inm 为行业惯用符号，标准未定义）"),
+                (UE_RE.search(line), UI_RE.search(line), "Ue 不得超过额定绝缘电压 Ui（GB/T 14048.2—2020 / IEC 60947-2:2024）"),
+            ):
+                if m_a and m_b:
+                    pair = _scaled_pair(m_a, m_b)
+                    if pair and pair[0] > pair[1]:
+                        add(loc, "TECH_HARD_ERROR", f"{m_a.group(0)} + {m_b.group(0)}", fix, line)
 
-        for m in re.finditer(r"Ui\s*\(\s*kV\s*\)", line):
-            add(loc, "TECH_HARD_ERROR", m.group(0), "Ui(V)（额定绝缘电压单位应为 V，与 Uimp(kV) 互倒）", line)
-        for m in re.finditer(r"Uimp\s*\(\s*V\s*\)", line):
-            add(loc, "TECH_HARD_ERROR", m.group(0), "Uimp(kV)（额定冲击耐受电压单位应为 kV，与 Ui(V) 互倒）", line)
-        for m in re.finditer(r"直流\s*[（(][^）)]*AC\s*\d+\s*V[^）)]*[）)]", line):
-            add(loc, "TECH_HARD_ERROR", m.group(0), "核改直流电压代号（直流括号内误写 AC 电压）", line)
-        for m in re.finditer(r"交流\s*[（(][^）)]*DC\s*\d+\s*V[^）)]*[）)]", line):
-            add(loc, "TECH_HARD_ERROR", m.group(0), "核改交流电压代号（交流括号内误写 DC 电压）", line)
+            for m in re.finditer(r"Ui\s*\(\s*kV\s*\)", line):
+                add(loc, "TECH_HARD_ERROR", m.group(0), "Ui(V)（额定绝缘电压单位应为 V，与 Uimp(kV) 互倒）", line)
+            for m in re.finditer(r"Uimp\s*\(\s*V\s*\)", line):
+                add(loc, "TECH_HARD_ERROR", m.group(0), "Uimp(kV)（额定冲击耐受电压单位应为 kV，与 Ui(V) 互倒）", line)
+            for m in re.finditer(r"直流\s*[（(][^）)]*AC\s*\d+\s*V[^）)]*[）)]", line):
+                add(loc, "TECH_HARD_ERROR", m.group(0), "核改直流电压代号（直流括号内误写 AC 电压）", line)
+            for m in re.finditer(r"交流\s*[（(][^）)]*DC\s*\d+\s*V[^）)]*[）)]", line):
+                add(loc, "TECH_HARD_ERROR", m.group(0), "核改交流电压代号（交流括号内误写 DC 电压）", line)
 
         m_page = re.match(r"^P(\d+):", loc)
         cur_p = int(m_page.group(1)) if m_page else 0
@@ -1961,56 +2130,34 @@ def scan_units(
         for m in re.finditer(r"\{\{[^}]+\}\}", line):
             add(loc, "UNRESOLVED_SLOT", m.group(0), "补填数据表核实值或改为定性描述", line)
 
-        if mode == "en":
-            raw_bl = list(ssot.get("BLACKLIST_COMMON", []))
-            if dept in {"acb", "all"}:
-                raw_bl.extend(ssot.get("BLACKLIST_ACB", []))
-            if dept in {"mccb", "all"}:
-                raw_bl.extend(ssot.get("BLACKLIST_MCCB", []))
-            bl: list[tuple[str, str]] = []
-            seen_bl_pats: set[str] = set()
-            for pat, fix in raw_bl:
-                if pat not in seen_bl_pats:
-                    seen_bl_pats.add(pat)
-                    bl.append((pat, fix))
-            for pat, fix in bl:
-                downgraded = any(t in pat.lower() for t in downgrade_terms)
-                if downgraded and not run_l2:
-                    continue
-                cat = "EN_TERM_CONSISTENCY" if downgraded else "EN_SEVERE_ERROR"
-                for m in re.finditer(pat, line, re.IGNORECASE):
+        if is_electrical and mode == "en":
+            for pat_re, cat, fix in bl_compiled:
+                for m in pat_re.finditer(line):
                     add(loc, cat, m.group(0), fix, line)
-            # Competitor accessory codes only mean something in a CHINT document; running
-            # them on a Schneider/ABB catalogue reports 100 % false positives.
-            comp_rules = [] if ssot.get("external_document") else list(ssot.get("COMPETITOR_RULES_COMMON", []))
-            if dept in {"acb", "all"} and comp_rules:
-                comp_rules.extend(ssot.get("COMPETITOR_RULES_ACB", []))
-            for c_pat, c_fix in comp_rules:
-                for m in re.finditer(c_pat, line):
+            for c_re, c_fix in comp_compiled:
+                for m in c_re.finditer(line):
                     if "(PF)" in m.group(0).upper() and pf_context_re.search(line):
                         continue
                     add(loc, "COMPETITOR_CODE", m.group(0), c_fix, line)
 
         if run_l2:
-            for rule in rules["case_notation"]:
-                for m in re.finditer(rule["pattern"], line):
-                    add(loc, "SYMBOL_CASE_NOTATION", m.group(0), rule["fix"], line)
+            for pat_re, fix in active_case_notation:
+                for m in pat_re.finditer(line):
+                    add(loc, "SYMBOL_CASE_NOTATION", m.group(0), fix, line)
 
         if run_iec_concept:
-            if mode == "zh":
-                for pat, fix in ssot.get("STD_CONCEPT_ZH", []):
-                    for m in re.finditer(pat, line):
-                        add(loc, "STD_CONCEPT_ERROR", m.group(0), fix, line)
+            for pat_re, fix in std_concept_compiled:
+                for m in pat_re.finditer(line):
+                    add(loc, "STD_CONCEPT_ERROR", m.group(0), fix, line)
             if mode == "en" and ed5_re is not None:
                 for m in ed5_re.finditer(line):
                     window = line[max(0, m.start() - 80):min(len(line), m.end() + 40)]
                     if not any(tag in window for tag in ed5_guards):
                         add(loc, "OBSOLETE_CLAUSE_ED5", m.group(0), "按 IEC 60947-2:2024 第 6 版核改条款号", line)
 
-        if run_iec_statutory and mode == "zh":
-            for pat, fix in ssot.get("STD_STATUTORY_ZH", []):
-                for m in re.finditer(pat, line):
-                    add(loc, "STD_STATUTORY_ZH", m.group(0), fix, line)
+        for pat_re, fix in std_statutory_compiled:
+            for m in pat_re.finditer(line):
+                add(loc, "STD_STATUTORY_ZH", m.group(0), fix, line)
 
     caption_hits: dict[tuple[str, str], list[str]] = {}
     for items in blocks.values():
@@ -2036,7 +2183,7 @@ def scan_units(
                             continue
                         add(loc, "BRACKET_UNBALANCED", txt[max(0, i - 10):i + 1], "括号不配对（多出右括号）", txt)
                         balance = 0
-        # Openers left unclosed at page end. Previously only surplus closers were reported,
+        # Openers left unclosed at container end. Previously only surplus closers were reported,
         # so a line like `(−45~40)℃` with a dropped `(` stayed invisible.
         if balance > 0 and last_open_loc is not None:
             o_loc, o_idx = last_open_loc
@@ -2048,56 +2195,57 @@ def scan_units(
             if cap:
                 caption_hits.setdefault(cap, []).append(loc)
 
-        for idx in range(len(items) - 1):
-            loc1, t1 = items[idx]
-            _, t2 = items[idx + 1]
-            pair_txt = t1 + " " + t2
-            for kind, bad, good in (("直流", "AC", "DC"), ("交流", "DC", "AC")):
-                m_pair = re.search(rf"({kind}\s*[（(][^）)]*)\s+({bad}\s*\d+\s*V[^）)]*[）)])", pair_txt)
-                if re.search(rf"{kind}\s*[（(][^）)]*$", t1) and re.search(rf"^\s*{bad}\s*\d+\s*V[^）)]*[）)]", t2):
-                    matched_frag = f"{m_pair.group(1)} {m_pair.group(2)}" if m_pair else f"{t1.strip()} {t2.strip()}"
-                    add(loc1, "TECH_HARD_ERROR", matched_frag, f"{kind}电压括号内误写 {bad} 电压（应为 {good}）", pair_txt)
+        if is_electrical:
+            for idx in range(len(items) - 1):
+                loc1, t1 = items[idx]
+                _, t2 = items[idx + 1]
+                pair_txt = t1 + " " + t2
+                for kind, bad, good in (("直流", "AC", "DC"), ("交流", "DC", "AC")):
+                    m_pair = re.search(rf"({kind}\s*[（(][^）)]*)\s+({bad}\s*\d+\s*V[^）)]*[）)])", pair_txt)
+                    if re.search(rf"{kind}\s*[（(][^）)]*$", t1) and re.search(rf"^\s*{bad}\s*\d+\s*V[^）)]*[）)]", t2):
+                        matched_frag = f"{m_pair.group(1)} {m_pair.group(2)}" if m_pair else f"{t1.strip()} {t2.strip()}"
+                        add(loc1, "TECH_HARD_ERROR", matched_frag, f"{kind}电压括号内误写 {bad} 电压（应为 {good}）", pair_txt)
 
-        for idx, (loc, txt) in enumerate(items):
-            m_a = cat_a_re.search(txt)
-            if m_a:
-                win_lines = []
-                if idx > 0 and not cat_b_re.search(items[idx - 1][1]):
-                    win_lines.append(items[idx - 1][1])
-                win_lines.append(txt)
-                for fwd in range(idx + 1, min(len(items), idx + 4)):
-                    ntxt = items[fwd][1]
-                    if cat_b_re.search(ntxt) or model_hdr_re.search(ntxt):
-                        break
-                    win_lines.append(ntxt)
-                win_blob = "\n".join(win_lines)
-                m_st = st_re.search(win_blob)
-                if m_st and not icw_re.search(win_blob):
-                    add(
-                        loc,
-                        "TECH_HARD_ERROR",
-                        f"{m_a.group(0)} + {m_st.group(0)}",
-                        "选择性类别 A 配人为短延时（Isd）须声明经试验程序 IV 验证的 Icw（或改选选择性类别 B 并按 IEC 表 2 / GB 表 3 声明 Icw，IEC 5.4 / GB 4.4）",
-                        txt,
-                    )
+            for idx, (loc, txt) in enumerate(items):
+                m_a = cat_a_re.search(txt)
+                if m_a:
+                    win_lines = []
+                    if idx > 0 and not cat_b_re.search(items[idx - 1][1]):
+                        win_lines.append(items[idx - 1][1])
+                    win_lines.append(txt)
+                    for fwd in range(idx + 1, min(len(items), idx + 4)):
+                        ntxt = items[fwd][1]
+                        if cat_b_re.search(ntxt) or model_hdr_re.search(ntxt):
+                            break
+                        win_lines.append(ntxt)
+                    win_blob = "\n".join(win_lines)
+                    m_st = st_re.search(win_blob)
+                    if m_st and not icw_re.search(win_blob):
+                        add(
+                            loc,
+                            "TECH_HARD_ERROR",
+                            f"{m_a.group(0)} + {m_st.group(0)}",
+                            "选择性类别 A 配人为短延时（Isd）须声明经试验程序 IV 验证的 Icw（或改选选择性类别 B 并按 IEC 表 2 / GB 表 3 声明 Icw，IEC 5.4 / GB 4.4）",
+                            txt,
+                        )
 
-            m_fb = type_fb_re.search(txt)
-            if m_fb:
-                lo, hi = max(0, idx - 2), min(len(items), idx + 3)
-                local_blob = "\n".join(t for _, t in items[lo:hi])
-                if re.search(r"60947-2", local_blob) and not re.search(r"62423|\b(?:VDE\s*)?0664", local_blob):
-                    add(loc, "TECH_HARD_ERROR", f"{m_fb.group(0)} + IEC 60947-2", "IEC 60947-2 附录 B 仅覆盖 AC/A/B 型；Type F/B+ 须引 IEC 62423", txt)
+                m_fb = type_fb_re.search(txt)
+                if m_fb:
+                    lo, hi = max(0, idx - 2), min(len(items), idx + 3)
+                    local_blob = "\n".join(t for _, t in items[lo:hi])
+                    if re.search(r"60947-2", local_blob) and not re.search(r"62423|\b(?:VDE\s*)?0664", local_blob):
+                        add(loc, "TECH_HARD_ERROR", f"{m_fb.group(0)} + IEC 60947-2", "IEC 60947-2 附录 B 仅覆盖 AC/A/B 型；Type F/B+ 须引 IEC 62423", txt)
 
-        for group in rules["same_page_conflicts"]:
+        for desc, variants in active_same_page:
             present: list[tuple[str, str]] = []
-            for variant in group["variants"]:
+            for var_re, label in variants:
                 for loc, txt in items:
-                    if re.search(variant["pattern"], txt):
-                        present.append((variant["label"], loc))
+                    if var_re.search(txt):
+                        present.append((label, loc))
                         break
             if len(present) >= 2:
                 labels = " / ".join(p[0] for p in present)
-                add(present[1][1], "SAME_PAGE_INCONSISTENCY", labels, f"{group['desc']}（同页出现 {labels}）", page_blob[:120])
+                add(present[1][1], "SAME_PAGE_INCONSISTENCY", labels, f"{desc}（同页出现 {labels}）", page_blob[:120])
 
     for (kind, num), locs in caption_hits.items():
         uniq = list(dict.fromkeys(locs))
@@ -2127,21 +2275,21 @@ def scan_units(
                 add(seq_loc[(kind, major)], "NUMBERING_GAP", f"{kind}{major}{sep}*", f"{kind}{major}{sep} 系列疑缺号：{labels}", "")
 
     if run_l2:
-        for group in rules["cross_page_synonyms"]:
+        for desc, fix, variants in active_cross_page:
             found_variants: list[tuple[str, list[str]]] = []
-            for variant in group["variants"]:
+            for var_re, label in variants:
                 locs_for_var: list[str] = []
                 for loc, txt in units:
-                    if re.search(variant["pattern"], txt):
+                    if var_re.search(txt):
                         locs_for_var.append(loc)
                 if locs_for_var:
-                    found_variants.append((variant["label"], locs_for_var))
+                    found_variants.append((label, locs_for_var))
             if len(found_variants) >= 2:
                 summary_parts = [f"{lbl}({len(ls)}处)" for lbl, ls in found_variants]
                 first_loc = found_variants[0][1][0]
-                add(first_loc, "CROSS_PAGE_TERM_DRIFT", " vs ".join(summary_parts), f"{group['desc']}：{group['fix']}", " | ".join(summary_parts))
+                add(first_loc, "CROSS_PAGE_TERM_DRIFT", " vs ".join(summary_parts), f"{desc}：{fix}", " | ".join(summary_parts))
 
-    if tables:
+    if is_electrical and tables:
         findings.extend(_table_findings(tables))
 
     return findings
@@ -2167,6 +2315,7 @@ def build_summary(loaded: dict, batch_size: int = 20) -> dict:
         "source": loaded.get("source", ""),
         "format": loaded.get("format", ""),
         "doc_type": loaded.get("doc_type", ""),
+        "subject": loaded.get("subject", ""),
         "office_engine": loaded.get("office_engine", ""),
         "total_units": loaded.get("total", 0),
         "scanned_units": loaded.get("scanned", 0),
@@ -2180,16 +2329,17 @@ def build_summary(loaded: dict, batch_size: int = 20) -> dict:
     }
 
 
-def format_report_md(loaded: dict, findings: list[dict], profile: str, with_iec: bool, ssot_source: str = "") -> str:
+def format_report_md(loaded: dict, findings: list[dict], profile: str, with_iec: bool, ssot_source: str = "", subject: str | None = None) -> str:
     high = [f for f in findings if f["severity"] == "HIGH"]
     med = [f for f in findings if f["severity"] != "HIGH"]
     mode_tag = f"{profile}{'+IEC' if with_iec else ''}"
     scanned = loaded.get("scanned", loaded["total"])
     low_pages = loaded.get("low_text_pages", [])
+    eff_sub = subject or loaded.get("subject") or "auto"
     summary_line = (
         f"[{mode_tag}] Scanned {scanned}/{loaded['total']} containers, "
         f"{len(loaded.get('units', []))} text units | doc_type={loaded.get('doc_type', '')} | "
-        f"office={loaded.get('office_engine', '')} | ssot={ssot_source or 'n/a'} | "
+        f"subject={eff_sub} | office={loaded.get('office_engine', '')} | ssot={ssot_source or 'n/a'} | "
         f"low_text_pages={low_pages} | findings={len(findings)} "
         f"(HIGH={len(high)}, MEDIUM={len(med)})"
     )
@@ -2314,12 +2464,12 @@ def _coalesce_high_compounds(findings: list[dict]) -> list[dict]:
     return out
 
 
-ADVISORY_CATS = {"NUMERIC_RANGE", "BRACKET_UNBALANCED", "NUMBERING_GAP"}
+ADVISORY_CATS = {"NUMERIC_RANGE", "BRACKET_UNBALANCED", "NUMBERING_GAP", "QUOTE_UNBALANCED"}
 
 
 def _replace_comment(rep: str, cat: str) -> str:
     if cat in ADVISORY_CATS or "不得" in rep or rep.startswith(("核", "修正", "删除", "补填")):
-        return f"核查：{rep}"
+        return f"核实：{rep}"
     return f"替换为：{rep}"
 
 
@@ -2329,8 +2479,13 @@ def build_annotate_payload(findings: list[dict], author: str = "CHINT Catalog Ed
     med_groups: dict[tuple[int, str, str], list[dict]] = {}
     items: list[dict] = []
     skipped_non_pdf = 0
+    skipped_tables = 0
 
     for f in findings:
+        if f["location"].endswith(":Table"):
+            if f["severity"] == "HIGH" or min_severity == "all":
+                skipped_tables += 1
+            continue
         m = re.match(r"^P(\d+):", f["location"])
         if not m:
             if f["severity"] == "HIGH" or min_severity == "all":
@@ -2357,6 +2512,8 @@ def build_annotate_payload(findings: list[dict], author: str = "CHINT Catalog Ed
 
     if skipped_non_pdf:
         print(f"WARNING: skipped {skipped_non_pdf} non-PDF finding(s) lacking 'P{{n}}:' coordinates.", file=sys.stderr)
+    if skipped_tables:
+        print(f"WARNING: skipped {skipped_tables} P<n>:Table finding(s) (cannot be auto-highlighted; handle in manual layout edit).", file=sys.stderr)
 
     for (pno, cat, fix), grp in med_groups.items():
         unique_matches = list(dict.fromkeys(f["match"] for f in grp))
@@ -2394,22 +2551,13 @@ def emit_annotate_payload(findings: list[dict], out_target: str | Path, author: 
 def run_self_test() -> int:
     import tempfile
 
-    # 1. Parity anti-drift check — only against a sibling that is part of the same checkout.
-    # A standalone install (or a machine holding an older deployed copy under
-    # ~/.skills-manager) has every right to be out of step with this repo; failing the
-    # self-test there would report a packaging bug that does not exist. The repo-wide
-    # `scripts/verify_doc_skills.py` gate 2 is the place that asserts same-repo parity.
+    # 1. Standalone SSOT sanity check (decoupled from chint-translation's data-driven linter)
     trn_dir = resolve_translation_skill()
     ssot_live, ssot_src, _ = load_translation_ssot(trn_dir)
-    same_checkout = (
-        trn_dir is not None
-        and Path(__file__).resolve().parent.parent.parent / "chint-translation" == trn_dir
-    )
-    if same_checkout:
-        assert ssot_src == "sibling:chint-translation"
-        for key in ("BLACKLIST_COMMON", "BLACKLIST_ACB", "BLACKLIST_MCCB", "COMPETITOR_RULES_COMMON", "COMPETITOR_RULES_ACB", "STD_CONCEPT_ZH", "STD_STATUTORY_ZH", "ED5_GUARD_TAGS"):
-            assert ssot_live[key] == BUILTIN_SSOT_FALLBACK[key], f"SSOT drift detected on {key}!"
-        assert ssot_live["ED5_CLAUSE_RE"].pattern == BUILTIN_SSOT_FALLBACK["ED5_CLAUSE_RE"].pattern
+    assert ssot_src in {"builtin-with-sibling", "builtin-standalone"}
+    for key in ("BLACKLIST_COMMON", "BLACKLIST_ACB", "BLACKLIST_MCCB", "COMPETITOR_RULES_COMMON", "COMPETITOR_RULES_ACB", "STD_CONCEPT_ZH", "STD_STATUTORY_ZH", "ED5_GUARD_TAGS", "ED5_CLAUSE_RE"):
+        assert key in ssot_live and ssot_live[key], f"Missing SSOT key: {key}"
+    assert "60947-2:2024" not in ssot_live["ED5_GUARD_TAGS"] and "60947-2:20" not in ssot_live["ED5_GUARD_TAGS"]
 
     # 2. Pure solo-mode test (office_dir=None, translation_dir=None) on synthetic PDF & DOCX
     fitz = _import_fitz()
@@ -2515,10 +2663,10 @@ def run_self_test() -> int:
     assert not any(f["category"] == "TECH_HARD_ERROR" for f in cat_a_with_icw), cat_a_with_icw
 
     cm_mccb = scan_units([("P11:L1", "Equipped with closing magnet.")], profile="L2", mode="en", dept="mccb", ssot=ssot_solo)
-    cm_all = scan_units([("P11:L2", "Equipped with closing magnet.")], profile="L2", mode="en", dept="all", ssot=ssot_solo)
+    cm_all = scan_units([("P11:L2", "Equipped with closing magnet.")], profile="L2", mode="en", dept="all", ssot=ssot_solo, subject="electrical")
     assert len(cm_mccb) == 1 and cm_mccb[0]["fix"] == "Closing release", cm_mccb
     assert len(cm_all) == 1 and cm_all[0]["fix"] == "Closing release (CEM)", cm_all
-    assert not scan_units([("P11:L1", "Equipped with closing magnet.")], profile="L1", mode="en", dept="all", ssot=ssot_solo)
+    assert not scan_units([("P11:L1", "Equipped with closing magnet.")], profile="L1", mode="en", dept="all", ssot=ssot_solo, subject="electrical")
 
     gb_guard_hits = scan_units([("P12:L1", "GB Cl. 4.3.6.2 applies.")], profile="L1", mode="en", with_iec=True, dept="all", ssot=ssot_solo)
     assert not any(f["category"] == "OBSOLETE_CLAUSE_ED5" for f in gb_guard_hits), gb_guard_hits
@@ -2784,21 +2932,114 @@ def run_self_test() -> int:
             "units": [{"location": "P1:L1", "text": "NXA 断路器 额定电流 Icu 65kA"}],
         }, ensure_ascii=False), encoding="utf-8")
         loaded_ext = load_units(str(ext_json), office_dir=None)
-        assert loaded_ext["doc_type"] == "catalogue", loaded_ext
+        assert loaded_ext["doc_type"] == "catalogue" and loaded_ext["subject"] == "electrical", loaded_ext
         md_out = format_report_md(loaded_ext, [], "L1", False, ssot_source="builtin:parity")
-        assert "doc_type=catalogue" in md_out and "office=pre-extracted-json" in md_out and "ssot=builtin:parity" in md_out, md_out
+        assert "doc_type=catalogue" in md_out and "subject=electrical" in md_out and "office=pre-extracted-json" in md_out and "ssot=builtin:parity" in md_out, md_out
 
-    print("SELF-TEST PASS: 13/13 suites passed (anti-drift/solo-PDF-write/solo-DOCX/L1-strict/L2-drift/L1+IEC/generic-layer/standard-relations/table-checks/defect-guards/pptx/markdown/legacy-ole2).")
+        # 14. Subject gating, container isolation, quote pairing, P<n>:Table exclusion, xlsx container count, batch annotate, chunking
+        gen_en_hits = scan_units(
+            [
+                ("M1", "This operations note covers wrong action, MN, face mask, drawer, and the the team."),
+                ("M2", "Budget target is 100~50 units; 海拨 issue."),
+            ],
+            profile="L2", mode="en", ssot=ssot_solo,
+        )
+        gen_matches = {f["match"] for f in gen_en_hits}
+        assert not (gen_matches & {"wrong action", "MN", "face mask", "drawer"}), gen_en_hits
+        assert {"the the", "100~50", "海拨"} <= gen_matches, gen_en_hits
+
+        # Container isolation on PPTX: unclosed '(' on S2 and stray ')' on S5 must NOT cancel each other;
+        # same_page_conflicts must NOT fire across Slide 1 vs Slide 3.
+        iso_pptx = tdir / "isolated.pptx"
+        with zipfile.ZipFile(str(iso_pptx), "w") as zf:
+            zf.writestr("ppt/slides/slide1.xml", _slide(_sp("<a:r><a:t>透明保护罩</a:t></a:r>")))
+            zf.writestr("ppt/slides/slide2.xml", _slide(_sp("<a:r><a:t>Open (only</a:t></a:r>")))
+            zf.writestr("ppt/slides/slide3.xml", _slide(_sp("<a:r><a:t>透明防护罩</a:t></a:r>")))
+            zf.writestr("ppt/slides/slide5.xml", _slide(_sp("<a:r><a:t>Stray ) only</a:t></a:r>")))
+        iso_loaded = load_units(str(iso_pptx), office_dir=None)
+        iso_hits = scan_units(iso_loaded["units"], profile="L1", mode="zh", ssot=ssot_solo, subject="electrical")
+        assert sum(1 for f in iso_hits if f["category"] == "BRACKET_UNBALANCED") == 2, iso_hits
+        assert not any(f["category"] == "SAME_PAGE_INCONSISTENCY" for f in iso_hits), iso_hits
+
+        # General quote-pairing check
+        q_hits = scan_units([
+            ("P1:L1", "颜色为“黑色“，且”产品”不对，但“正常引用”无误。"),
+        ], profile="L1", mode="zh", ssot=ssot_solo)
+        assert sum(1 for f in q_hits if f["category"] == "QUOTE_UNBALANCED") == 2, q_hits
+
+        # P<n>:Table excluded from build_annotate_payload, and 核实： prefix used
+        tbl_payload = build_annotate_payload([
+            {"location": "P8:Table", "severity": "HIGH", "category": "TECH_HARD_ERROR", "match": "Icu / Ics", "fix": "表列 1：Ics 65 不得大于 Icu 40"},
+            {"location": "P8:L1", "severity": "HIGH", "category": "NUMERIC_RANGE", "match": "63~32A", "fix": "区间上下限倒挂"},
+        ])
+        assert len(tbl_payload["annotations"]) == 1 and tbl_payload["annotations"][0]["comment"].startswith("核实："), tbl_payload
+
+        # Built-in .xlsx reports sheet count as total_units
+        import openpyxl
+        wb_t = openpyxl.Workbook()
+        ws1 = wb_t.active
+        ws1.title = "S1"
+        ws1["A1"] = "ok"
+        ws2 = wb_t.create_sheet("S2")
+        ws2["A1"] = "海拨"
+        xlsx_t = tdir / "sheets.xlsx"
+        wb_t.save(str(xlsx_t))
+        wb_t.close()
+        loaded_xlsx_t = load_units(str(xlsx_t), office_dir=None)
+        assert loaded_xlsx_t["total"] == 2 and loaded_xlsx_t["scanned"] == 2, loaded_xlsx_t
+
+        # Direct --batch-annotate CLI & --chunk-index JSON slicing
+        batch_pdf = tdir / "batch_src.pdf"
+        bdoc = fitz.open()
+        bp1 = bdoc.new_page()
+        bp1.insert_text((72, 100), "Manual item alpha")
+        bdoc.save(str(batch_pdf))
+        bdoc.close()
+        batch_json = tdir / "batch.json"
+        batch_json.write_text(json.dumps({
+            "schema": "chint-office-annotate/v1",
+            "annotations": [
+                {"page": 1, "search": "alpha", "comment": "替换为：beta", "match_mode": "all"},
+                {"page": 1, "search": "MISSING_TXT", "comment": "核实：手动补充"},
+            ],
+        }, ensure_ascii=False), encoding="utf-8")
+        batch_out = tdir / "batch_out.pdf"
+        b_items = _load_and_validate_batch_annotations(str(batch_json), batch_pdf, default_author="Tester")
+        b_sum = write_annotated_pdf(batch_pdf, b_items, batch_out, default_author="Tester", office_dir=None)
+        assert b_sum["matched_items"] == 1 and b_sum["sticky_fallback_count"] == 1, b_sum
+        with fitz.open(str(batch_pdf)) as s_b, fitz.open(str(batch_out)) as d_b:
+            assert len(list(s_b[0].annots())) == 0 and len(list(d_b[0].annots())) == 2
+
+        # --chunk-index --json slices units & --chunks-info matches full-doc per-chunk hit counts
+        import subprocess
+        chunk_md = tdir / "chunk_test.md"
+        chunk_md.write_text("第1行 透明保护罩\n第2行 海拨\n第3行 海拨\n第4行 透明防护罩\n", encoding="utf-8")
+        ci_info = subprocess.run(
+            [sys.executable, "-B", str(Path(__file__).resolve()), str(chunk_md), "--subject", "electrical", "--chunk-size", "2", "--chunks-info", "--json"],
+            capture_output=True, text=True, check=True,
+        )
+        ci_obj = json.loads(ci_info.stdout)
+        assert ci_obj["total_chunks"] == 2 and len(ci_obj["chunks"]) == 2, ci_obj
+        c2_out = subprocess.run(
+            [sys.executable, "-B", str(Path(__file__).resolve()), str(chunk_md), "--subject", "electrical", "--chunk-size", "2", "--chunk-index", "2", "--json", "--exit-zero"],
+            capture_output=True, text=True, check=True,
+        )
+        c2_obj = json.loads(c2_out.stdout)
+        assert len(c2_obj["units"]) == 2 and [u["location"] for u in c2_obj["units"]] == ["M3", "M4"], c2_obj
+        assert c2_obj["high_count"] == ci_obj["chunks"][1]["high_hits"] and c2_obj["medium_count"] == ci_obj["chunks"][1]["medium_hits"], (c2_obj, ci_obj)
+
+    print("SELF-TEST PASS: 14/14 suites passed (anti-drift/solo-PDF-write/solo-DOCX/L1-strict/L2-drift/L1+IEC/generic-layer/standard-relations/table-checks/defect-guards/pptx/markdown/legacy-ole2/subject-container-batch).")
     return 0
 
 
 def main() -> int:
     _ensure_utf8_stdio()
     parser = argparse.ArgumentParser(description="Standalone + sibling-aware CHINT catalogue audit & PDF annotation engine")
-    parser.add_argument("source", nargs="?", help=".pdf/.docx/.xlsx/.pptx/.doc/.xls/.md/.txt, chint-office-extract/v1 JSON, or '-'")
+    parser.add_argument("source", nargs="?", help=".pdf/.docx/.xlsx/.xlsm/.pptx/.doc/.xls/.md/.txt, chint-office-extract/v1 JSON, or '-'")
     parser.add_argument("--profile", choices=["L1", "L2", "L3"], default="L1", help="Threshold profile (default: L1 strict errors only)")
     parser.add_argument("--with-iec", action="store_true", help="Overlay substantive GB/T 14048.2 & IEC 60947-2 checks onto L1/L2")
     parser.add_argument("--dept", choices=["acb", "mccb", "all"], default="all", help="Product department scope (default: all)")
+    parser.add_argument("--subject", choices=["auto", "electrical", "generic"], default="auto", help="Subject domain override (default: auto)")
     parser.add_argument("--external-reference", action="store_true", help="Suppress CHINT-internal competitor accessory code checks when auditing a peer/external catalogue")
     parser.add_argument("--mode", choices=["auto", "zh", "en"], default="auto", help="Language mode (default: auto)")
     parser.add_argument("--pages", help="PDF page range, e.g. 1-20 or 1,3,5")
@@ -2806,11 +3047,13 @@ def main() -> int:
     parser.add_argument("--office-dir", help="Optional path to sibling chint-office-suite (or /nonexistent to force built-in)")
     parser.add_argument("--translation-dir", help="Optional path to sibling chint-translation (or /nonexistent to force built-in)")
     parser.add_argument("--check-env", action="store_true", help="Check Python, optional pymupdf/openpyxl, and sibling skill availability")
+    parser.add_argument("--format", dest="check_format", help="Optional format (e.g. md, pptx, pdf, xlsx) for format-aware --check-env exit code")
     parser.add_argument("--json", action="store_true", help="Output structured JSON")
     parser.add_argument("--report-md", action="store_true", help="Output deduplicated Markdown report")
     parser.add_argument("--emit-annotate", help="Write chint-office-annotate/v1 JSON to '-' or file path")
-    parser.add_argument("--write-pdf", help="Write non-destructive annotated copy of this PDF (uses sibling or built-in PyMuPDF)")
-    parser.add_argument("--output", help="Output PDF path for --write-pdf (default: <stem>_annotated.pdf)")
+    parser.add_argument("--write-pdf", nargs="?", const="__SOURCE__", default=None, help="Write non-destructive annotated copy of this PDF (defaults to source PDF; uses sibling or built-in PyMuPDF)")
+    parser.add_argument("--batch-annotate", help="Directly write chint-office-annotate/v1 JSON (file path or '-') onto source .pdf without auditing")
+    parser.add_argument("--output", help="Output PDF path for --write-pdf / --batch-annotate (default: <stem>_annotated.pdf)")
     parser.add_argument("--extra-annotations", help="Optional extra chint-office-annotate/v1 JSON file or '-' merged into --write-pdf / --emit-annotate")
     parser.add_argument("--annotate-severity", choices=["high", "all"], default="high", help="Minimum severity for PDF annotations (default: high)")
     parser.add_argument("--author", default="CHINT Catalog Edit", help="Annotation author")
@@ -2827,28 +3070,55 @@ def main() -> int:
         if args.check_env:
             info = check_env(args.office_dir, args.translation_dir)
             print(json.dumps(info, ensure_ascii=False, indent=2))
+            if args.check_format:
+                fmt_key = args.check_format.lstrip(".").lower()
+                return 0 if info["ready_by_format"].get(fmt_key, True) else 1
             return 0 if info["ready"] else 1
         if not args.source:
             parser.error("source is required unless --self-test or --check-env is set")
 
         off_dir = resolve_office_skill(args.office_dir)
+        if args.batch_annotate:
+            inp_pdf = Path(args.source)
+            items = _load_and_validate_batch_annotations(args.batch_annotate, inp_pdf, default_author=args.author)
+            out_pdf = Path(args.output) if args.output else inp_pdf.with_name(f"{inp_pdf.stem}_annotated.pdf")
+            if out_pdf.resolve() == inp_pdf.resolve():
+                raise ValueError("--output must not overwrite the source PDF.")
+            summary = write_annotated_pdf(inp_pdf, items, out_pdf, default_author=args.author, office_dir=off_dir)
+            print(json.dumps(summary, ensure_ascii=False, indent=2))
+            return 0
+
         trn_dir = resolve_translation_skill(args.translation_dir)
         loaded = load_units(args.source, pages_spec=args.pages, office_dir=off_dir)
         if args.summary:
             summary = build_summary(loaded)
-            print(json.dumps(summary, ensure_ascii=False, indent=2) if args.json else f"{summary['format']}/{summary['doc_type']} ({summary['office_engine']}) | total={summary['total_units']} | scanned={summary['scanned_units']} | low_text_pages={summary['low_text_pages']} | batches={summary['recommended_page_batches']}")
+            print(json.dumps(summary, ensure_ascii=False, indent=2) if args.json else f"{summary['format']}/{summary['doc_type']} subject={summary['subject']} ({summary['office_engine']}) | total={summary['total_units']} | scanned={summary['scanned_units']} | low_text_pages={summary['low_text_pages']} | batches={summary['recommended_page_batches']}")
             return 0
 
         units = loaded["units"]
         eff_mode = detect_mode(units) if args.mode == "auto" else args.mode
+        eff_with_iec = bool(args.with_iec or args.profile == "L3")
+        if args.subject in {"electrical", "generic"}:
+            eff_subject = args.subject
+        elif eff_with_iec or args.dept in {"acb", "mccb"} or classify_subject(units) == "electrical":
+            eff_subject = "electrical"
+        else:
+            eff_subject = "generic"
         ssot, ssot_source, ssot_path = load_translation_ssot(trn_dir)
+        total_pages_arg = loaded["total"] if loaded["format"] in {"pdf", "extract-json"} else None
 
         if args.chunks_info:
             csize = args.chunk_size if args.chunk_size > 0 else 50
             chunks = build_chunks(units, csize)
+            all_findings = scan_units(
+                units, profile=args.profile, mode=eff_mode, with_iec=eff_with_iec, dept=args.dept,
+                ssot=ssot, total_pages=total_pages_arg, tables=loaded.get("tables"),
+                external_reference=args.external_reference, subject=eff_subject,
+            )
             manifest_chunks = []
             for idx, ch in enumerate(chunks, 1):
-                cf = scan_units(ch, profile=args.profile, mode=eff_mode, with_iec=args.with_iec, dept=args.dept, ssot=ssot, total_pages=loaded["total"] if loaded["format"] in {"pdf", "extract-json"} else None, external_reference=args.external_reference)
+                ch_locs = {loc for loc, _ in ch}
+                cf = [f for f in all_findings if f["location"] in ch_locs]
                 manifest_chunks.append({
                     "index": idx,
                     "start_location": ch[0][0],
@@ -2860,8 +3130,9 @@ def main() -> int:
             manifest = {
                 "source": loaded["source"],
                 "doc_type": loaded.get("doc_type", ""),
+                "subject": eff_subject,
                 "profile": args.profile,
-                "with_iec": args.with_iec,
+                "with_iec": eff_with_iec,
                 "mode": eff_mode,
                 "office_engine": loaded["office_engine"],
                 "ssot_source": ssot_source,
@@ -2876,7 +3147,7 @@ def main() -> int:
             if args.json:
                 print(json.dumps(manifest, ensure_ascii=False, indent=2))
             else:
-                print(f"Total units: {manifest['total_units']} | Chunks: {manifest['total_chunks']} (size={csize}) | profile={args.profile} | ssot={ssot_source} | office={loaded['office_engine']} | low_text_pages={manifest['low_text_pages']}")
+                print(f"Total units: {manifest['total_units']} | Chunks: {manifest['total_chunks']} (size={csize}) | profile={args.profile} | subject={eff_subject} | ssot={ssot_source} | office={loaded['office_engine']} | low_text_pages={manifest['low_text_pages']}")
                 for c in manifest_chunks:
                     print(f"  Chunk {c['index']}: {c['start_location']}..{c['end_location']} ({c['unit_count']} units) | HIGH={c['high_hits']} MEDIUM={c['medium_hits']}")
             return 0
@@ -2884,7 +3155,6 @@ def main() -> int:
         active_units = units
         chunk_meta = None
         chunk_range: tuple[int, int] | None = None
-        # A run that extracted no text (image-only PDF) is not a clean pass.
         # A run that extracted no text (image-only PDF, empty Word/Excel, text-less deck) is
         # not a clean pass. PDF/pptx report emptiness through low_text_pages, but docx/xlsx
         # have no per-container signal, so an empty unit set has to be caught directly —
@@ -2899,8 +3169,10 @@ def main() -> int:
             if args.chunk_index > len(chunks):
                 raise ValueError(f"--chunk-index {args.chunk_index} out of range 1..{len(chunks)}")
             start = (args.chunk_index - 1) * csize
-            chunk_range = (start, start + len(chunks[args.chunk_index - 1]))
-            chunk_meta = {"index": args.chunk_index, "total_chunks": len(chunks), "unit_count": chunk_range[1] - chunk_range[0]}
+            chunk_len = len(chunks[args.chunk_index - 1])
+            chunk_range = (start, start + chunk_len)
+            active_units = units[chunk_range[0]:chunk_range[1]]
+            chunk_meta = {"index": args.chunk_index, "total_chunks": len(chunks), "unit_count": chunk_len}
             print(
                 f"NOTE: chunk {args.chunk_index}/{len(chunks)} — the full document is scanned so "
                 f"cross-page detectors stay correct; only findings inside this chunk are printed.",
@@ -2910,7 +3182,11 @@ def main() -> int:
         # Global detectors (cross-page term drift, caption duplicates, numbering gaps,
         # same-page conflicts, cumulative bracket balance) only work on the whole document.
         # Always scan the full unit set, then narrow the *output* to the requested chunk.
-        findings = scan_units(units, profile=args.profile, mode=eff_mode, with_iec=args.with_iec, dept=args.dept, ssot=ssot, total_pages=loaded["total"] if loaded["format"] in {"pdf", "extract-json"} else None, tables=loaded.get("tables"), external_reference=args.external_reference)
+        findings = scan_units(
+            units, profile=args.profile, mode=eff_mode, with_iec=eff_with_iec, dept=args.dept,
+            ssot=ssot, total_pages=total_pages_arg, tables=loaded.get("tables"),
+            external_reference=args.external_reference, subject=eff_subject,
+        )
         if chunk_range is not None:
             lo_i, hi_i = chunk_range
             in_chunk = {loc for loc, _ in units[lo_i:hi_i]}
@@ -2926,8 +3202,12 @@ def main() -> int:
             extra_items = extra_list
 
         if args.write_pdf:
-            inp_pdf = Path(args.write_pdf)
+            inp_pdf = Path(args.source) if args.write_pdf == "__SOURCE__" else Path(args.write_pdf)
+            if loaded.get("format") != "pdf" or inp_pdf.suffix.lower() != ".pdf":
+                raise ValueError("--write-pdf only supports .pdf inputs.")
             out_pdf = Path(args.output) if args.output else inp_pdf.with_name(f"{inp_pdf.stem}_annotated.pdf")
+            if out_pdf.resolve() == inp_pdf.resolve():
+                raise ValueError("--output must not overwrite the source PDF.")
             payload = build_annotate_payload(findings, author=args.author, min_severity=args.annotate_severity)
             all_items = payload["annotations"] + extra_items
             all_items.sort(key=lambda x: (int(x["page"]), 0 if str(x.get("match_mode", "all")) == "all" else 1))
@@ -2936,6 +3216,8 @@ def main() -> int:
             return 0
 
         if args.emit_annotate:
+            if loaded.get("format") != "pdf":
+                raise ValueError("--emit-annotate only supports .pdf inputs.")
             emit_annotate_payload(findings, args.emit_annotate, author=args.author, min_severity=args.annotate_severity, extra_items=extra_items)
             if args.emit_annotate == "-":
                 return 0
@@ -2945,9 +3227,10 @@ def main() -> int:
             "source": loaded["source"],
             "format": loaded["format"],
             "doc_type": loaded.get("doc_type", ""),
+            "subject": eff_subject,
             "office_engine": loaded["office_engine"],
             "profile": args.profile,
-            "with_iec": args.with_iec,
+            "with_iec": eff_with_iec,
             "dept": args.dept,
             "mode": eff_mode,
             "ssot_source": ssot_source,
@@ -2968,9 +3251,9 @@ def main() -> int:
         if args.json:
             print(json.dumps(report, ensure_ascii=False, indent=2))
         elif args.report_md:
-            print(format_report_md(loaded, clean_findings, args.profile, args.with_iec, ssot_source=ssot_source))
+            print(format_report_md(loaded, clean_findings, args.profile, eff_with_iec, ssot_source=ssot_source, subject=eff_subject))
         else:
-            print(f"[{args.profile}{'+IEC' if args.with_iec else ''}] Scanned {report['scanned_units']}/{report['total_units']} containers, {len(units)} text units | doc_type={report['doc_type']} | office={report['office_engine']} | ssot={ssot_source} | low_text_pages={report['low_text_pages']} | findings={report['finding_count']} (HIGH={report['high_count']}, MEDIUM={report['medium_count']})")
+            print(f"[{args.profile}{'+IEC' if eff_with_iec else ''}] Scanned {report['scanned_units']}/{report['total_units']} containers, {len(units)} text units | doc_type={report['doc_type']} | subject={eff_subject} | office={report['office_engine']} | ssot={ssot_source} | low_text_pages={report['low_text_pages']} | findings={report['finding_count']} (HIGH={report['high_count']}, MEDIUM={report['medium_count']})")
         if chunk_meta and not (args.json or args.report_md):
             print(f"--- Chunk {chunk_meta['index']}/{chunk_meta['total_chunks']} ({chunk_meta['unit_count']} units) ---")
             print("--- Findings ---")

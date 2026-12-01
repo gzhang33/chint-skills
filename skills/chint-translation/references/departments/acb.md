@@ -15,7 +15,7 @@
 <!-- AUTO:BEGIN acb/§2 -->
 | Chinese Term (`GB/T 14048.2—2020` / *Industry & CHINT*) | ✅ Unique Canonical IEC English (`IEC 60947-2:2024`) | Symbol / Slot | Clause & Usage Note |
 | :--- | :--- | :--- | :--- |
-| 空气断路器（分类：万能式） | **`Air circuit-breaker (ACB)`** | `ACB` | `GB/T 14048.2—2020 Cl. 2.7 & 3.3`; `IEC Cl. 3.1`. |
+| 空气断路器（分类：万能式） | **`Air circuit-breaker (ACB)`** | `ACB` | *Industry* / `GB/T 14048.2—2020 Cl. 2.7 & 3.3` (`IEC Cl. 3.1` defines generic `circuit-breaker`; Ed. 6.0 removed design/medium classification). |
 | 抽屉式断路器 / 固定式断路器 | **`Withdrawable air circuit-breaker`** / **`Fixed air circuit-breaker`** | — | `IEC 3.5, 4.4, 8.1.2` / `GB 2.5, 3.7, 7.1.2` (`固定式`: `GB 3.7`). |
 | 配电子式过电流脱扣器的空气断路器 | **`Air circuit-breaker with electronic trip unit`** | — | `IEC 8.1.6, 9.3.6.2, Annex F` / `GB 7.1.6, 8.3.5.2, 附录 F` (composite; `GB 1.1` `电子式过电流保护断路器`). |
 | 电子脱扣器 | **`Electronic trip unit (ETU)`** | `ETU` | `IEC 5.7, 8.1.6, 9.3.6.2, Annex F` / `GB 8.3.3.2.1, 8.3.3.2.3 b), 8.3.5.2, 表 9b/9c` (`GB 7.1.6` 用「电子脱扣装置/单元」，`附录 F` 用「电子装置/控制器」; `ETU` is *Industry* abbr.). |
@@ -27,7 +27,8 @@
 | 剩余电流保护 | **`Residual current protection`** | $I_{\Delta n}$ = `{{Idn_setting: A}}`, $\Delta t$ = `{{delta_t: s}}` | `IEC Annex B, M / GB 附录 B, M`; scaled directly in amperes, independent of $I_n$. |
 | 中性极保护 | **`Neutral pole protection (N)`** | $I_{nN}$ = `{{InN_ratios}}` | *Industry* extension (`IEC 8.1.7 / GB 7.1.7`; `GB 表 9b 脚注 f` `中性线保护`, `H.2` `带保护中性极`, `GB 7.1.7` `具有中性极断路器的附加要求`, `表 K.1` `N = 中性极端子`). |
 | 接通电流脱扣器 | **`Making-current release (MCR)`** | `MCR` | Statutory (`IEC 3.6 / GB 2.10`; `MCR` is *Industry* abbr.). |
-| 区域选择性联锁 / 热记忆 / Ig 指示器 | **`Zone selective interlocking (ZSI)`** / **`Thermal memory`** / **`Ig indicator`** | `ZSI` / `—` / `—` | *Industry / CHINT* extensions (ref. `A.5` / `IEC 5.7.1 (2c)` / `IEC 5.7.1 (2d)` *IEC 2024 only*). |
+| 区域选择性联锁 / 热记忆 / Ig 指示器 | **`Zone selective interlocking (ZSI)`** / **`Thermal memory`** / **`Ig indicator`** | `ZSI` / `—` / `—` | *Industry / CHINT* extensions (indirect ref. `A.5` / `IEC 5.7.1 (2c)` / `IEC 5.7.1 (2d)` *IEC 2024 only*). |
+| 预报警 / 负载卸载 | **`Pre-alarm`** / **`Load shedding`** | `—` / `—` | *Industry / CHINT* ETU extensions. |
 <!-- AUTO:END acb/§2 -->
 
 - **Value Ordering in Protection Sentences**: Always keep `pick-up` → `time-delay` → `$I^2t$ curve state` → `resetting time` → `tolerance`.
@@ -46,10 +47,10 @@
 | **`UVT`** | 欠电压脱扣器 | **`Undervoltage release (UVT)`** | Instantaneous opening (`IEC 5.7.1, 8.2.1.2.2 / GB 4.7.1, 7.2.1.2.2`); trip `{{uvt_trip: ×Ue}}`, pick-up `{{uvt_pickup: ×Ue}}` (verify `×Ue` vs `Uc`). |
 | **`UVTR`** | 欠电压延时脱扣器 | **`Undervoltage time-delay release (UVTR)`** | Time-delay undervoltage release; delay `{{uvtr_delays: s}}`, ride-through `{{uvtr_ride_through}}`. |
 | **`UVTZ`** | 失压延时脱扣器 | **`Loss-of-voltage time-delay release (UVTZ)`** | External DIN-rail delay module; range `{{uvtz_range: s}}`, step `{{uvtz_step: s}}`, multi-colour LED status. |
-| **`MOD`** | 电动机操作机构 | **`Motor-operator (MOD)`** | Spring charging & remote closing (`IEC 4.2, Annex N / GB 3.4, 表 13 (4.1), 附录 N`); time `{{mod_time: s}}`, rate `{{mod_rate: cycles/min}}`. |
+| **`MOD`** | 电动机操作机构 | **`Motor-operator (MOD)`** | Spring charging & remote closing (`IEC 4.2, Table 4 (4.1), Annex N / GB 3.4, 表 13 (4.1), 附录 N`); time `{{mod_time: s}}`, rate `{{mod_rate: cycles/min}}`. |
 | **`AX`** | 辅助触头 | **`Auxiliary contact (AX)`** | Reports main contact `O`/`I` (`IEC Table 4 (1.3)` / `GB 表 13 (1.3)` `○`/`│`; `IEC 5.6, Table 4 (4.4) / GB 4.6, 表 13 (4.4)`); `{{ax_config}}` (changeover contacts, `AC-15`/`DC-13`). |
 | **`AL`** | 报警开关 | **`Alarm switch (AL)`** | Operates only on automatic tripping (`IEC 3.9 / GB 2.13`); terminals `{{al_terminals}}`. |
-| **`SPC`** | 合闸准备就绪触点 | **`Ready-to-close contact (SPC)`** | Open, springs charged (`IEC 8.2.1.1.6 / GB 7.2.1.1.6`), and no lock-out (`IEC 3.10 / GB 2.14`). |
+| **`SPC`** | 合闸准备就绪触点 | **`Ready-to-close contact (SPC)`** | *Industry* (`Annex N.2.1.1`: `ready to close (main springs charged)`); open, springs charged (`IEC 8.2.1.1.6 / GB 7.2.1.1.6`), and no lock-out (`IEC 3.10 / GB 2.14`). |
 | **`PSID`** | 位置信号指示装置 | **`Position signal indicating device (PSID)`** | Signals `connected`, `test` (*Industry*), and `disconnected` (`IEC 8.1.2 / GB 7.1.2`) cradle positions. |
 | **`AUP`** | 抽屉座位置触点 | **`Cradle position contact (AUP)`** | Cradle microswitches for `connected`, `test` (*Industry*), `disconnected` (`IEC 8.1.2 / GB 7.1.2`); `{{aup_config}}`. |
 | **`DSPL`** | 隔离位置锁定装置（三位置锁） | **`Disconnected-position locking device (DSPL)`** | Locks withdrawable CB in `connected`, `test` (*Industry*), or `disconnected` (`IEC 8.1.2 / GB 7.1.2`) position. |
@@ -64,7 +65,7 @@
 | **`CDM`** | 操作计数器 | **`Operation counter (CDM)`** | Mechanical cycle counter recording cumulative cycles. |
 | **`RU` / `PSU`** | 继电器模块 / 电源模块 | **`Relay unit (RU)`** / **`Power supply unit (PSU)`** | Output relay contacts (`{{ru_rating}}`) / DC supply (`{{psu_out: V DC}}`, `{{psu_power: W}}`). |
 | **`CTN` / `ECT` / `RCT`** | 中性线互感器 / 地电流互感器 / 剩余电流互感器 | **`Neutral current transformer (CTN)`** / **`Earth current transformer (ECT)`** / **`Residual current transformer (RCT)`** | External sensors for `(3P+N)T` (`IEC 8.1.7 / GB 7.1.7`), `W`-mode earth fault, and zero-sequence residual current (`Annex B/M / GB 附录 B/M`). |
-| — | 抽屉座 / 安全活门 / 摇动手柄 / 存放槽 / 门框 / 熄灭电弧装置 | **`Withdrawable cradle`** (`Cl. 3.5; GB 2.5, 图 J.1 注`) / **`Safety shutters`** (*Industry*) / **`Racking handle`** / **`Racking handle storage slot`** / **`Door escutcheon`** (`{{door_ip}}`) / **`Arc extinction device`** (`Cl. 8.1.6 / GB 7.1.6; 灭弧区 9.3.3.6.1 b); GB 8.3.2.6.1 b)`) | Mechanical & arc-quenching assemblies; 飞弧距离 = **`Arcing distance`** (`{{arcing_distance: mm}}`, *Industry*, `IEC Table 4 (3.7) / GB 表 13 (3.7)`). |
+| — | 抽屉座 / 安全活门 / 摇动手柄 / 存放槽 / 门框 / 熄灭电弧装置 | **`Withdrawable cradle`** / **`Safety shutters`** / **`Racking handle`** / **`Racking handle storage slot`** / **`Door escutcheon`** / **`Arc extinction device`** | `Withdrawable cradle` (*Industry*; `IEC Fig. J.1 Note` prints **`draw-out cradle`**; `Cl. 3.5` defines `withdrawable circuit-breaker`; `GB 2.5, 图 J.1 注`); `Safety shutters` (*Industry*); `Door escutcheon` (`{{door_ip}}`); `Arc extinction device` (`Cl. 8.1.6 / GB 7.1.6`; `9.3.3.6.1 b)` **`arc chamber area`**); 飞弧距离 = **`Arcing distance`** (`{{arcing_distance: mm}}`, *Industry*, `IEC Table 4 (3.7) / GB 表 13 (3.7)`). |
 <!-- AUTO:END acb/§3.1 -->
 
 ### 3.2 Six Single-Track Native Engineering Sentence Frames

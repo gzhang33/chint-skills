@@ -11,7 +11,7 @@ Resolve `<OFFICE_SKILL_DIR>` from the directory containing this `SKILL.md` and r
 ## Step 1 — Format Gate & Routing
 
 1. Inspect file extension and target deliverable:
-   - **`.doc` / `.xls` legacy binaries**: Request conversion to `.docx` / `.xlsx` before parsing.
+   - **`.doc` / `.xls` legacy binaries**: Request conversion to `.docx` / `.xlsx` for canonical extraction/authoring (audit-only best-effort OLE2 reading lives in `chint-doc-proofi`).
    - **Authoring / layout editing** (`.xlsx` formulas/pivot tables, `.docx` styling/redlines, `.pdf` splitting/merging/form filling): Route to `pdf`, `docx`, or `xlsx` skill if installed; otherwise report the missing capability.
    - **Extraction vs PDF annotation**: Choose `Branch A` for reading/extracting text, or `Branch B` for writing PDF review annotations.
 2. *Done when*: Format validated and active branch selected.

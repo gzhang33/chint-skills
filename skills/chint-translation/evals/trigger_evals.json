@@ -1,0 +1,82 @@
+[
+  {
+    "query": "把这份 NXA 框架断路器（ACB）中文附件说明按 IEC 60947-2:2024 翻译成海外英文，分励脱扣器、闭合电磁铁、合闸准备就绪触点要带正泰官方代号，机械寿命 5000~1万次也一并核对。",
+    "should_trigger": true
+  },
+  {
+    "query": "客户发来一份 NXM-250S 英文数据表（含 Moulded-case circuit-breaker、Uimp、Icu1、Ics、Selectivity category A），帮我反译为符合 GB/T 14048.2—2020 的法定中文，别带俗称括号。",
+    "should_trigger": true
+  },
+  {
+    "query": "ERP 导出了一堆旧翻译和竞品词，比如 MX、XF、Closed electromagnet、Plastic case breaker，帮我批量解码并统一成正泰 IEC 规范英文（SHT/CEM）。",
+    "should_trigger": true
+  },
+  {
+    "query": "海外认证团队说 GB/T 14048.2—2020 和 IEC 60947-2:2024 的条款号及“电源端和负载端 / 瞬时超越脱扣器 / 隔离位置 / Cl. 4.3.5”好像对不上，帮我核查两版标准的差异与对应译法。",
+    "should_trigger": true
+  },
+  {
+    "query": "把这份塑壳派生型样本说明翻成 IEC 60947-2:2024 英文：包含 CBR B 型剩余电流保护 IΔn、Annex P 1500 V DC 光伏无极性分断与 Annex H IT 系统标记。",
+    "should_trigger": true
+  },
+  {
+    "query": "帮我过一遍刚译好的英文选型片段，里面写了 Icu = 10 A、Cat B 1600 A 配 Icw = 15 kA、65 kA r.m.s.，帮我标出异常参数和格式提示，但别擅自改原文数字。",
+    "should_trigger": true
+  },
+  {
+    "query": "快速查一下国标 GB/T 14048.2—2020 里的“中性极、污染等级、基准温度、环境 A / 环境 B”在 IEC 60947-2:2024 里的唯一规范英文和对应条款。",
+    "should_trigger": true
+  },
+  {
+    "query": "我们要出一份北美区域的 NXA 规格书摘要，请按美式拼写规则本地化，同时保留 IEC 额定参数与正泰附件代号不变。",
+    "should_trigger": true
+  },
+  {
+    "query": "我往 assets/翻译术语对照表.xlsx 新加了几条 GB/T 术语，帮我运行 sync_terms.py 校验并同步更新到 references/ 的对照表里。",
+    "should_trigger": true
+  },
+  {
+    "query": "飞书多维表格里的术语库同事改了几条，帮我用 feishu_sync.py 拉取增量更新，再把本地新增的几条条目提交成 PR 提案。",
+    "should_trigger": true
+  },
+  {
+    "query": "帮我按国标 GB/T 14048.2 和 IEC 60947-2 全册审校刚导出的 NXA_样本册_v3.pdf，检查有没有错别字、区间倒挂或 Ics 大于 Icu，先出勘误表。",
+    "should_trigger": false
+  },
+  {
+    "query": "这个产品介绍 PPT（Areas/NXA/新品发布_初稿.pptx）要发给客户了，帮我全文校对一遍错别字、图号跳号和括号不配对。",
+    "should_trigger": false
+  },
+  {
+    "query": "评审会确认的 15 条修改意见我都整理好了，帮我直接批量写进 NXA10_样本.pdf 的高亮批注里并另存新副本。",
+    "should_trigger": false
+  },
+  {
+    "query": "请把这个 120 页的产品样本 PDF 提取成结构化 JSON 文件保存，我后面拿去做脚本解析，不用翻译也不用查错。",
+    "should_trigger": false
+  },
+  {
+    "query": "帮我在 sales_2026.xlsx 里按终端客户行业统计 NXA 系列的同比增长和替换率，做个透视分析和柱状图。",
+    "should_trigger": false
+  },
+  {
+    "query": "法证级核对一下这份 2026 Q1 低压市场分析.xlsx 和白皮书 PDF 里的 ACB 市场容量数字有没有出入，逐个标出来源页码。",
+    "should_trigger": false
+  },
+  {
+    "query": "把这页 NXA 卖点文案按 FAB 结构润色成 3 条价值主张卡片，突出高分断和高可靠性。",
+    "should_trigger": false
+  },
+  {
+    "query": "下周要向管理层汇报 26H1 ACB 业务复盘（QBR），帮我把零散数据整理成高管标题、核心洞察和决策备忘录。",
+    "should_trigger": false
+  },
+  {
+    "query": "按照正泰 2026 品牌 VI 规范，帮我把这份产品发布 PPT 重新排版并检查字体、配色和 Logo 留白。",
+    "should_trigger": false
+  },
+  {
+    "query": "按 RAT 立项台账模板，把下一代框架断路器的立项背景、成本目标和开发里程碑填进一页纸里。",
+    "should_trigger": false
+  }
+]

@@ -38,7 +38,7 @@ ZH_LEGACY_ALIASES: dict[str, list[dict[str, str]]] = {
         {"zh": "欠压脱扣器", "en": "Undervoltage release (UVT)", "code": "UVT", "basis": "IEC 60947-2:2024 Cl. 5.7.1, 8.2.1.2.2 / GB/T 14048.2—2020 Cl. 4.7.1, 7.2.1.2.2; legacy ZH alias"},
         {"zh": "开孔器", "en": "panel hole saw", "code": "", "basis": "audit_blacklist.md; legacy ZH alias"},
         {"zh": "飞弧距离", "en": "Arcing distance", "code": "", "basis": "Industry term (ref. IEC 60947-2:2024 Table 4 item 3.7 / GB/T 14048.2—2020 表 13 3.7); acb.md §3.1"},
-        {"zh": "抽屉盒", "en": "Withdrawable cradle", "code": "", "basis": "IEC 60947-2:2024 Cl. 3.5; audit_blacklist.md"},
+        {"zh": "抽屉盒", "en": "Withdrawable cradle", "code": "", "basis": "IEC Fig. J.1 Note (draw-out cradle); Cl. 3.5 defines withdrawable circuit-breaker; audit_blacklist.md"},
         {"zh": "分离位置", "en": "Disconnected position", "code": "", "basis": "IEC 60947-2:2024 Cl. 8.1.2; GB statutory: 隔离位置 (7.1.2) / 抽出位置 (2.5); audit_blacklist.md"},
         {"zh": "连接位置", "en": "Connected position", "code": "", "basis": "Industry term (IEC 8.1.2 only defines disconnected position); audit_blacklist.md"},
     ],
@@ -59,13 +59,13 @@ ZH_LEGACY_ALIASES: dict[str, list[dict[str, str]]] = {
         {"zh": "功率损耗", "en": "power loss", "code": "", "basis": "IEC 60947-2:2024 Annex G; GB statutory: 功耗"},
         {"zh": "合闸涌流脱扣器", "en": "making-current release", "code": "", "basis": "IEC 60947-2:2024 Cl. 3.6; GB statutory: 接通电流脱扣器"},
         {"zh": "结构差异", "en": "construction break", "code": "", "basis": "IEC 60947-2:2024 Cl. 3.1.2; GB statutory: 结构段"},
-        {"zh": "机械寿命", "en": "operational performance without current", "code": "", "basis": "IEC 60947-2:2024 Cl. 8.2.4.2; Annex B: operational performance capability; Annex M: mechanical & electrical endurance; Annex R: mechanical endurance"},
-        {"zh": "电寿命", "en": "operational performance with current", "code": "", "basis": "IEC 60947-2:2024 Cl. 8.2.4.2; Annex B: operational performance capability; Annex M: mechanical & electrical endurance; Annex R: mechanical endurance"},
-        {"zh": "电气寿命", "en": "operational performance with current", "code": "", "basis": "IEC 60947-2:2024 Cl. 8.2.4.2; Annex B: operational performance capability; Annex M: mechanical & electrical endurance; Annex R: mechanical endurance"},
+        {"zh": "机械寿命", "en": "mechanical endurance", "code": "", "basis": "IEC 60947-2:2024 Annex M/R; Cl. 8.2.4.2 operational performance capability without current"},
+        {"zh": "电寿命", "en": "electrical endurance", "code": "", "basis": "IEC 60947-2:2024 Annex M/R; Cl. 8.2.4.2 operational performance capability with current"},
+        {"zh": "电气寿命", "en": "electrical endurance", "code": "", "basis": "IEC 60947-2:2024 Annex M/R; Cl. 8.2.4.2 operational performance capability with current"},
         {"zh": "安装调试", "en": "installation and commissioning", "code": "", "basis": "audit_blacklist.md"},
         {"zh": "注意事项", "en": "operating precautions", "code": "", "basis": "audit_blacklist.md"},
         {"zh": "订货须知", "en": "ordering information", "code": "", "basis": "audit_blacklist.md"},
-        {"zh": "误动作", "en": "false tripping", "code": "", "basis": "audit_blacklist.md"},
+        {"zh": "误动作", "en": "unwanted tripping", "code": "", "basis": "IEC 60947-2:2024 B.7.2.8 (unintentional tripping F.3.2; industry: false tripping)"},
         {"zh": "未注公差", "en": "unspecified linear tolerance", "code": "", "basis": "audit_blacklist.md"},
         {"zh": "安装面", "en": "mounting surface", "code": "", "basis": "General engineering legacy ZH alias"},
         {"zh": "剩余电流保护", "en": "Residual current protection", "code": "", "basis": "IEC 60947-2:2024 Annex B, M / GB/T 14048.2—2020 附录 B, M"},
@@ -97,6 +97,12 @@ def clean_md(text: str) -> str:
 
 def _strip_gb_gap_note(text: str) -> str:
     cleaned = re.sub(r"\s*[（(][^）)]*暂未收录[^）)]*[)）]", "", text)
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def _sanitize_en_target(text: str) -> str:
+    cleaned = re.sub(r"\s*[（(](?:Cl\.|IEC\s|GB\s|Industry|\{\{)[^）)]*[)）]", "", text)
+    cleaned = re.sub(r"\s*[（(][^）)]*[\u4e00-\u9fff][^）)]*[)）]", "", cleaned)
     return re.sub(r"\s+", " ", cleaned).strip()
 
 
@@ -283,7 +289,7 @@ def extract_rows_from_md(md_path: Path, role: str) -> list[dict]:
                 pair_code = ""
             pair_gb_gap = ("暂未收录" in z_txt) or ("暂未收录" in e_txt)
             clean_z = _strip_gb_gap_note(z_txt)
-            clean_e = _strip_gb_gap_note(e_txt)
+            clean_e = _sanitize_en_target(_strip_gb_gap_note(e_txt))
             pair_basis = base_basis
             if pair_gb_gap and "暂未收录" not in pair_basis:
                 pair_basis = f"GB/T 14048.2—2020 暂未收录（IEC 2024 新增）; {pair_basis}".strip("; ")
@@ -418,13 +424,17 @@ def lookup_terms(units: list[tuple[str, str]], entries: list[dict], direction: s
                     "locations": locs,
                 })
 
-        wan_covered: list[tuple[int, int]] = []
-        range_pat = re.compile(r"(\d+(?:\.\d+)?)\s*万?\s*[~～\-–]\s*(\d+(?:\.\d+)?)\s*万\s*次")
+        range_pat = re.compile(r"(\d+(?:\.\d+)?)\s*(万)?\s*[~～\-–]\s*(\d+(?:\.\d+)?)\s*万\s*次")
         range_seen: dict[tuple[int, int], tuple[str, list[str]]] = {}
         for loc, txt in units:
             for m in range_pat.finditer(txt):
-                v1 = int(round(float(m.group(1)) * 10000))
-                v2 = int(round(float(m.group(2)) * 10000))
+                g1_val = float(m.group(1))
+                g3_val = float(m.group(3))
+                if m.group(2) or (g1_val < 100 and g1_val <= g3_val):
+                    v1 = int(round(g1_val * 10000))
+                else:
+                    v1 = int(round(g1_val))
+                v2 = int(round(g3_val * 10000))
                 rk = (v1, v2)
                 if rk not in range_seen:
                     range_seen[rk] = (m.group(0), [loc])
@@ -470,12 +480,21 @@ def lookup_terms(units: list[tuple[str, str]], entries: list[dict], direction: s
                 candidates.append((k, e))
         candidates.sort(key=lambda x: (-len(x[0]), _role_prio(x[1]["role"])))
         seen_en_keys: set[str] = set()
+        al_conductor_re = re.compile(r"(?i)AL/CU|CU/AL|\bmarked\s+AL\b|aluminium|aluminum|\bD\.5\.2\b")
         for key, e in candidates:
             k_low = key.lower()
             if k_low in seen_en_keys:
                 continue
+            is_short_code = len(key) <= 3 and key in SHORT_ALLOW
+            flags = 0 if is_short_code else re.IGNORECASE
             pat = rf"(?<![A-Za-z0-9]){re.escape(key)}(?![A-Za-z0-9])"
-            hits = [m for m in re.finditer(pat, full_text, re.IGNORECASE) if not _span_covered(m.start(), m.end(), covered_spans)]
+            hits = [m for m in re.finditer(pat, full_text, flags) if not _span_covered(m.start(), m.end(), covered_spans)]
+            if key == "AL" and hits:
+                hits = [
+                    h
+                    for h in hits
+                    if not al_conductor_re.search(full_text[max(0, h.start() - 40) : min(len(full_text), h.end() + 40)])
+                ]
             if hits:
                 sig = (e["zh"], e["en"])
                 if sig in seen_targets:
@@ -484,7 +503,14 @@ def lookup_terms(units: list[tuple[str, str]], entries: list[dict], direction: s
                 seen_targets.add(sig)
                 for h in hits:
                     covered_spans.append((h.start(), h.end()))
-                locs = [loc for loc, txt in units if re.search(pat, txt, re.IGNORECASE)][:3]
+                if key == "AL":
+                    locs = [
+                        loc
+                        for loc, txt in units
+                        if re.search(pat, txt, flags) and not al_conductor_re.search(txt)
+                    ][:3]
+                else:
+                    locs = [loc for loc, txt in units if re.search(pat, txt, flags)][:3]
                 basis = e["basis"]
                 if e["gb_missing"] and "GB/T 14048.2—2020 暂未收录" not in basis:
                     basis = f"GB/T 14048.2—2020 暂未收录; {basis}".strip("; ")
@@ -510,7 +536,7 @@ def run_self_test() -> int:
     assert "O/I" in ax_entry["basis"], ax_entry
     assert lookup_terms([("P0:L1", "Series fuse per line pole.")], acb_entries, "en2zh")["match_count"] == 0
 
-    zh_sample = [("P1:L1", "分励脱扣器、闭合电磁铁、抽屉式断路器、开孔器与合闸准备就绪触点，机械操作 2万次，电寿命 1万~2万次。"), ("P1:L2", "另测 2 万次。")]
+    zh_sample = [("P1:L1", "分励脱扣器、闭合电磁铁、抽屉式断路器、开孔器与合闸准备就绪触点，机械操作 2万次，电寿命 1万~2万次，另测 5000~1万次 与 1~2万次。"), ("P1:L2", "另测 2 万次。")]
     r_zh = lookup_terms(zh_sample, acb_entries, "zh2en")
     targets_zh = " | ".join(m["target"] for m in r_zh["matches"])
     sources_zh = [m["matched_source"] for m in r_zh["matches"]]
@@ -522,6 +548,16 @@ def run_self_test() -> int:
     assert "Ready-to-close contact (SPC)" in targets_zh, targets_zh
     assert "20,000 operating cycles" in targets_zh, targets_zh
     assert "10,000 to 20,000 operating cycles" in targets_zh, targets_zh
+    assert "5,000 to 10,000 operating cycles" in targets_zh, targets_zh
+    assert "50,000,000" not in targets_zh, targets_zh
+
+    # P1-11 & P1-12 regressions: clean targets & AL conductor context guard
+    for e in acb_entries + build_glossary("mccb", None):
+        assert not re.search(r"Cl\.|Industry|\{\{|[\u4e00-\u9fff]", e["en"]), e
+    al_cond = lookup_terms([("P1:L3", "Terminals marked AL or AL/CU per D.5.2.")], build_glossary("mccb", None), "en2zh")
+    assert not any(m["target"] == "报警开关" for m in al_cond["matches"]), al_cond
+    al_lowercase = lookup_terms([("P1:L4", "et al. reference")], acb_entries, "en2zh")
+    assert not any(m["target"] == "报警开关" for m in al_lowercase["matches"]), al_lowercase
     two_wan = [m for m in r_zh["matches"] if m["target"] == "20,000 operating cycles"]
     assert len(two_wan) == 1 and two_wan[0]["locations"] == ["P1:L1", "P1:L2"], two_wan
     assert "Withdrawable interphase barrier (DD)" not in targets_zh, targets_zh

@@ -1,9 +1,9 @@
 {
-  "version": "1.1",
+  "version": "1.2",
   "notes": "Deterministic rule data for audit_catalog.py. Add product-line entries here; never hard-code single-catalogue one-offs in Python.",
   "severity_overrides": {
     "notes": "Blacklist patterns containing any listed term are downgraded from EN_SEVERE_ERROR (L1 hard error) to EN_TERM_CONSISTENCY (L2 terminology consistency). These forms are valid English or industry-standard at peers; they are style/consistency issues, not hard errors.",
-    "source": "Areas/竞品分析/data/pdfs 全量样本扫描 2026-11-27：ABB 495x 'withdrawable'，凯帆 103x 'drawer'、25x 'closing electromagnet'，常熟 48x 'closing electromagnet'、28x 'separation position'；ABB Emax 13x \"shunt opening release\"",
+    "source": "Areas/竞品分析/data/pdfs 全量样本扫描 2026-11-27：ABB 495x 'withdrawable'，凯帆 103x 'drawer'、25x 'closing electromagnet'、28x 'separation position'，常熟开关 48x 'closing electromagnet'；ABB Emax 13x \"shunt opening release\"",
     "downgrade_if_pattern_contains": [
       "shunt trip",
       "installation and debugging",
@@ -47,53 +47,57 @@
   },
   "zh_typos": [
     {
+      "domain": "generic",
       "pattern": "海拨",
       "fix": "海拔",
       "source": "内部口径（正泰样本册用字；逐条经样本原文核实）"
     },
     {
+      "domain": "generic",
       "pattern": "遥至",
       "fix": "摇至",
       "source": "内部口径（正泰样本册用字；逐条经样本原文核实）"
     },
     {
+      "domain": "generic",
       "pattern": "特殊申明",
       "fix": "特殊声明",
       "source": "内部口径（正泰样本册用字；逐条经样本原文核实）"
     },
     {
+      "domain": "generic",
       "pattern": "轴侧图",
       "fix": "轴测图",
       "source": "内部口径（正泰样本册用字；逐条经样本原文核实）"
     },
     {
+      "domain": "generic",
       "pattern": "润滑酯",
       "fix": "润滑脂",
       "source": "内部口径（正泰样本册用字；逐条经样本原文核实）"
     },
     {
+      "domain": "generic",
       "pattern": "圆型",
       "fix": "圆形",
       "source": "《现代汉语词典》（圆形 为规范词形）"
     },
     {
-      "pattern": "灌(?<!入)(?:等)?容器",
+      "domain": "generic",
+      "pattern": "灌(?:等)?容器",
       "fix": "罐（容器用「罐」，非「灌」）",
       "source": "内部口径（同音误用）"
     },
     {
+      "domain": "generic",
       "pattern": "免予维修",
       "fix": "免于维修",
       "source": "内部口径（同音误用）"
-    },
-    {
-      "pattern": "“黑色“",
-      "fix": "“黑色”（引号成对，前后同为右引号）",
-      "source": "GB/T 15834—2011 4.8（引号；4.9 为括号）"
     }
   ],
   "same_page_conflicts": [
     {
+      "domain": "electrical",
       "desc": "防护罩名称同页不一致",
       "variants": [
         {
@@ -107,6 +111,7 @@
       ]
     },
     {
+      "domain": "electrical",
       "desc": "分闸/分断按钮名称同页不一致",
       "variants": [
         {
@@ -118,24 +123,11 @@
           "label": "分闸按钮"
         }
       ]
-    },
-    {
-      "desc": "圆形/圆型 同页混用",
-      "variants": [
-        {
-          "pattern": "圆形",
-          "label": "圆形"
-        },
-        {
-          "pattern": "圆型",
-          "label": "圆型"
-        }
-      ],
-      "source": "同页术语一致性（内部口径）"
     }
   ],
   "cross_page_synonyms": [
     {
+      "domain": "electrical",
       "desc": "欠电压脱扣器简称混用",
       "variants": [
         {
@@ -150,6 +142,7 @@
       "fix": "全册统一为「欠电压脱扣器 / 无欠电压」"
     },
     {
+      "domain": "electrical",
       "desc": "电动操作机构名称混用",
       "variants": [
         {
@@ -176,6 +169,7 @@
       "fix": "全册统一为「电动机操作机构」（或明确区分机构与电机）"
     },
     {
+      "domain": "electrical",
       "desc": "电子脱扣器/控制器名称混用",
       "variants": [
         {
@@ -194,6 +188,7 @@
       "fix": "全册统一控制器称谓（如「智能型控制器」或「电子脱扣器」）"
     },
     {
+      "domain": "electrical",
       "desc": "外接/外置互感器混用",
       "variants": [
         {
@@ -208,6 +203,7 @@
       "fix": "全册统一为「外接互感器」或「外置互感器」"
     },
     {
+      "domain": "electrical",
       "desc": "联锁/连锁混用",
       "variants": [
         {
@@ -223,6 +219,7 @@
       "source": "GB/T 2900.18—2008《电工术语 低压电器》(联锁 interlock)；本册用语统一"
     },
     {
+      "domain": "generic",
       "desc": "连接/联接混用",
       "variants": [
         {
@@ -238,6 +235,7 @@
       "source": "GF 1001—2001 第一批异形词整理表（连接—联接）"
     },
     {
+      "domain": "electrical",
       "desc": "热磁式/热电磁式混用",
       "variants": [
         {
@@ -252,6 +250,7 @@
       "fix": "全册统一为「热磁式」或「热电磁式」"
     },
     {
+      "domain": "electrical",
       "desc": "电气寿命/电寿命混用",
       "variants": [
         {
@@ -259,13 +258,14 @@
           "label": "电气寿命"
         },
         {
-          "pattern": "(?<!电)电寿命",
+          "pattern": "电寿命",
           "label": "电寿命"
         }
       ],
       "fix": "全册统一为「电气寿命」"
     },
     {
+      "domain": "electrical",
       "desc": "防护罩/保护罩跨页混用",
       "variants": [
         {
@@ -280,6 +280,7 @@
       "fix": "全册统一为「透明防护罩」"
     },
     {
+      "domain": "generic",
       "desc": "默认/缺省混用",
       "variants": [
         {
@@ -294,6 +295,7 @@
       "fix": "全册统一为「默认」"
     },
     {
+      "domain": "generic",
       "desc": "通信/通讯混用",
       "variants": [
         {
@@ -309,6 +311,7 @@
       "source": "《现代汉语词典》（两者为不同词，属本册用语统一，非异形词）"
     },
     {
+      "domain": "generic",
       "desc": "其他/其它混用",
       "variants": [
         {
@@ -324,6 +327,7 @@
       "source": "《现代汉语词典》（两者为不同词，属本册用语统一，非异形词）"
     },
     {
+      "domain": "electrical",
       "desc": "短路瞬时/瞬动混用",
       "variants": [
         {
@@ -338,6 +342,7 @@
       "fix": "全册统一为「短路瞬时保护」"
     },
     {
+      "domain": "generic",
       "desc": "联结/连结混用",
       "variants": [
         {
@@ -355,51 +360,61 @@
   ],
   "case_notation": [
     {
+      "domain": "generic",
       "pattern": "(?<![A-Za-z0-9])(?:\\d+(?:\\.\\d+)?)\\s*(?:KVA|KVAR|KWH|KV|KW|KA|KHZ|MHZ|HZ)(?![A-Za-z0-9])",
       "fix": "按 SI 词头规范改写：kV / kW / kVA / kvar / kWh / kA / kHz / MHz / Hz（k 小写、Hz 的 z 小写）",
       "source": "SI Brochure 9th ed. (BIPM) Table 5/6"
     },
     {
+      "domain": "generic",
       "pattern": "(?<![A-Za-z0-9\\-])(?:\\d+(?:\\.\\d+)?)\\s*MA(?![A-Za-z0-9])",
       "fix": "mA（毫安）；若上下文为分断能力，疑为 kA 误写，须核实",
       "source": "SI Brochure 9th ed. (BIPM) 词头大小写"
     },
     {
+      "domain": "electrical",
       "pattern": "(?<![A-Za-z0-9])Sb\\d+(?![A-Za-z0-9])",
       "fix": "SB（按钮代号字母须全大写，如 SB1）",
       "source": "内部口径（CHINT 电气制图代号约定）"
     },
     {
+      "domain": "electrical",
       "pattern": "(?<![A-Za-z])(?!cos[ \\t]*[φϕ])[Cc][Oo][Ss][ \\t]*[φϕΦ]",
       "fix": "cos φ（功率因数符号规范写法）",
       "source": "ISO 80000-2（功率因数符号）"
     },
     {
+      "domain": "generic",
       "pattern": "(?<=\\d)\\s*一\\s*(?=\\d)",
       "fix": "数值范围改用「～」或「—」（误用汉字「一」作连接号）",
       "source": "GB/T 15835—2011 5.1.3"
     },
     {
+      "domain": "electrical",
       "pattern": "(?<![A-Za-z0-9])\\d+[kK]\\d+[bB](?![A-Za-z0-9])",
       "fix": "改用标准中文表述（如「3 常开 3 常闭」，避免拼音简写）",
       "source": "内部口径"
     },
     {
+      "domain": "generic",
       "pattern": "部份",
       "fix": "部分（统一简体规范字形）",
       "source": "《通用规范汉字表》（部份 为异体写法）"
     },
     {
+      "domain": "generic",
       "pattern": "订做",
       "fix": "定制 / 定做（建议统一为「定制」）",
       "source": "内部口径"
     },
     {
+      "domain": "generic",
       "pattern": "(?<![\\d.\\-−–])(\\d+(?:\\.\\d+)?)[-−–](\\d+(?:\\.\\d+)?)\\s*(?:[kKmM]?[A-Za-z]{1,3}|℃|%|％)(?![A-Za-z0-9])",
       "fix": "数值范围连接号改用「～」或「—」（GB/T 15835—2011）",
       "source": "GB/T 15835—2011 5.1.3；GB/T 15834—2011 4.13.3"
     },
     {
+      "domain": "generic",
       "pattern": "(?<![\\d.%％])(\\d+(?:\\.\\d+)?)\\s*[~～—至]\\s*(\\d+(?:\\.\\d+)?)\\s*[%％]",
       "fix": "百分数范围两端都应带 %（GB/T 15835—2011）",
       "source": "GB/T 15835—2011 5.1.3（例：15％～30％，不写为 15～30％）"
