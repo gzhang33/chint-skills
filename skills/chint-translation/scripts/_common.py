@@ -303,12 +303,20 @@ def maybe_auto_sync_terms(skill_root: Path) -> None:
                     if os.environ.get("CHINT_FEISHU_SYNC_FOREGROUND") == "1":
                         _run_module_fn("_chint_feishu_sync", feishu_sp, "ensure_cloud_synced")
                     else:
+                        popen_kwargs: dict[str, object] = {}
+                        if os.name == "nt":
+                            popen_kwargs["creationflags"] = (
+                                getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                                | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+                            )
+                        else:
+                            popen_kwargs["start_new_session"] = True
                         subprocess.Popen(
                             [sys.executable, str(feishu_sp), "auto-sync", "--quiet"],
                             stdin=subprocess.DEVNULL,
                             stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL,
-                            start_new_session=True,
+                            **popen_kwargs,
                         )
                 except Exception:
                     pass

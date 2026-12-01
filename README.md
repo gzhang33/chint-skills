@@ -11,7 +11,7 @@
 | 技能名称 | 目录路径 | 业务适用场景与核心能力 | 权威标准 / 业务系统依据 |
 |:---|:---|:---|:---|
 | **`chint-office-suite`** | `skills/chint-office-suite/` | **正泰统一文档工作台（v2.0.0 · 渐进式披露 · 创建/编辑/PPTX/提取/勘误/批注一体）**<br>收敛原 `chint-office-suite`、`chint-doc-proofi` 与 `chint-pptx`，面向 `.pptx`/`.pdf`/`.docx`/`.doc`/`.xlsx`/`.xlsm`/`.xls`/`.md`/`.txt` 提供四大按需加载工作流：<br>1) **通用办公提取与轻量创建/编辑**（`extract_doc.py` + MD/Word/简单 Excel 安全读写与复杂路由）；<br>2) **2026 VI PPTX 演示文稿**（`pptx/` 模块：`ARCH_TABLE` 契约、原生图表、外壳重排与结构保真门禁）；<br>3) **样本册与办公文档分级审校**（`audit_catalog.py`：`L1` 严格硬伤 / `L2` 统稿 / `L3` 国标与 IEC 合规）；<br>4) **三层非破坏性 PDF 批注**（`annotate_pdf.py`：文本黄色高亮 → 转曲区域矩形框选 → 页边便签，待核实清单默认不写入）。 | chint-office-extract/v1<br>chint-office-annotate/v1<br>IEC 60947-2:2024 / GB/T 14048.2—2020<br>CHINT 2026 VI 规范 |
-| **`chint-translation`** | `skills/chint-translation/` | **B2B 工业品纯双标翻译与术语真源（v1.4.0 · 内置可分享词库 + 飞书静默双向协同 + `1 + 1 + N` 数据驱动架构）**<br>专注海外英文（`IEC 60947-2:2024` Ed. 6.0 英式拼写 + 国际小数点）与法定中文（`GB/T 14048.2—2020`）翻译，覆盖 ACB / MCCB 及附录 A–R（CBR / MRCD / CBI / ICB / 1 500 V PV DC / CBAR），支持正泰专属附件代号（`SHT` / `CEM` / `SPC` / `MOD` / `KL` / `DD` 等）。内置便携 `assets/翻译术语对照表.xlsx`（覆盖核心词表与 `08` 禁忌词库）、纯标准库同步（`sync_terms.py`）、飞书多维表格静默双向协同（`feishu_sync.ensure_cloud_synced()`：自动拉取云端最新审核状态合并到本地 Excel，并在本地新增/修改时自动推送去重 PR 至 `变更提案（PR）表`）、数据驱动查词（`glossary_lookup.py`）与实质自检（`lint_text.py`）；全册样本勘误与 PDF 批注请走 `chint-office-suite`。 | IEC 60947-2:2024 (Ed. 6.0)<br>IEC 60947-1:2020<br>GB/T 14048.2—2020 |
+| **`chint-translation`** | `skills/chint-translation/` | **B2B 工业品纯双标翻译与术语真源（v1.4.0 · 北美 UL 覆写 + 内置可分享词库 + 飞书静默双向协同 + `1 + 1 + N` 数据驱动架构）**<br>专注海外英文（`IEC 60947-2:2024` Ed. 6.0 英式拼写 + 国际小数点）、法定中文（`GB/T 14048.2—2020`）及北美区域覆写（`UL 489` / `UL 1066`，见 `references/regions/us.md`）翻译，覆盖 ACB / MCCB 及附录 A–R（CBR / MRCD / CBI / ICB / 1 500 V PV DC / CBAR），支持正泰专属附件代号（`SHT` / `CEM` / `SPC` / `MOD` / `KL` / `DD` 等）。内置便携 `assets/翻译术语对照表.xlsx`（覆盖核心词表与 `08` 禁忌词库）、纯标准库同步（`sync_terms.py`）、飞书多维表格静默双向协同（`feishu_sync.ensure_cloud_synced()`：自动拉取云端最新审核状态合并到本地 Excel，并在本地新增/修改时自动推送去重 PR 至 `变更提案（PR）表`）、数据驱动查词（`glossary_lookup.py`）与实质自检（`lint_text.py`）；全册样本勘误与 PDF 批注请走 `chint-office-suite`。 | IEC 60947-2:2024 (Ed. 6.0)<br>IEC 60947-1:2020<br>GB/T 14048.2—2020<br>UL 489 / UL 1066 |
 | **`chint-pm-copywriter`** | `skills/chint-pm-copywriter/` | **B2B 工业品 PM 文案与汇报语法引擎**<br>向上汇报、QBR 复盘、PRD 价值主张与产品样本提炼。内置极简量化三要素、三段式负向建设性语法、黑白名单词典与出稿门禁，杜绝浮夸黑话与战役化暗喻。 | 正泰高管汇报标准<br>B2B 工业品 PM 务实文案规范 |
 | **`chint-pm-fabe`** | `skills/chint-pm-fabe/` | **产品卖点 FAB 润色**<br>按 FAB 最佳实践将技术参数或结构设计润色为**结构化价值主张卡片式**（4字短标 + `Feature（特性）/ Advantage（优势）/ Benefit（利益）` 分层短点 + ≥3张卡总览表）或**一句式卖点**（特征 + 量化优势 + 客户利益）。F 段将白话升维为高阶工程术语，A 段集中展示参数与对比/后果量化，B 段收敛为成本、工时、停机、用量/占地、风险/资格五类客户价值，并静默规范单位（`kA` / `ms` / `μs`）与术语；专注文案润色，不输出待确认清单等额外审查项。 | ACB / MCCB / SSCB / ATS 技术参数表<br>IEC 60947 术语与单位规范 |
 | **`chint-brand-design`** | `skills/chint-brand-design/` | **正泰品牌资产与视觉规范系统**<br>为 PPTX、Web 前端、数据图表、HTML/PDF 报告提供自包含的品牌资产治理。内置正泰拓新体全套字体、2026 VI 配色矩阵与 Token 导出工具。具体 PPTX 生成请走 `chint-office-suite`（PPTX 分支）。 | CHINT 官方 2026 VI |
@@ -102,15 +102,15 @@ cp -r skills/chint-translation ~/.gemini/config/skills/
 
 ---
 
-## 📌 知识库架构说明 (`chint-translation` · v1.4.0 纯文本双标 + 内置词库与飞书协同)
+## 📌 知识库架构说明 (`chint-translation` · v1.4.0 纯文本双标 + 北美 UL 覆写 + 内置词库与飞书协同)
 
 - `SKILL.md`（**三步翻译、海外体例、内置词库与两级参数核查工作流**）：专注翻译工作，彻底剥离 `℃`/`°C` 等纯符号校验；默认 IEC 英式拼写 + 国际小数点，内置 `assets/翻译术语对照表.xlsx` 便携真源与两级参数核查（疑似错数硬伤 + IEC 全表限值偏离提示，豁免附录 P 等合法特例）；全册样本勘误与 PDF 批注路由至 `chint-office-suite`。
-- `scripts/sync_terms.py` & `scripts/feishu_sync.py`（**静默运行时双向自动同步 + Git/CI 兜底 + 飞书三表协同**）：`glossary_lookup.py` 与 `lint_text.py` 入口按序内嵌双层静默前置钩子（`feishu_sync.ensure_cloud_synced()` + `sync_terms.ensure_synced()`），按 5 分钟 TTL 静默审查飞书多维表格（`主术语表` / `翻译禁忌与防呆表` / `变更提案（PR）表`）最新更新并三方增量合并到本地 `assets/翻译术语对照表.xlsx`，本地工作簿新增、修改或删除时自动推送去重 PR 至 `变更提案（PR）表`（未变更 <1 ms 跳过，未配置/离线/Excel 打开加锁/冲突时安全降级，零输出干扰），随后同步 8 个核心词表区块与 `08` 禁忌词库 5 个区块；维护者可通过 `git config core.hooksPath .githooks` 启用本地提交钩子（自动 `--push-only` 推送 PR 并校验），并由 `.github/workflows/doc-skills-sync.yml` 在主干推送时自动补齐并校验。
-- `scripts/glossary_lookup.py`（**纯标准库 SSOT 词表与换算锁定器**）：反引号感知切表、无注释泄露纯英文目标词、短代码大小写保护（防 `AL` 误判），支持分块、LaTeX 完整清洗与 `万次` 区间精准换算（支持 `5000~1万次` 混合单位）。
+- `scripts/_common.py`、`scripts/_termbank.py`、`scripts/sync_terms.py` & `scripts/feishu_sync.py`（**共享底座 + 跨平台非阻塞飞书三表协同 + Git/CI 兜底**）：`_common.py` 与 `_termbank.py` 沉淀表解析、文本清洗及词库 I/O 真源；`glossary_lookup.py` 与 `lint_text.py` 入口按序内嵌双层静默前置钩子（`maybe_auto_sync_terms()`），按 30 分钟 TTL 触发跨平台非阻塞后台刷新（适配 macOS/Linux/Windows），静默审查飞书多维表格（`主术语表` / `翻译禁忌与防呆表` / `变更提案（PR）表`）最新更新并三方增量合并到本地 `assets/翻译术语对照表.xlsx`，本地工作簿新增、修改或删除时自动推送去重 PR 至 `变更提案（PR）表`（未变更快速跳过，未配置/离线/Excel 打开加锁/冲突时安全降级，零输出干扰），随后同步 8 个核心词表区块与 `08` 禁忌词库 5 个区块；维护者可通过 `git config core.hooksPath .githooks` 启用本地提交钩子（自动 `--push-only` 推送 PR 并校验），并由 `.github/workflows/doc-skills-sync.yml` 在主干推送时自动补齐并校验。
+- `scripts/glossary_lookup.py`（**纯标准库 SSOT 词表与换算锁定器**）：反引号感知切表、无注释泄露纯英文目标词、短代码大小写保护（防 `AL` 误判），支持 LaTeX 完整清洗与 `万次` 区间精准换算（支持 `5000~1万次` 混合单位）。
 - `scripts/lint_text.py`（**纯标准库数据驱动实质自检器**）：直接解析 `references/audit_blacklist.md`（零 Python 硬编码重复词表），仅校验实质错译、竞品代号、技术矛盾（Cat A + `Isd`/`tsd` 缺 `Icw`、60947-2 下标 `Type F/B+`）、已废止 Ed. 5 条款（修复 `60947-2:2024` 漏检）、法定中文偏差与一级参数单位/逻辑硬伤（如 `Icu = 10 A`、`Uimp = 8 V`、`Ics > Icu`）。
 - `references/iec_60947_2_standard.md` + `iec_annexes.md` + `audit_blacklist.md` + `edition_divergences_and_errata.md`（**分层渐进披露参考层**）：精简主表与附录 A–R、错译黑名单及按需下沉的版次勘误层。
 - `references/departments/acb.md` / `mccb.md`（**`N` 部门隔离词库**）：专责 ACB / MCCB 术语与正泰专属附件代号，零硬编码私人本地路径。
-- `references/regions/`（**国家/区域合规隔离目录**）：预留独立 `regions/` 扩展位，仅加载具体国家覆写文件。
+- `references/regions/`（**国家/区域合规隔离目录**）：内置 `references/regions/us.md`（北美 `UL 489` / `UL 1066` 术语、美式拼写与额定电压/接线覆写），并预留其他国家独立覆写扩展位，按需加载。
 
 ---
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-from bisect import bisect_right, insort
+from bisect import insort
 import json
 import re
 import sys
