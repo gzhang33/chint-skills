@@ -914,8 +914,11 @@ def cmd_pull(args: argparse.Namespace) -> int:
     print(json.dumps({"status": "PULLED", "terms": t_stats, "blacklist": r_stats}, ensure_ascii=False, indent=2))
 
     if not args.no_sync:
-        res = subprocess.run([sys.executable, str(SKILL_ROOT / "scripts" / "sync_terms.py"), "--write", "--verify"], text=True)
-        return res.returncode
+        sys.path.insert(0, str(SKILL_ROOT / "scripts"))
+        import sync_terms  # local sibling pure-stdlib engine
+        sync_res = sync_terms.ensure_synced(xlsx_override=str(xlsx_path))
+        if sync_res.get("status") == "error":
+            return 1
     return 0
 
 

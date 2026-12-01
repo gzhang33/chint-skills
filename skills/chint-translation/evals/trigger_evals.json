@@ -32,7 +32,7 @@
     "should_trigger": true
   },
   {
-    "query": "我往 assets/翻译术语对照表.xlsx 新加了几条 GB/T 术语，帮我运行 sync_terms.py 校验并同步更新到 references/ 的对照表里。",
+    "query": "把这段 NXA 安装与试验说明译成 IEC 60947-2:2024 英文：包含自由脱扣机构、电气间隙与爬电距离、主端子拧紧力矩及高温电流降容要求。",
     "should_trigger": true
   },
   {

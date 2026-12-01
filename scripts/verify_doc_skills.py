@@ -32,6 +32,7 @@ def gate_1_self_tests() -> None:
     scripts = [
         TRN_DIR / "scripts" / "glossary_lookup.py",
         TRN_DIR / "scripts" / "lint_text.py",
+        TRN_DIR / "scripts" / "sync_terms.py",
         TRN_DIR / "scripts" / "feishu_sync.py",
         CAT_DIR / "scripts" / "audit_catalog.py",
         OFF_DIR / "scripts" / "extract_doc.py",
@@ -42,7 +43,7 @@ def gate_1_self_tests() -> None:
         assert res.returncode == 0, f"{sp.name} --self-test failed:\n{res.stdout}\n{res.stderr}"
     sync_res = subprocess.run([sys.executable, str(TRN_DIR / "scripts" / "sync_terms.py"), "--check"], capture_output=True, text=True)
     assert sync_res.returncode == 0, f"sync_terms.py --check failed:\n{sync_res.stdout}\n{sync_res.stderr}"
-    print("[PASS] Gate 1: All 6 script --self-test suites + sync_terms --check passed.")
+    print("[PASS] Gate 1: All 7 script --self-test suites + sync_terms --check passed.")
 
 
 def gate_2_ssot_parity() -> None:
@@ -204,6 +205,10 @@ def gate_5_links_and_versions() -> None:
         if ev_path.exists():
             ev_obj = json.loads(ev_path.read_text(encoding="utf-8"))
             assert ev_obj.get("version") == ver, (sk_dir.name, ev_obj.get("version"))
+    trn_skill_md = (TRN_DIR / "SKILL.md").read_text(encoding="utf-8")
+    assert "sync_terms" not in trn_skill_md and ".xlsx" not in trn_skill_md, (
+        "chint-translation/SKILL.md must not mention sync_terms or .xlsx (auto-sync is silent)"
+    )
     print("[PASS] Gate 5: All Markdown relative links valid and skill metadata versions synchronized.")
 
 

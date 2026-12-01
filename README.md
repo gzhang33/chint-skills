@@ -117,7 +117,7 @@ cp -r skills/chint-translation ~/.gemini/config/skills/
 ## 📌 知识库架构说明 (`chint-translation` · v1.3.0 纯文本双标 + 内置词库与飞书协同)
 
 - `SKILL.md`（**三步翻译、海外体例、内置词库与两级参数核查工作流**）：专注翻译工作，彻底剥离 `℃`/`°C` 等纯符号校验；默认 IEC 英式拼写 + 国际小数点，内置 `assets/翻译术语对照表.xlsx` 便携真源与两级参数核查（疑似错数硬伤 + IEC 全表限值偏离提示，豁免附录 P 等合法特例）；全册样本勘误与 PDF 批注路由至 `chint-doc-proofi`。
-- `scripts/sync_terms.py` & `scripts/feishu_sync.py`（**纯标准库本地同步与飞书三表协同**）：免装 `openpyxl` 直接由 `assets/翻译术语对照表.xlsx` 同步 8 个核心词表区块与 `08` 禁忌词库 5 个区块；支持飞书多维表格（`主术语表` / `翻译禁忌与防呆表` / `变更提案（PR）表`）三方增量拉取合并与防重复 PR 推送。
+- `scripts/sync_terms.py` & `scripts/feishu_sync.py`（**静默运行时自动同步 + Git/CI 兜底 + 飞书三表协同**）：`glossary_lookup.py`、`lint_text.py` 与 `feishu_sync.py pull` 入口内嵌指纹缓存型静默前置钩子（`sync_terms.ensure_synced()`），日常改完 `assets/翻译术语对照表.xlsx` 自动静默同步 8 个核心词表区块与 `08` 禁忌词库 5 个区块（未变更 <1 ms 跳过，只读环境安全降级，零输出干扰）；维护者可通过 `git config core.hooksPath .githooks` 启用本地提交钩子，并由 `.github/workflows/doc-skills-sync.yml` 在主干推送时自动补齐并校验。支持飞书多维表格（`主术语表` / `翻译禁忌与防呆表` / `变更提案（PR）表`）三方增量拉取合并与防重复 PR 推送。
 - `scripts/glossary_lookup.py`（**纯标准库 SSOT 词表与换算锁定器**）：反引号感知切表、无注释泄露纯英文目标词、短代码大小写保护（防 `AL` 误判），支持分块、LaTeX 完整清洗与 `万次` 区间精准换算（支持 `5000~1万次` 混合单位）。
 - `scripts/lint_text.py`（**纯标准库数据驱动实质自检器**）：直接解析 `references/audit_blacklist.md`（零 Python 硬编码重复词表），仅校验实质错译、竞品代号、技术矛盾（Cat A + `Isd`/`tsd` 缺 `Icw`、60947-2 下标 `Type F/B+`）、已废止 Ed. 5 条款（修复 `60947-2:2024` 漏检）、法定中文偏差与一级参数单位/逻辑硬伤（如 `Icu = 10 A`、`Uimp = 8 V`、`Ics > Icu`）。
 - `references/iec_60947_2_standard.md` + `iec_annexes.md` + `audit_blacklist.md` + `edition_divergences_and_errata.md`（**分层渐进披露参考层**）：精简主表与附录 A–R、错译黑名单及按需下沉的版次勘误层。

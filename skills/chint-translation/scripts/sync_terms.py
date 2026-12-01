@@ -10,9 +10,11 @@ Usage:
     sync_terms.py --check               # read-only: report per-section status
     sync_terms.py --coverage            # read-only: term-bank coverage of core sections
     sync_terms.py --write               # rewrite AUTO blocks in place
+    sync_terms.py --auto-silent         # silent fingerprint-cached sync (for hooks/wrappers)
     sync_terms.py --verify              # run glossary_lookup.py & lint_text.py --self-test
     sync_terms.py --check --verify      # check sync and run script self-tests
     sync_terms.py --write --verify      # sync and immediately verify
+    sync_terms.py --self-test           # verify drift, fast-path cache & readonly fallback
     sync_terms.py --xlsx PATH ...       # override workbook path
 
 Exit codes: 0 ok, 1 mismatch/missing/verify-failed, 2 input error.
@@ -20,10 +22,15 @@ Exit codes: 0 ok, 1 mismatch/missing/verify-failed, 2 input error.
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
+import time
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
@@ -502,25 +509,160 @@ def cmd_instrument() -> int:
     return 0
 
 
-def cmd_write(rows_by_loc: dict[str, list[dict]]) -> int:
+def _atomic_write_text(path: Path, content: str) -> None:
+    tmp_name: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=str(path.parent),
+            prefix=".sync_",
+            suffix=".tmp",
+            delete=False,
+        ) as tf:
+            tf.write(content)
+            tmp_name = tf.name
+        os.replace(tmp_name, path)
+    except Exception:
+        if tmp_name:
+            Path(tmp_name).unlink(missing_ok=True)
+        raise
+
+
+def _sync_root(rows_by_loc: dict[str, list[dict]], skill_root: Path, quiet: bool = False) -> int:
     changed = 0
     for loc, spec in SPEC.items():
-        path = SKILL_ROOT / spec["file"]
+        path = skill_root / spec["file"]
+        if not path.exists():
+            continue
         text = path.read_text(encoding="utf-8")
         bounds = block_bounds(text, loc)
         if bounds is None:
-            print(f"  skip {loc}: no AUTO markers")
+            if not quiet:
+                print(f"  skip {loc}: no AUTO markers")
             continue
         tail = existing_tail(path, loc)
         want = render(loc, order_rows(rows_by_loc[loc], tail), tail, block_header(text, loc) or [])
         have = text[bounds[0] : bounds[1]]
         if have == want:
             continue
-        path.write_text(text[: bounds[0]] + want + text[bounds[1] :], encoding="utf-8")
+        _atomic_write_text(path, text[: bounds[0]] + want + text[bounds[1] :])
         changed += 1
-        print(f"  wrote {loc} ({len(rows_by_loc[loc])} rows)")
-    print(f"{changed} section(s) updated")
+        if not quiet:
+            print(f"  wrote {loc} ({len(rows_by_loc[loc])} rows)")
+    if not quiet:
+        print(f"{changed} section(s) updated")
+    return changed
+
+
+def cmd_write(rows_by_loc: dict[str, list[dict]]) -> int:
+    _sync_root(rows_by_loc, SKILL_ROOT, quiet=False)
     return 0
+
+
+def _cache_paths(skill_root: Path) -> tuple[Path, Path]:
+    uid = str(os.getuid()) if hasattr(os, "getuid") else "user"
+    base = Path(tempfile.gettempdir()) / f"chint-translation-sync-{uid}"
+    key = hashlib.sha256(str(skill_root.resolve()).encode("utf-8")).hexdigest()[:16]
+    return base / f"state-{key}.json", base / f"lock-{key}.lock"
+
+
+def _file_sig(p: Path) -> list[int] | None:
+    try:
+        st = p.stat()
+    except OSError:
+        return None
+    return [st.st_mtime_ns, st.st_size]
+
+
+def _snapshot_sig(wb: Path, root: Path, md_rels: list[str]) -> dict:
+    return {
+        "wb": str(wb.resolve()),
+        "wb_sig": _file_sig(wb),
+        "mds": {rel: _file_sig(root / rel) for rel in md_rels},
+    }
+
+
+def _acquire_lock(lock_path: Path, timeout_s: float = 0.5) -> bool:
+    deadline = time.monotonic() + timeout_s
+    while True:
+        try:
+            fd = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.close(fd)
+            return True
+        except FileExistsError:
+            try:
+                if time.time() - lock_path.stat().st_mtime > 10.0:
+                    lock_path.unlink(missing_ok=True)
+                    continue
+            except OSError:
+                pass
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(0.02)
+        except OSError:
+            return False
+
+
+def ensure_synced(xlsx_override: str | None = None, skill_root: Path | None = None) -> dict:
+    """Silent fingerprint-cached Excel->Markdown pre-hook (safe on readonly & concurrency)."""
+    if os.environ.get("CHINT_NO_AUTO_SYNC") == "1":
+        return {"status": "disabled"}
+
+    root = (skill_root or SKILL_ROOT).resolve()
+    if xlsx_override:
+        wb = Path(xlsx_override).expanduser()
+    elif skill_root is None and os.environ.get("CHINT_TERM_XLSX"):
+        wb = Path(os.environ["CHINT_TERM_XLSX"]).expanduser()
+    else:
+        wb = root / "assets" / "翻译术语对照表.xlsx"
+
+    if not wb.is_file() or wb.name.startswith("~$"):
+        return {"status": "skipped", "reason": "no_workbook"}
+
+    md_rels = sorted({spec["file"] for spec in SPEC.values()})
+    state_path, lock_path = _cache_paths(root)
+    cur_sig = _snapshot_sig(wb, root, md_rels)
+
+    try:
+        if state_path.is_file():
+            cached = json.loads(state_path.read_text(encoding="utf-8"))
+            if cached == cur_sig:
+                return {"status": "cached", "changed": 0}
+    except (OSError, ValueError):
+        pass
+
+    try:
+        state_path.parent.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return {"status": "readonly_skipped"}
+
+    if not _acquire_lock(lock_path):
+        return {"status": "busy"}
+
+    try:
+        try:
+            rows = load_rows(wb)
+        except (Exception, SystemExit) as exc:
+            print(f"[chint-translation] Excel auto-sync warning: {exc}", file=sys.stderr)
+            return {"status": "error", "error": str(exc)}
+
+        try:
+            changed = _sync_root(rows, root, quiet=True)
+        except (PermissionError, OSError):
+            return {"status": "readonly_skipped"}
+
+        new_sig = _snapshot_sig(wb, root, md_rels)
+        try:
+            _atomic_write_text(state_path, json.dumps(new_sig, ensure_ascii=False))
+        except OSError:
+            pass
+        return {"status": "synced", "changed": changed}
+    finally:
+        try:
+            lock_path.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def cmd_verify() -> int:
@@ -534,15 +676,79 @@ def cmd_verify() -> int:
     return 0
 
 
+def run_self_test() -> int:
+    global WORKBOOK
+    WORKBOOK = find_workbook(None)
+    assert cmd_check(load_rows(WORKBOOK)) == 0, "Bundled workbook and references are out of sync"
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_root = Path(tmp) / "chint-translation"
+        shutil.copytree(SKILL_ROOT / "assets", tmp_root / "assets")
+        shutil.copytree(SKILL_ROOT / "references", tmp_root / "references")
+        before_files = sorted(p.relative_to(tmp_root).as_posix() for p in tmp_root.rglob("*") if p.is_file())
+
+        state_path, lock_path = _cache_paths(tmp_root)
+        state_path.unlink(missing_ok=True)
+        lock_path.unlink(missing_ok=True)
+        try:
+            res1 = ensure_synced(skill_root=tmp_root)
+            assert res1["status"] == "synced" and res1["changed"] == 0, res1
+            assert state_path.is_file(), "External cache file was not created"
+
+            after_files = sorted(p.relative_to(tmp_root).as_posix() for p in tmp_root.rglob("*") if p.is_file())
+            assert before_files == after_files, "Cache/lock leaked inside skill directory"
+
+            res2 = ensure_synced(skill_root=tmp_root)
+            assert res2 == {"status": "cached", "changed": 0}, res2
+
+            annex = tmp_root / "references" / "iec_annexes.md"
+            orig_annex = annex.read_text(encoding="utf-8")
+            assert "**`Power loss`**" in orig_annex
+            annex.write_text(orig_annex.replace("**`Power loss`**", "**`TEMP_DRIFT`**", 1), encoding="utf-8")
+
+            import io
+            from contextlib import redirect_stdout
+
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                res3 = ensure_synced(skill_root=tmp_root)
+            assert buf.getvalue() == "", f"Silent sync leaked stdout: {buf.getvalue()!r}"
+            assert res3["status"] == "synced" and res3["changed"] == 1, res3
+            assert annex.read_text(encoding="utf-8") == orig_annex, "Drifted AUTO block was not restored"
+
+            # Verify read-only fallback without exception
+            refs_dir = tmp_root / "references"
+            annex.write_text(orig_annex.replace("**`Power loss`**", "**`TEMP_DRIFT_RO`**", 1), encoding="utf-8")
+            try:
+                os.chmod(refs_dir, 0o555)
+                res_ro = ensure_synced(skill_root=tmp_root)
+                assert res_ro["status"] == "readonly_skipped", res_ro
+            finally:
+                os.chmod(refs_dir, 0o755)
+        finally:
+            state_path.unlink(missing_ok=True)
+            lock_path.unlink(missing_ok=True)
+
+    print("SELF-TEST PASS: sync_terms.py verified (0 drift, fast-path cache, silent atomic auto-sync, read-only fallback).")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--coverage", action="store_true")
     ap.add_argument("--write", action="store_true")
+    ap.add_argument("--auto-silent", action="store_true", help="Silent fingerprint-cached sync")
     ap.add_argument("--instrument", action="store_true")
     ap.add_argument("--verify", action="store_true", help="Run glossary_lookup & lint_text --self-test")
+    ap.add_argument("--self-test", action="store_true", help="Run built-in verification suite")
     ap.add_argument("--xlsx")
     args = ap.parse_args()
+    if args.self_test:
+        return run_self_test()
+    if args.auto_silent:
+        res = ensure_synced(args.xlsx)
+        return 1 if res.get("status") == "error" else 0
     if args.instrument:
         rc = cmd_instrument()
         return cmd_verify() if (rc == 0 and args.verify) else rc

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import re
 import sys
@@ -630,6 +631,20 @@ def run_self_test() -> int:
     return 0
 
 
+def _maybe_auto_sync_terms() -> None:
+    sync_path = SKILL_ROOT / "scripts" / "sync_terms.py"
+    if not sync_path.is_file():
+        return
+    try:
+        spec = importlib.util.spec_from_file_location("_chint_sync_terms", str(sync_path))
+        if spec and spec.loader:
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            mod.ensure_synced()
+    except Exception:
+        pass
+
+
 def main() -> int:
     _ensure_utf8_stdio()
     parser = argparse.ArgumentParser(description="SSOT Markdown glossary lookup for chint-translation")
@@ -649,6 +664,7 @@ def main() -> int:
         if not args.source:
             parser.error("source is required unless --self-test is set")
 
+        _maybe_auto_sync_terms()
         src_name, units = load_text_units(args.source)
         active_units = units
         chunk_meta = None
