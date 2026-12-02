@@ -38,16 +38,10 @@ from _brand_tokens import CHART_PALETTE as _BRAND_CHART_PALETTE, TOKENS as _BRAN
 
 _theme_hex = _BRAND_TOKENS
 C_BLUE = RGBColor.from_string(_theme_hex["blue"])
-C_CYAN = RGBColor.from_string(_theme_hex["cyan"])
 C_RED_TEXT = RGBColor.from_string(_theme_hex["alert"])
 C_RED_BG = RGBColor(255, 235, 238)        # Soft Red Alert Background #FFEBEB
-C_GREEN = RGBColor.from_string(_theme_hex["green"])
-C_GREEN_BG = RGBColor(232, 248, 238)      # Soft Green Background #E8F8EE
-C_TEAL = RGBColor.from_string(_theme_hex["teal"])
-C_DEEP_BLUE = RGBColor.from_string(_theme_hex["navy"])
 C_BLUE_BG = RGBColor(235, 243, 255)       # Soft Blue Container #EBF3FF
 C_ICE_BLUE = RGBColor.from_string(_theme_hex["ice"])
-C_ORANGE = RGBColor.from_string(_theme_hex["warning"])
 C_DARK = RGBColor.from_string(_theme_hex["text_dark"])
 C_MUTED = RGBColor.from_string(_theme_hex["muted"])
 C_LIGHT_BG = RGBColor.from_string(_theme_hex["light_bg"])
@@ -66,8 +60,7 @@ SKILL_ROOT = os.path.dirname(SCRIPT_DIR)
 TEMPLATES_DIR = os.path.join(SKILL_ROOT, "assets", "templates")
 if SKILL_ROOT not in sys.path:
     sys.path.insert(0, SKILL_ROOT)
-from core.output_paths import default_output_dir, ensure_output_path
-from core.common import TABLE_MAX_ROWS, TOC_MAX_ENTRIES
+from core.common import TABLE_MAX_ROWS, TOC_MAX_ENTRIES, default_output_dir, ensure_output_path
 
 _REQUIRED_FIELDS = {
     "ARCH_01": ("title",), "ARCH_02": ("items",), "ARCH_03": ("title",),
@@ -956,10 +949,8 @@ class ChintPresentationEngine:
 
 _EDIT_P_NS = "http://schemas.openxmlformats.org/presentationml/2006/main"
 _EDIT_A_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
-_EDIT_NS = {"p": _EDIT_P_NS, "a": _EDIT_A_NS}
 _EDIT_P_SP = f"{{{_EDIT_P_NS}}}sp"
 _EDIT_P_GRAPHIC_FRAME = f"{{{_EDIT_P_NS}}}graphicFrame"
-_EDIT_P_SP_TREE = f"{{{_EDIT_P_NS}}}spTree"
 _EDIT_A_TBL = f"{{{_EDIT_A_NS}}}tbl"
 _EDIT_CNVPR_PATHS = {
     _EDIT_P_SP: f"{{{_EDIT_P_NS}}}nvSpPr/{{{_EDIT_P_NS}}}cNvPr",

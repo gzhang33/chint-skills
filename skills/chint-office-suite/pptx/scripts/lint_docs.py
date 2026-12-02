@@ -47,7 +47,7 @@ import sys
 SKILL = pathlib.Path(__file__).resolve().parent.parent
 ALLOW_FILE = SKILL / "spec" / "lint_docs_allow.txt"
 sys.path.insert(0, str(SKILL))
-from core.output_paths import ensure_output_path
+from core.common import ensure_output_path
 
 RULES = [
     ("hex", re.compile(r"#[0-9A-Fa-f]{6}\b|\b[0-9A-Fa-f]{6}\b")),

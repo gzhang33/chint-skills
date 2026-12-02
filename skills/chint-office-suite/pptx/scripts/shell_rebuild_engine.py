@@ -52,115 +52,37 @@ import subprocess
 import sys
 import tempfile
 import zipfile
-from copy import deepcopy
 
 from pptx import Presentation
-from pptx.dml.color import RGBColor
-from pptx.enum.shapes import MSO_SHAPE, MSO_SHAPE_TYPE
-from pptx.enum.text import PP_ALIGN
-from pptx.util import Emu, Inches, Pt
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-# skill 根目录（core/ 包所在）也要在 path 上，供 `import core.analyzer` 等解析
 _SKILL_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SKILL_ROOT not in sys.path:
     sys.path.insert(0, _SKILL_ROOT)
-from _brand_tokens import TOKENS as _BRAND_TOKENS  # noqa: E402  (sibling module)
-from verify_preserve_source import (          # noqa: E402  (sibling module)
-    is_bottom_furniture,
-    is_footer_like,
-    is_full_bleed_background,
-    find_source_title,
-    find_promoted_heading,
-    table_row_heights,
-)
-# S3 架构（判定与执行分离）：引擎只做编排（orchestrator），测定 / 规划 / 渲染下沉到 core/。
-#   analyzer  -> 源稿 → Slide IR（六类形态判定 + 逐页标题 + 外壳语言 + 封面原文）
-#   planner   -> IR × spec × config → Change List（纯函数）
-#   renderer  -> 只按 Change List 执行（零判断）
-# 引擎执行路径不再读取任何形态键（dark/no_shift/skip/remove/promote）：这些事实全部来自 IR。
+from _brand_tokens import TOKENS as _BRAND_TOKENS  # noqa: E402
 from core.analyzer import measure_deck, load_spec  # noqa: E402
-from core.planner import build_change_list, derive_baseline  # noqa: E402
-from core.output_paths import default_output_dir, ensure_output_path  # noqa: E402
 from core.common import (
-    inn,
-    emu,
-    rgb,
+    DESIGN_H,
+    DESIGN_W,
+    LANG_CJK_THRESHOLD,
+    LANG_EN,
+    LANG_ZH,
+    SHELL_COPY,
+    _CJK_RE,
+    appended_cover_suffix,
     canvas_scale,
+    default_output_dir,
+    detect_source_language,
+    ensure_output_path,
+    inn,
     looks_like_department,
     looks_like_introduction_suffix,
-    appended_cover_suffix,
-    text_width_in,
-    detect_source_language,
-    source_cover_copy,
-    EMU,
-    DESIGN_W,
-    DESIGN_H,
-    LANG_ZH,
-    LANG_EN,
-    LANG_CJK_THRESHOLD,
-    _CJK_RE,
-    DEPT_NAME_MAX_LEN,
-    COVER_TITLE_SUFFIXES,
-    shell_font_path,
     resolve_asset_paths,
-    SHELL_COPY,
 )
 from core.renderer import render, name_render_sites, check_name_width  # noqa: E402
 
-# 2026 VI reference canvas. Shell-page geometry below is authored in reference inches;
-# on a deck whose canvas differs (a legacy 10" x 5.625" 16:9, for instance) every
-# length and type size is multiplied by the deck's own ratio so the chrome fits the
-# page instead of overflowing it. 1.0 on the reference canvas => unchanged output.
-
-# Effective canvas ratio for the deck being rebuilt. A module-level value rather than a
-# parameter because ``is_full_bleed_background`` is called from helpers that never see
-# the config; it keeps the engine and the fidelity gate classifying shapes identically.
 _SCALE = (1.0, 1.0)
-
-
-# --------------------------------------------------------------------------- #
-# shell language — the shell is authored in the SOURCE deck's own language
-# --------------------------------------------------------------------------- #
-# House rule: an English source gets an English cover / contents / chapter / closing /
-# footer; a Chinese source gets Chinese. Detection reads the source's own body text; a
-# ``shell_language`` value in the config overrides it, and the override is always printed
-# rather than applied silently.
-
-# Shell copy pack. Two house rules meet here (both 2026-09-16):
-#   * the department name is the ONLY thing a deck may name in shell copy, and it is named
-#     exactly once — as the cover subtitle. No footer, no closing slogan repeats it.
-#   * there is no closing title and no closing slogan to configure. The 2026 VI closing
-#     artwork renders the "THANKS" wordmark and the copyright line inside the image itself,
-#     so the closing page draws the contact line and nothing else. See build_closing().
-# Words that must never be appended to a source cover title. A suffix is not reuse: it
-# invents a word the deck's own cover never carried, and it is exactly how two sibling
-# decks in one series (one appending `… Introduction`, one not) drifted onto two
-# different cover patterns.
-# Effective shell language for the deck being rebuilt. Module-level for the same reason as
-# _SCALE: shell helpers never see the config, and it must stay consistent between them.
 _LANG = LANG_ZH
-
-# A bare department name: no product line, no year, no separator chaining. This is the
-# guard the house rule exists for — a source subtitle like
-# "万能式断路器产品线 · 产品管理部 2026版" is a product line plus a year stacked onto a
-# department name, and reusing it verbatim would print the exact wording the rule forbids
-# on a brand-new cover. Reuse still comes first *within* the shape: a source that names a
-# different department keeps that department.
-
-
-# --------------------------------------------------------------------------- #
-# measured text width — the copy gate
-# --------------------------------------------------------------------------- #
-# A character count cannot serve two languages: 正泰拓新体's Latin advances are roughly a
-# third of its CJK ones, so "≤ 8 chars" rejects "Installation & Wiring" while waving
-# through an equally wide 8-character Chinese string. The hard gate is therefore the
-# *measured* width against the tightest place the string is actually rendered; the count
-# survives as a warning, because its real subject is one-idea-per-title minimalism.
-
-
-# NOTE: name_render_sites() / check_name_width() / fit_title_size() / default_footer_text()
-# 已全部收敛至 core/renderer.py。
 
 
 # Copy minimalism (de-AI) limits. Rationale in references/preserve_source_pages_sop.md §4,
@@ -462,25 +384,6 @@ def validate_config(cfg: dict, source_page_count: int):
             problems.append(
                 f"no_shift_pages 含非内容页 p{page}（未出现在 chapters / intro / standalone_pages 中）")
 
-    promote_pages = [int(p) for p in
-                     (cfg.get("title_grid", {}).get("promote_heading_pages") or [])]
-    # A page is promoted only when its title slot holds a repeated group label and the real
-    # page title is the topmost body line. It must be a content page -- promoting a shell
-    # page or a page that is being removed is meaningless -- and never listed twice.
-    for page in promote_pages:
-        if page not in seen_pages:
-            problems.append(
-                f"title_grid.promote_heading_pages 含非内容页 p{page}"
-                f"（未出现在 chapters / intro / standalone_pages 中）")
-    if len(set(promote_pages)) != len(promote_pages):
-        problems.append(f"title_grid.promote_heading_pages 有重复页: {promote_pages}")
-
-    for page in (cfg.get("footer", {}).get("skip_pages", []) or []):
-        if page not in seen_pages:
-            problems.append(
-                f"footer.skip_pages 含非内容页 p{page}"
-                f"（未出现在 chapters / intro / standalone_pages 中）")
-
     closing = cfg.get("closing", {})
     for key, label in (("title", "主标题"), ("slogan", "标语")):
         value = (closing.get(key) or "").strip()
@@ -496,12 +399,240 @@ def validate_config(cfg: dict, source_page_count: int):
     out_of_range = [page for page in seen_pages if not (1 <= page <= source_page_count)]
     if out_of_range:
         problems.append(f"页码超出原稿范围(1..{source_page_count}): {out_of_range}")
-
-    removed = set(cfg.get("remove_source_pages", []))
-    overlap = removed & set(seen_pages)
-    if overlap:
-        problems.append(f"以下页码同时被引用与移除: {sorted(overlap)}")
     return problems
+
+
+def _ir_pages_by_form(ir, cls):
+    return sorted(p["page"] for p in ir["pages"] if p["form"][cls]["value"])
+
+
+def _form_evidence(ir, page, cls):
+    for p in ir["pages"]:
+        if p["page"] == page:
+            return p["form"][cls]["evidence"]
+    return ""
+
+
+def _resolve_cover(ir, config, lang):
+    """解析封面主/副标题（纯函数，不读全局态）。返回 (title, subtitle, warnings)。"""
+    pack = SHELL_COPY[lang]
+    cover_cfg = config.get("cover", {}) or {}
+    cover_src = ir.get("cover_source", {}) or {}
+    src_title = (cover_src.get("title") or "").strip()
+    src_subtitle = (cover_src.get("subtitle") or "").strip()
+
+    warnings = []
+    if src_subtitle and looks_like_department(src_subtitle):
+        resolved_sub = src_subtitle
+    else:
+        resolved_sub = pack["department"]
+        if src_subtitle:
+            warnings.append(
+                f"源稿封面副标「{src_subtitle}」不符合「只放部门名」的规范形态"
+                f"（不得带产品线、年份或串联符），已按外壳语言改为「{resolved_sub}」")
+        else:
+            warnings.append(f"源稿封面无副标行，按外壳语言（{lang}）回退为「{resolved_sub}」")
+
+    configured_sub = (cover_cfg.get("subtitle") or "").strip()
+    if configured_sub and configured_sub != resolved_sub:
+        warnings.append(
+            f"已忽略封面副标配置值「{configured_sub}」—— 副标只能是源稿原词，"
+            f"或本语言的部门名「{pack['department']}」")
+
+    configured_title = (cover_cfg.get("title") or "").strip()
+    if not configured_title and src_title:
+        cover_title = src_title
+    elif configured_title:
+        cover_title = configured_title
+    else:
+        cover_title = ""
+
+    if configured_title and src_title and configured_title != src_title:
+        warnings.append(
+            f"封面主标题未逐字复用源稿（配置「{configured_title}」"
+            f"vs 源稿「{src_title}」）—— 规范要求逐字复用，除非源稿封面本身不可用")
+
+    return cover_title, resolved_sub, warnings
+
+
+def build_change_list(ir: dict, spec: dict, config: dict, lang_override: str | None = None) -> dict:
+    """纯函数：Slide IR × spec × config → Change List。"""
+    problems = []
+    lang = lang_override or ir.get("shell_language", LANG_EN)
+    source_page_count = len(ir["pages"])
+
+    removed_pages = _ir_pages_by_form(ir, "remove_source_pages")
+    promoted_pages = _ir_pages_by_form(ir, "promote_heading_pages")
+    skip_pages = _ir_pages_by_form(ir, "footer_skip_pages")
+    dark_pages = _ir_pages_by_form(ir, "dark_pages")
+    no_shift_pages = _ir_pages_by_form(ir, "no_shift_pages")
+
+    promoted_set = {str(x) for x in promoted_pages}
+    titles = {}
+    for p in ir["pages"]:
+        key = str(p["page"])
+        raw = (p["promoted_title"] if (key in promoted_set and p.get("promoted_title"))
+               else (p.get("title") or ""))
+        titles[key] = raw.replace("\x0b", "\n").replace("\v", "\n")
+
+    standalone = config.get("standalone_pages", {}) or {}
+    standalone_pages = sorted(standalone.get("pages", []) or [])
+
+    cover_title, cover_subtitle, cover_warnings = _resolve_cover(ir, config, lang)
+    configured_title = (config.get("cover", {}) or {}).get("title") or ""
+    src_title = (ir.get("cover_source", {}) or {}).get("title") or ""
+    tail = appended_cover_suffix(configured_title, src_title)
+    if tail and looks_like_introduction_suffix(tail):
+        problems.append(
+            f"封面主标题「{configured_title}」= 源稿标题「{src_title}」+ 后缀「{tail}」。"
+            f"规范禁止在源稿标题上追加 Introduction / 产品介绍 / 概述 这类后缀词 —— "
+            f"同系列各稿必须共用源稿原句式（本稿应为「{src_title}」）。"
+            f"如确需改动，先确认源稿封面本身不可用。")
+
+    chapters = config.get("chapters", []) or []
+    intro = config.get("intro", {}) or {}
+    seen_pages = []
+    for ch in chapters:
+        seen_pages.extend(ch.get("pages", []) or [])
+    if intro.get("enabled"):
+        seen_pages.extend(intro.get("pages", []) or [])
+    seen_pages.extend(standalone_pages)
+    seen_pages_set = set(seen_pages)
+
+    for page in promoted_pages:
+        if page not in seen_pages_set:
+            problems.append(
+                f"title_grid.promote_heading_pages 含非内容页 p{page}"
+                f"（未出现在 chapters / intro / standalone_pages 中）")
+    if len(set(promoted_pages)) != len(promoted_pages):
+        problems.append(f"title_grid.promote_heading_pages 有重复页: {promoted_pages}")
+    for page in skip_pages:
+        if page not in seen_pages_set:
+            problems.append(
+                f"footer.skip_pages 含非内容页 p{page}"
+                f"（未出现在 chapters / intro / standalone_pages 中）")
+    overlap = sorted(set(removed_pages) & seen_pages_set)
+    if overlap:
+        problems.append(f"以下页码同时被引用与移除: {overlap}")
+
+    surviving = [p for p in range(1, source_page_count + 1) if p not in set(removed_pages)]
+    current_index = {page: idx for idx, page in enumerate(surviving)}
+    new_start = len(surviving)
+    slot = {"cover": new_start, "toc": new_start + 1}
+    cursor = new_start + 2
+    for ch in chapters:
+        slot[f"div-{ch['num']}"] = cursor
+        cursor += 1
+    slot["closing"] = cursor
+
+    dark_set, no_shift_set, skip_set = set(dark_pages), set(no_shift_pages), set(skip_pages)
+
+    def content_entry(kind, source_page, category):
+        return {
+            "kind": kind,
+            "target": source_page,
+            "source_page": source_page,
+            "category": category or "",
+            "dark": source_page in dark_set,
+            "no_shift": source_page in no_shift_set,
+            "skip_footer": source_page in skip_set,
+            "single_line": (kind == "standalone"),
+            "title_text": titles.get(str(source_page), ""),
+            "evidence": {
+                "kind": kind,
+                "target": source_page,
+                "title_text": titles.get(str(source_page), ""),
+                "dark": _form_evidence(ir, source_page, "dark_pages"),
+                "no_shift": _form_evidence(ir, source_page, "no_shift_pages"),
+                "footer_skip": _form_evidence(ir, source_page, "footer_skip_pages"),
+                "standalone": "derive(dark ∪ no_shift)" if kind == "standalone" else "",
+            },
+        }
+
+    def shell_entry(kind):
+        return {
+            "kind": kind,
+            "target": kind,
+            "source_page": None,
+            "category": "",
+            "dark": False, "no_shift": False, "skip_footer": False, "single_line": False,
+            "title_text": "",
+            "evidence": {"kind": kind, "target": kind,
+                         "note": f"{kind} 外壳页（固定新增，仅承载壳层文案）"},
+        }
+
+    def append_content_page(page, kind, category):
+        if type(page) is not int:
+            return
+        source_index = current_index.get(page)
+        if source_index is None:
+            return
+        order.append(source_index)
+        plan.append(content_entry(kind, page, category))
+
+    order = [slot["cover"], slot["toc"]]
+    plan = [shell_entry("cover"), shell_entry("toc")]
+    if intro.get("enabled"):
+        for page in intro.get("pages", []) or []:
+            append_content_page(page, "intro", intro.get("label"))
+    for page in standalone_pages:
+        append_content_page(page, "standalone", None)
+    for ch in chapters:
+        order.append(slot[f"div-{ch['num']}"])
+        plan.append({
+            "kind": "divider", "target": f"div-{ch['num']}", "source_page": None,
+            "category": "", "dark": False, "no_shift": False, "skip_footer": False,
+            "single_line": False, "title_text": "",
+            "chapter": {"num": ch["num"], "name": ch["name"],
+                        "tagline": ch.get("tagline", "") or ""},
+            "evidence": {"kind": "divider", "target": f"div-{ch['num']}",
+                         "note": f"章节页 {ch['num']} {ch['name']}（固定新增）"},
+        })
+        for page in ch.get("pages", []) or []:
+            append_content_page(page, "content", f"{ch['num']} {ch['name']}")
+    order.append(slot["closing"])
+    plan.append(shell_entry("closing"))
+
+    total_target = slot["closing"] + 1
+    if sorted(order) != list(range(total_target)):
+        problems.append(f"页序映射不完整：{len(order)} 个位置 vs 目标 {total_target} 页")
+
+    return {
+        "schema": "chint-modeb-changelist/1",
+        "deck": ir.get("deck"),
+        "source": ir.get("source"),
+        "spec": "2026VI.json",
+        "shell_language": lang,
+        "canvas_in": ir.get("canvas_in"),
+        "cover": {
+            "title": cover_title,
+            "subtitle": cover_subtitle,
+            "source_title": src_title,
+            "configured_title": configured_title,
+            "warnings": cover_warnings,
+        },
+        "titles": titles,
+        "removed_pages": removed_pages,
+        "promoted_pages": promoted_pages,
+        "standalone_pages": standalone_pages,
+        "order": order,
+        "plan": plan,
+        "problems": problems,
+        "warnings": cover_warnings,
+    }
+
+
+def derive_baseline(change_list: dict) -> dict:
+    """从 Change List 派生门禁 baseline 豁免清单。"""
+    plan = change_list["plan"]
+    allow_single_line = [pos + 1 for pos, entry in enumerate(plan)
+                         if entry.get("kind") == "standalone"]
+    return {
+        "allow_removed_pages": change_list["removed_pages"],
+        "allow_changed_pages": [],
+        "allow_single_line_grid_pages": allow_single_line,
+        "allow_promoted_heading_pages": change_list["promoted_pages"],
+    }
 
 
 def load_config(path: str) -> dict:
@@ -576,63 +707,31 @@ def main(argv=None) -> int:
             print("   · " + problem)
         return 2
 
-    # ---- 封面文案：逐字复用源稿，副标只能是源稿原词或本语言部门名 ----
-    pack = SHELL_COPY[_LANG]
-    cover_cfg = cfg.setdefault("cover", {})
-    src_title, src_subtitle = source_cover_copy(prs)
-    if src_subtitle and looks_like_department(src_subtitle):
-        resolved_sub = src_subtitle
-        print(f"[源稿复用] 封面副标逐字复用源稿: \"{resolved_sub}\"")
-    else:
-        resolved_sub = pack["department"]
-        if src_subtitle:
-            print(f"[文案规范] 源稿封面副标\"{src_subtitle}\"不符合「只放部门名」的规范形态"
-                  f"（不得带产品线、年份或串联符），已按外壳语言改为\"{resolved_sub}\"")
-        else:
-            print(f"[源稿复用] 源稿封面无副标行，按外壳语言（{_LANG}）回退为\"{resolved_sub}\"")
-    configured_sub = (cover_cfg.get("subtitle") or "").strip()
-    if configured_sub and configured_sub != resolved_sub:
-        print(f"[文案规范] 已忽略封面副标配置值\"{configured_sub}\"—— 副标只能是源稿原词，"
-              f"或本语言的部门名\"{pack['department']}\"")
-    cover_cfg["subtitle"] = resolved_sub
-    configured_title = (cover_cfg.get("title") or "").strip()
-    if not configured_title and src_title:
-        cover_cfg["title"] = src_title
-        print(f"[源稿复用] 封面主标题逐字复用源稿: \"{src_title}\"")
-    elif configured_title and src_title and configured_title != src_title:
-        copy_warnings.append(f"封面主标题未逐字复用源稿（配置\"{configured_title}\""
-                             f"vs 源稿\"{src_title}\"）—— 规范要求逐字复用，"
-                             f"除非源稿封面本身不可用")
-
-    tail = appended_cover_suffix(configured_title, src_title)
-    if tail and looks_like_introduction_suffix(tail):
-        print(f"[FAIL] 封面主标题\"{configured_title}\"= 源稿标题\"{src_title}\"+ 后缀\"{tail}\"。"
-              f"规范禁止在源稿标题上追加 Introduction / 产品介绍 / 概述 这类后缀词 —— "
-              f"同系列各稿必须共用源稿原句式（本稿应为\"{src_title}\"）。"
-              f"如确需改动，先确认源稿封面本身不可用。")
-        return 2
-
-    if copy_warnings:
-        print("[文案提示] 不影响构建，但建议按极简规范收紧：")
-        for w in copy_warnings:
-            print("   · " + w)
-
-    # ===== S3 架构：analyzer -> planner -> Change List -> renderer（判定与执行分离）=====
     # 1) 测定：源稿 -> Slide IR（六类形态判定 + 逐页标题 + 外壳语言 + 封面原文）
     spec = load_spec()
     ir, _low = measure_deck(pathlib.Path(source_path), spec,
                             deck_name=pathlib.Path(source_path).stem)
 
     # 2) 规划：IR x spec x config -> Change List（纯函数，无副作用）
-    change_list = build_change_list(ir, spec, cfg)
-    # 外壳语言以引擎解析为准（config 可覆盖 IR 的自动判定）
-    if change_list.get("shell_language") != _LANG:
-        change_list["shell_language"] = _LANG
+    change_list = build_change_list(ir, spec, cfg, lang_override=_LANG)
     if change_list.get("problems"):
         print("[FAIL] 计划校验未通过：")
         for p in change_list["problems"]:
             print("   · " + p)
         return 2
+
+    cover_src = ir.get("cover_source", {}) or {}
+    src_title = cover_src.get("title", "")
+    src_subtitle = cover_src.get("subtitle", "")
+    cover_cfg = cfg.setdefault("cover", {})
+    cover_cfg["title"] = change_list["cover"]["title"]
+    cover_cfg["subtitle"] = change_list["cover"]["subtitle"]
+
+    all_warnings = copy_warnings + list(change_list.get("warnings") or [])
+    if all_warnings:
+        print("[文案提示] 不影响构建，但建议按极简规范收紧：")
+        for w in all_warnings:
+            print("   · " + w)
 
     print("=" * 78)
     print("chint-pptx Mode B 引擎 / shell rebuild engine (orchestrator)")

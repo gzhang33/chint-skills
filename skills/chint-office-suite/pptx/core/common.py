@@ -11,12 +11,9 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 import re
-
-from pptx.dml.color import RGBColor
-
-from pptx import Presentation
-from pptx.util import Emu
+import shutil
 
 # ---- 共享常量（此前 engine 与 planner 各存一份）----
 EMU = 914400
@@ -45,8 +42,10 @@ def emu(inches: float) -> int:
     return int(round(inches * EMU))
 
 
-def rgb(hex_str: str) -> RGBColor:
+def rgb(hex_str: str):
     """Convert a #RRGGBB / RRGGBB string to an RGBColor (shared by engine + renderer)."""
+    from pptx.dml.color import RGBColor
+
     value = hex_str.lstrip("#")
     return RGBColor(int(value[0:2], 16), int(value[2:4], 16), int(value[4:6], 16))
 
@@ -81,30 +80,79 @@ def appended_cover_suffix(configured: str, source: str) -> str:
     return configured[len(source):].strip(" -–—:：·|")
 
 
-# ---- 共享判定常量（此前 engine 与 planner 各存一份）----
+# ---- 共享判定常量 ----
 COVER_TITLE_SUFFIXES = ("introduction", "product introduction", "overview",
                         "产品介绍", "简介", "概述")
 
-
-# Effective shell language for the deck being rebuilt. Module-level for the same reason as
-# _SCALE: shell helpers never see the config, and it must stay consistent between them.
-_LANG = LANG_ZH
-
-_CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
-
-
-# A bare department name: no product line, no year, no separator chaining. This is the
-# guard the house rule exists for — a source subtitle like
-# "万能式断路器产品线 · 产品管理部 2026版" is a product line plus a year stacked onto a
-# department name, and reusing it verbatim would print the exact wording the rule forbids
-# on a brand-new cover. Reuse still comes first *within* the shape: a source that names a
-# different department keeps that department.
 DEPT_NAME_MAX_LEN = 40
 
 
-def skill_root() -> str:
-    """PPTX 模块根目录（含 assets/ 与 spec/；与 outer output_paths.skill_root 区分）。"""
+def pptx_root() -> str:
+    """PPTX 模块根目录（含 assets/ 与 spec/）。"""
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def skill_root() -> Path:
+    """Outer skill root (chint-office-suite/) for output-path containment checks."""
+    here = Path(__file__).resolve()
+    parent_skill = here.parents[2]
+    if (parent_skill / "SKILL.md").is_file():
+        return parent_skill
+    return here.parents[1]
+
+
+def ensure_output_path(value: str | os.PathLike[str]) -> Path:
+    """Resolve an output path and reject writes anywhere inside this skill."""
+    candidate = Path(value).expanduser()
+    if not candidate.is_absolute():
+        candidate = Path.cwd() / candidate
+    candidate = candidate.resolve(strict=False)
+    root = skill_root().resolve(strict=False)
+    try:
+        candidate.relative_to(root)
+    except ValueError:
+        return candidate
+    raise ValueError(f"Generated files must be saved outside the skill folder: {candidate}")
+
+
+def _documents_directory() -> Path:
+    if os.name == "nt":
+        try:
+            import ctypes
+
+            folder = ctypes.create_unicode_buffer(260)
+            result = ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, folder)
+            if result == 0 and folder.value:
+                return Path(folder.value)
+        except (AttributeError, OSError):
+            pass
+
+    configured = os.environ.get("XDG_DOCUMENTS_DIR")
+    if configured:
+        return Path(os.path.expandvars(os.path.expanduser(configured)))
+    return Path.home() / "Documents"
+
+
+def default_output_dir() -> Path:
+    """Use an explicit user override or the platform's Documents/CHINT-PPTX folder."""
+    configured = os.environ.get("CHINT_PPTX_OUTPUT_DIR")
+    base = Path(configured).expanduser() if configured else _documents_directory() / "CHINT-PPTX"
+    return ensure_output_path(base)
+
+
+def find_soffice() -> str | None:
+    """Locate LibreOffice executable across macOS, Linux, and Windows."""
+    configured = os.environ.get("CHINT_PPTX_SOFFICE")
+    candidates = [
+        configured,
+        shutil.which("soffice"),
+        shutil.which("libreoffice"),
+        "/Applications/LibreOffice.app/Contents/MacOS/soffice",
+        "/usr/bin/soffice",
+        r"C:\Program Files\LibreOffice\program\soffice.exe",
+        r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
+    ]
+    return next((str(val) for val in candidates if val and Path(val).is_file()), None)
 
 
 def resolve_asset_paths(cfg: dict) -> list:
@@ -114,7 +162,7 @@ def resolve_asset_paths(cfg: dict) -> list:
     `if assets.get(k) and os.path.exists(...)`——缺失即**静默跳过**，成品壳页会
     整页空白却仍判 PASS。故此处补齐解析，并让缺失显式报错（不静默降级）。
     """
-    root = skill_root()
+    root = pptx_root()
     assets = cfg.get("assets") or {}
     resolved = []
     for key, raw in list(assets.items()):

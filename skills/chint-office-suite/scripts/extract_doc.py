@@ -9,7 +9,6 @@ import json
 import platform
 import re
 import sys
-import tempfile
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
@@ -150,6 +149,18 @@ def _docx_para_text(elem: ET.Element, ns: str) -> str:
     return "".join(parts)
 
 
+def _check_not_lfs_pointer(p: Path) -> None:
+    if p.is_file() and p.stat().st_size < 512:
+        try:
+            head = p.read_bytes()[:64]
+        except OSError:
+            return
+        if head.startswith(b"version https://git-lfs.github.com/spec/v1"):
+            raise ValueError(
+                f"文件 '{p.name}' 是未还原的 Git LFS 指针，请先执行 git lfs pull / git lfs checkout 还原真实文件后再审校。"
+            )
+
+
 def extract_document(source: str, pages_filter: set[int] | None = None) -> dict:
     if source == "-":
         lines = sys.stdin.read().splitlines()
@@ -159,6 +170,7 @@ def extract_document(source: str, pages_filter: set[int] | None = None) -> dict:
     p = Path(source)
     if not p.exists():
         raise FileNotFoundError(f"Input not found: {source}")
+    _check_not_lfs_pointer(p)
     ext = p.suffix.lower()
 
     if ext in {".doc", ".xls"}:
@@ -324,92 +336,11 @@ def build_summary(result: dict, batch_size: int = 20) -> dict:
 
 
 def run_self_test() -> int:
-    fitz = _import_fitz()
-    openpyxl = _import_openpyxl()
-
-    for bad_spec in ("5-2", "abc", "0", "-3", "1-"):
-        try:
-            parse_page_spec(bad_spec)
-            raise AssertionError(f"Expected ValueError for --pages '{bad_spec}'")
-        except ValueError:
-            pass
-    assert parse_page_spec("1-3,5") == {1, 2, 3, 5}
-
-    with tempfile.TemporaryDirectory() as tmp:
-        td = Path(tmp)
-        pdf_p = td / "sample.pdf"
-        doc = fitz.open()
-        p1 = doc.new_page()
-        p1.insert_text((50, 50), "Section 1: Overview specification body exceeding fifty characters here.")
-        doc.new_page()  # blank page 2 (<50 chars)
-        doc.save(str(pdf_p))
-        doc.close()
-
-        res_pdf = extract_document(str(pdf_p), pages_filter=parse_page_spec("1-2"))
-        assert res_pdf["schema"] == SCHEMA_ID
-        assert res_pdf["total_units"] == 2 and res_pdf["scanned_units"] == 2
-        assert res_pdf["low_text_pages"] == [2], res_pdf
-        assert res_pdf["units"][0]["location"] == "P1:L1"
-        sum_pdf = build_summary(res_pdf)
-        assert sum_pdf["text_unit_count"] == 1 and sum_pdf["recommended_page_batches"] == ["1-2"]
-        sum_45 = build_summary({"format": "pdf", "total_units": 45, "scanned_units": 45, "units": []})
-        assert sum_45["recommended_page_batches"] == ["1-20", "21-40", "41-45"], sum_45
-
-        docx_p = td / "sample.docx"
-        with zipfile.ZipFile(str(docx_p), "w") as zf:
-            zf.writestr("word/header1.xml", '<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>DocHeader</w:t></w:r></w:p></w:hdr>')
-            zf.writestr(
-                "word/document.xml",
-                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
-                '<w:p><w:r><w:t>250</w:t><w:tab/><w:t>A</w:t><w:br/><w:t>415 V</w:t></w:r></w:p>'
-                '<w:p><w:r><w:pict><w:txbxContent><w:p><w:r><w:t>InnerTextbox</w:t></w:r></w:p></w:txbxContent></w:pict></w:r></w:p>'
-                '</w:body></w:document>',
-            )
-            zf.writestr("word/footer1.xml", '<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>DocFooter</w:t></w:r></w:p></w:ftr>')
-        res_docx = extract_document(str(docx_p))
-        docx_texts = [u["text"] for u in res_docx["units"]]
-        assert res_docx["units"][0]["location"] == "header1:P1" and res_docx["units"][-1]["location"] == "footer1:P1", res_docx
-        assert "250\tA\n415 V" in docx_texts, docx_texts
-        assert docx_texts.count("InnerTextbox") == 1, docx_texts
-
-        xlsx_p = td / "sample.xlsx"
-        wb = openpyxl.Workbook()
-        ws = wb.active
-        ws.title = "Specs"
-        ws["A1"] = "Parameter A"
-        ws["B1"] = "=10*2"  # uncached formula created programmatically
-        wb.save(str(xlsx_p))
-        wb.close()
-        res_xlsx = extract_document(str(xlsx_p))
-        assert res_xlsx["units"][0] == {"location": "Specs!A1", "text": "Parameter A"}, res_xlsx
-        assert res_xlsx["uncached_formula_cells"] == ["Specs!B1"], res_xlsx
-
-        # Ruled PDF table extraction (--tables-pages)
-        tbl_pdf = td / "table_sample.pdf"
-        tdoc = fitz.open()
-        tp = tdoc.new_page()
-        x0, y0, x1, y1, xm, ym = 60, 60, 300, 120, 180, 90
-        tp.draw_rect(fitz.Rect(x0, y0, x1, y1), width=1)
-        tp.draw_line((xm, y0), (xm, y1), width=1)
-        tp.draw_line((x0, ym), (x1, ym), width=1)
-        tp.insert_text((70, 80), "Frame")
-        tp.insert_text((190, 80), "Icu")
-        tp.insert_text((70, 110), "NXA16")
-        tp.insert_text((190, 110), "65kA")
-        tdoc.save(str(tbl_pdf))
-        tdoc.close()
-        tbls = extract_pdf_tables(str(tbl_pdf), {1})
-        assert len(tbls) == 1 and tbls[0]["rows"] == [["Frame", "Icu"], ["NXA16", "65kA"]], tbls
-        md_tbl = format_tables_md(tbls)
-        assert "| Frame | Icu |" in md_tbl and "| NXA16 | 65kA |" in md_tbl, md_tbl
-
-    env_info = check_env()
-    assert isinstance(env_info.get("python_version"), str) and env_info["python_version"], env_info
-    assert set(env_info.get("dependencies", {})) == {"pymupdf", "openpyxl"}, env_info
-    assert env_info["ready"] is True, env_info
-
-    print("SELF-TEST PASS: extract_doc.py verified (.pdf + strict --pages + low_text_pages, .docx separators/txbx, .xlsx uncached formulas, --check-env).")
-    return 0
+    tests_dir = str(Path(__file__).resolve().parent.parent / "tests")
+    if tests_dir not in sys.path:
+        sys.path.insert(0, tests_dir)
+    import test_office_suite
+    return test_office_suite.run_named_self_test("extract_doc")
 
 
 def main() -> int:

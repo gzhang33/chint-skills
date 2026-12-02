@@ -72,17 +72,26 @@ from zipfile import ZipFile
 SKILL_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SKILL_ROOT))
 from core.brand import _logo_hash, is_brand_badge
-from core.output_paths import ensure_output_path
+from core.common import (
+    DESIGN_H,
+    DESIGN_W,
+    EMU as EMU_PER_INCH,
+    canvas_scale,
+    ensure_output_path,
+)
 
-from defusedxml import ElementTree as SafeET
+from lxml import etree as _LXML_ET
 from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 
-EMU_PER_INCH = 914400
+_SAFE_XML_PARSER = _LXML_ET.XMLParser(resolve_entities=False, no_network=True)
 
-# 2026 VI reference canvas. Thresholds below are expressed in reference inches and
-# scaled by the deck's own canvas ratio (see "Canvas tolerance" in the module docstring).
-DESIGN_W, DESIGN_H = 13.333, 7.5
+
+def _parse_safe_xml(data: bytes):
+    return _LXML_ET.fromstring(data, parser=_SAFE_XML_PARSER)
+
+
+# 2026 VI reference canvas thresholds (scaled by the deck's own canvas ratio).
 FULL_BLEED_MIN_W, FULL_BLEED_MIN_H = 12.0, 4.5
 GRID_LEFT, GRID_TOP_MAX = 0.8, 0.95
 DEFAULT_BOTTOM_LIMIT = 7.30
@@ -115,13 +124,6 @@ TOP_BAND_MIN_W = 3.0
 # --------------------------------------------------------------------------- #
 def inches(value):
     return None if value is None else value / EMU_PER_INCH
-
-
-def canvas_scale(deck):
-    """(sx, sy) of a deck against the 2026 VI reference canvas — 1.0 when it matches."""
-    sx = (inches(deck.slide_width) or DESIGN_W) / DESIGN_W
-    sy = (inches(deck.slide_height) or DESIGN_H) / DESIGN_H
-    return sx, sy
 
 
 def rect(shape):
@@ -295,8 +297,8 @@ def table_cell_text(shape) -> str:
 def embedded_workbook_signature(blob: bytes):
     """Read editable values and formulas from a chart's embedded XLSX workbook."""
     with ZipFile(BytesIO(blob)) as workbook:
-        workbook_xml = SafeET.fromstring(workbook.read("xl/workbook.xml"))
-        rels_xml = SafeET.fromstring(workbook.read("xl/_rels/workbook.xml.rels"))
+        workbook_xml = _parse_safe_xml(workbook.read("xl/workbook.xml"))
+        rels_xml = _parse_safe_xml(workbook.read("xl/_rels/workbook.xml.rels"))
         rel_ns = "http://schemas.openxmlformats.org/package/2006/relationships"
         office_rel_ns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
         rel_targets = {
@@ -306,14 +308,14 @@ def embedded_workbook_signature(blob: bytes):
 
         shared_strings = []
         if "xl/sharedStrings.xml" in workbook.namelist():
-            strings_xml = SafeET.fromstring(workbook.read("xl/sharedStrings.xml"))
+            strings_xml = _parse_safe_xml(workbook.read("xl/sharedStrings.xml"))
             shared_strings = [
-                "".join(node.text or "" for node in item.iter() if node.tag.endswith("}t"))
-                for item in strings_xml if item.tag.endswith("}si")
+                "".join(node.text or "" for node in item.iter("*") if node.tag.endswith("}t"))
+                for item in strings_xml.iter("*") if item.tag.endswith("}si")
             ]
 
         sheets = []
-        for sheet in workbook_xml.iter():
+        for sheet in workbook_xml.iter("*"):
             if not sheet.tag.endswith("}sheet"):
                 continue
             rel_id = sheet.get(f"{{{office_rel_ns}}}id")
@@ -322,20 +324,20 @@ def embedded_workbook_signature(blob: bytes):
                 raise ValueError(f"Embedded chart workbook sheet has no relationship: {sheet.get('name')}")
             sheet_path = (target.lstrip("/") if target.startswith("/")
                           else posixpath.normpath(posixpath.join("xl", target)))
-            sheet_xml = SafeET.fromstring(workbook.read(sheet_path))
+            sheet_xml = _parse_safe_xml(workbook.read(sheet_path))
             cells = []
-            for cell in sheet_xml.iter():
+            for cell in sheet_xml.iter("*"):
                 if not cell.tag.endswith("}c"):
                     continue
                 cell_type = cell.get("t", "n")
-                value_node = next((item for item in cell if item.tag.endswith("}v")), None)
-                formula_node = next((item for item in cell if item.tag.endswith("}f")), None)
+                value_node = next((item for item in cell if isinstance(item.tag, str) and item.tag.endswith("}v")), None)
+                formula_node = next((item for item in cell if isinstance(item.tag, str) and item.tag.endswith("}f")), None)
                 value = value_node.text if value_node is not None else None
                 formula = formula_node.text if formula_node is not None else None
                 if cell_type == "s" and value is not None:
                     value = shared_strings[int(value)]
                 elif cell_type == "inlineStr":
-                    value = "".join(item.text or "" for item in cell.iter()
+                    value = "".join(item.text or "" for item in cell.iter("*")
                                     if item.tag.endswith("}t"))
                 cells.append((cell.get("r"), cell_type, value, formula))
             sheets.append((sheet.get("name", ""), tuple(cells)))

@@ -30,36 +30,20 @@ for _p in (_SKILL_ROOT, _os.path.join(_SKILL_ROOT, "scripts")):
         _sys.path.insert(0, _p)
 
 from core.common import (
-    LANG_ZH,
-    LANG_EN,
-    SHELL_COPY,
-    inn,
-    emu,
-    rgb,
-    canvas_scale,
-    looks_like_department,
-    looks_like_introduction_suffix,
-    appended_cover_suffix,
-    text_width_in,
-    detect_source_language,
-    source_cover_copy,
-    EMU,
-    DESIGN_W,
     DESIGN_H,
+    DESIGN_W,
+    EMU,
     LANG_ZH,
-    LANG_EN,
-    LANG_CJK_THRESHOLD,
-    _CJK_RE,
-    DEPT_NAME_MAX_LEN,
-    COVER_TITLE_SUFFIXES,
-    shell_font_path,
+    SHELL_COPY,
+    emu,
+    inn,
+    rgb,
+    text_width_in,
 )
 
 import datetime
 import os
 
-from pptx import Presentation
-from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE, MSO_SHAPE_TYPE
 from pptx.enum.text import PP_ALIGN
 from pptx.util import Emu, Inches, Pt
@@ -73,10 +57,6 @@ from verify_preserve_source import (          # noqa: E402
     find_source_title,
     find_promoted_heading,
     table_row_heights,
-)
-# 共享纯工具（几何换算、语言/文案常量）来自 planner。
-from core.planner import (                     # noqa: E402
-    EMU, DESIGN_W, DESIGN_H, inn, emu, rgb,
 )
 
 # 运行期上下文：``_SCALE``（画布比例）与 ``_LANG``（外壳语言）。

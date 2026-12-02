@@ -23,6 +23,7 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 SKILL_ROOT = os.path.dirname(SCRIPT_DIR)
 if SKILL_ROOT not in sys.path:
     sys.path.insert(0, SKILL_ROOT)
+from core.brand import _walk_shapes
 VALIDATE_SCRIPT = os.path.join(SCRIPT_DIR, "office", "validate.py")
 BADGE_PATH = os.path.join(SKILL_ROOT, "assets", "media", "chint_badge.png")
 
@@ -39,13 +40,6 @@ def run_office_validation(pptx_path: str, original_path=None):
     passed = proc.returncode == 0
     output = proc.stdout if passed else (proc.stdout + "\n" + proc.stderr)
     return passed, output.strip()
-
-
-def _walk_shapes(shapes):
-    for shape in shapes:
-        yield shape
-        if getattr(shape, "shape_type", None) == 6:
-            yield from _walk_shapes(shape.shapes)
 
 
 def editable_target_inventory(pptx_path):

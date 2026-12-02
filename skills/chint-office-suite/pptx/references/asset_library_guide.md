@@ -1,12 +1,12 @@
 # CHINT PPTX Asset Library & Map/Icon Guide (`asset_library_guide.md`)
 
-This guide details the specialized graphic, icon, and map assets bundled in `chint-office-suite/pptx`, explaining how AI agents and Product Managers should invoke and apply them across presentations.
+This guide catalogs the specialized graphic, icon, and map assets for CHINT deliverables and explains how AI agents and Product Managers should invoke and apply them across presentations. The 25 manual vector icons and China maps were relocated to sibling skill `chint-brand-design` (`chint-brand-design/assets/icons/` and `chint-brand-design/assets/maps/`); `chint-office-suite/pptx/assets/media/` retains only the runtime bitmaps/badge.
 
 **Scope: these assets are placed by hand, not by the engine.** The engine renders text, native tables, and native charts only; its payload has no picture, icon, or map field, and `--edit-config` rejects image objects. Read this guide to tell the user which file to insert, or to describe the layout in words — never to assume a generated deck already contains one of these graphics. The badge and the legacy frame bitmaps listed in section 3 are the two exceptions, since the engines load them directly.
 
 ---
 
-## 1. Categorized Vector Icon Library (`assets/icons/`)
+## 1. Categorized Vector Icon Library (`chint-brand-design/assets/icons/`)
 
 All icons are official CHINT 2026 VI aligned vector graphics (`.svg`), categorized by business domain and function:
 
@@ -43,7 +43,7 @@ All icons are official CHINT 2026 VI aligned vector graphics (`.svg`), categoriz
 
 ---
 
-## 2. Geographic Map Assets (`assets/maps/`)
+## 2. Geographic Map Assets (`chint-brand-design/assets/maps/`)
 
 Vector maps for presenting market reach, service network, and global footprint:
 
@@ -68,7 +68,6 @@ path (`scripts/shell_rebuild_engine.py`).
 | Asset | Used by | Note |
 | :--- | :--- | :--- |
 | `cover_26_bg.jpg` | legacy flat cover (shell rebuild) | Already carries the CHINT lockup **and a copyright line** in the artwork |
-| `toc_26_bg.jpg` | legacy flat contents (shell rebuild) | Dark left panel carries "CONTENTS" |
 | `chapter_26_bg_clean.jpg` | legacy flat divider (shell rebuild) | **Use this one.** Cleaned copy of the official chapter art |
 | `closing_26_bg.jpg` | legacy flat closing (shell rebuild) | Carries THANKS, the CHNT wordmark, **and a copyright line** in the artwork |
 | `chint_badge.png` | inner-page corner badge | Single-layer badge; see the layering warning below |

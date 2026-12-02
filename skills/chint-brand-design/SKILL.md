@@ -24,7 +24,7 @@ For native PowerPoint creation or editing, this skill supplies brand guidance on
 - **Corporate Font**: `CHINTinno` (正泰拓新体) — weights `400` (Regular), `700` (Bold), `300` (Light)
 - **CSS Fallback**: `'CHINTinno', 'Microsoft YaHei', 'PingFang SC', '微软雅黑', sans-serif`
 
-> All bundled font files, vector logos, CSS styles, and Python helpers reside in `assets/` and `scripts/`.
+> All bundled font files, vector logos, categorized 2026 VI icons (`assets/icons/`), China vector maps (`assets/maps/`), CSS styles, and Python helpers reside in `assets/` and `scripts/`.
 
 ---
 
@@ -77,6 +77,7 @@ Verify all generated artifacts against the brand checklist or run the automated 
 - [ ] Primary accent matches `#1E50E6` (or gradient `#50C8FF` to `#1E50C8`); table title rows use `--chint-accent` `#50C8FF` with white bold text.
 - [ ] Contrast ratio meets WCAG 2.1 AA standards (dark text on light backgrounds).
 - [ ] Clean vector logos referenced from `assets/logos/` when logo placement is required.
+- [ ] Manual presentation/web vector icons (`assets/icons/`, 23 SVGs) and China maps (`assets/maps/`, 2 SVGs) sourced from `assets/` when placing graphics manually.
 - [ ] Conversational delivery to user is strictly in **Chinese**, high-density, with zero raw code blocks.
 
 > **Completion Criterion**: `python3 scripts/lint_brand.py .` executes with 0 violations and user-facing delivery is strictly in Chinese with zero raw code blocks.

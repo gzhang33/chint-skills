@@ -77,16 +77,21 @@ def gate_2_ssot_parity() -> None:
     for legacy_const in ("BLACKLIST_COMMON", "BLACKLIST_ACB", "BLACKLIST_MCCB", "COMPETITOR_RULES_COMMON", "COMPETITOR_RULES_ACB", "STD_CONCEPT_ZH", "STD_STATUTORY_ZH"):
         assert not hasattr(lint, legacy_const), f"lint_text.py still hardcodes {legacy_const}"
     rules = lint.load_rules_from_blacklist()
-    assert all(len(v) > 0 for v in rules.values()), rules
+    for bucket in ("BLACKLIST_COMMON", "BLACKLIST_ACB", "BLACKLIST_MCCB", "STD_CONCEPT_ZH"):
+        assert len(rules[bucket]) > 0, (bucket, len(rules[bucket]))
+    for empty_bucket in ("COMPETITOR_RULES_COMMON", "COMPETITOR_RULES_ACB", "STD_STATUTORY_ZH"):
+        assert len(rules[empty_bucket]) == 0, (empty_bucket, rules[empty_bucket])
     assert "60947-2:2024" not in lint.ED5_GUARD_TAGS and "60947-2:20" not in lint.ED5_GUARD_TAGS
 
-    # chint-office-suite audit_catalog.py owns its standalone SSOT with fixed Ed.5 guard
-    ssot_live, src, _ = cat.load_translation_ssot(TRN_DIR)
-    assert src == "builtin-with-sibling", src
+    # chint-office-suite audit_catalog.py owns its standalone SSOT aligned 1:1 with chint-translation
+    ssot_live, src, _ = cat.load_translation_ssot()
+    assert src == "builtin-standalone", src
+    for bucket in ("BLACKLIST_COMMON", "BLACKLIST_ACB", "BLACKLIST_MCCB", "COMPETITOR_RULES_COMMON", "COMPETITOR_RULES_ACB", "STD_CONCEPT_ZH", "STD_STATUTORY_ZH"):
+        assert len(ssot_live[bucket]) == len(rules[bucket]), (bucket, len(ssot_live[bucket]), len(rules[bucket]))
     assert "60947-2:2024" not in ssot_live["ED5_GUARD_TAGS"] and "60947-2:20" not in ssot_live["ED5_GUARD_TAGS"]
-    sample_en = [("P1:L1", "Closed electromagnet (XF), Shunt Trip (MX), Earch current transformer, Cl. 4.3.5.")]
+    sample_en = [("P1:L1", "Earch current transformer, phase space plate, Cl. 4.3.5.")]
     r_blt_en = cat.scan_units(sample_en, profile="L3", mode="en", with_iec=True, dept="acb", ssot=cat.BUILTIN_SSOT_FALLBACK)
-    assert any(f["match"] == "Cl. 4.3.5" for f in r_blt_en), r_blt_en
+    assert {"Cl. 4.3.5", "Earch current transformer", "phase space plate"} <= {f["match"] for f in r_blt_en}, r_blt_en
     assert any(f["category"] == "OBSOLETE_CLAUSE_ED5" for f in lint.scan_units([("P1:L1", "Compliant with IEC 60947-2:2024 Cl. 4.3.5.")], "acb", "en", rules))
     print("[PASS] Gate 2: Data-driven translation SSOT & decoupled standalone catalog-audit SSOT verified.")
 
@@ -131,7 +136,7 @@ def gate_3_office_parity() -> None:
         out_sib = td / "sib.pdf"
         out_blt = td / "blt.pdf"
         s_sib = ann.annotate_pdf(pdf_p, items, out_sib, default_author="Tester")
-        s_blt = cat.write_annotated_pdf(pdf_p, items, out_blt, default_author="Tester", office_dir=None)
+        s_blt = cat.write_annotated_pdf(pdf_p, items, out_blt, default_author="Tester")
         assert s_blt["office_engine"] == "local:chint-office-suite", s_blt
         for k in ("matched_items", "text_matched_items", "area_matched_items", "highlight_annotations", "highlighted_rects", "area_annotations", "sticky_fallback_count"):
             assert s_sib[k] == s_blt[k], (k, s_sib, s_blt)
@@ -144,10 +149,8 @@ def gate_3_office_parity() -> None:
                 assert va == vb, (pno, va, vb)
 
         e_pdf_sib = ext.extract_document(str(pdf_p))
-        e_pdf_blt = cat.load_units(str(pdf_p), office_dir=None)
-        e_pdf_def = cat.load_units(str(pdf_p), office_dir=cat.resolve_office_skill())
+        e_pdf_blt = cat.load_units(str(pdf_p))
         assert e_pdf_blt["office_engine"] == "local:chint-office-suite", e_pdf_blt
-        assert e_pdf_def["office_engine"] == "local:chint-office-suite", e_pdf_def
         assert [(u["location"], u["text"]) for u in e_pdf_sib["units"]] == e_pdf_blt["units"]
         assert e_pdf_sib["low_text_pages"] == e_pdf_blt["low_text_pages"]
 
@@ -156,7 +159,7 @@ def gate_3_office_parity() -> None:
             zf.writestr("word/header1.xml", '<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>Hdr</w:t></w:r></w:p></w:hdr>')
             zf.writestr("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>A</w:t><w:tab/><w:t>B</w:t></w:r></w:p></w:body></w:document>')
         e_doc_sib = ext.extract_document(str(docx_p))
-        e_doc_blt = cat.load_units(str(docx_p), office_dir=None)
+        e_doc_blt = cat.load_units(str(docx_p))
         assert [(u["location"], u["text"]) for u in e_doc_sib["units"]] == e_doc_blt["units"]
 
         xlsx_p = td / "s.xlsx"
@@ -168,7 +171,7 @@ def gate_3_office_parity() -> None:
         wb.save(str(xlsx_p))
         wb.close()
         e_xl_sib = ext.extract_document(str(xlsx_p))
-        e_xl_blt = cat.load_units(str(xlsx_p), office_dir=None)
+        e_xl_blt = cat.load_units(str(xlsx_p))
         assert [(u["location"], u["text"]) for u in e_xl_sib["units"]] == e_xl_blt["units"]
         assert e_xl_sib["total_units"] == e_xl_blt["total"]
         assert e_xl_sib["uncached_formula_cells"] == e_xl_blt["uncached_formula_cells"] == ["Specs!B1"]
@@ -209,7 +212,12 @@ def gate_4_glossary_contract() -> None:
     us_targets = {m["matched_source"]: m["target"] for m in us_res["matches"]}
     assert us_targets.get("塑料外壳式断路器") == "Molded-case circuit breaker", us_targets
     assert us_targets.get("额定极限短路分断能力") == "Interrupting rating", us_targets
-    print("[PASS] Gate 4: Glossary zero-bracket/clean EN target, 0 unsplit, 0 truncation, 0 LaTeX glitches, exact gb_missing.")
+
+    al_ok = gl.lookup_terms([("A1", "drawout")], acb_e, "en2zh")
+    assert al_ok["match_count"] == 1 and al_ok["matches"][0]["target"] == "抽屉式断路器" and al_ok["matches"][0]["alias_forbidden"] is False, al_ok
+    al_bad = gl.lookup_terms([("A2", "drawer type")], acb_e, "en2zh")
+    assert al_bad["match_count"] == 1 and al_bad["matches"][0]["target"] == "抽屉式断路器" and al_bad["matches"][0]["alias_forbidden"] is True, al_bad
+    print("[PASS] Gate 4: Glossary zero-bracket/clean EN target, 0 unsplit, 0 truncation, 0 LaTeX glitches, exact gb_missing, bilingual alias parity.")
 
 
 def gate_5_links_and_versions() -> None:
@@ -228,7 +236,7 @@ def gate_5_links_and_versions() -> None:
                 assert target.exists(), f"Broken link in {md}: {raw_t} -> {target}"
 
     expected = {
-        TRN_DIR: "1.4.0",
+        TRN_DIR: "1.5.0",
         OFF_DIR: "2.0.0",
         CPY_DIR: "2.0.0",
     }
@@ -310,7 +318,7 @@ def gate_6_eval_smoke() -> None:
     gl = _load_mod("_glossary_lookup", TRN_DIR / "scripts" / "glossary_lookup.py")
     lint = _load_mod("_lint_text", TRN_DIR / "scripts" / "lint_text.py")
     cat = _load_mod("_audit_catalog", CAT_DIR / "scripts" / "audit_catalog.py")
-    ssot_live, _, _ = cat.load_translation_ssot(TRN_DIR)
+    ssot_live, _, _ = cat.load_translation_ssot()
     lint_rules = lint.load_rules_from_blacklist()
 
     trn_evals = json.loads((TRN_DIR / "evals" / "evals.json").read_text(encoding="utf-8"))["evals"]
@@ -323,7 +331,7 @@ def gate_6_eval_smoke() -> None:
 
     e1_en = _prompt_quote(trn_evals[1]["prompt"])
     f1 = {f["match"] for f in cat.scan_units([("P1:L1", e1_en)], profile="L3", mode="en", dept="mccb", ssot=ssot_live)}
-    assert {"Plastic case breaker", "Cl. 4.3.5", "MX"} <= f1 and any("Category" in x or "Isd" in x for x in f1), f1
+    assert {"Plastic case breaker", "Cl. 4.3.5"} <= f1 and any("Category" in x or "Isd" in x for x in f1), f1
 
     e2_en = _prompt_quote(trn_evals[2]["prompt"])
     r2 = gl.lookup_terms([("P1:L1", ln) for ln in e2_en.splitlines()], mccb_e, "en2zh")
@@ -363,19 +371,16 @@ def gate_6_eval_smoke() -> None:
 
     c1_zh = _prompt_quote(cat_evals[1]["prompt"])
     c1_hits = {f["match"] for f in cat.scan_units([("P3:L1", c1_zh)], profile="L1", with_iec=True, mode="zh", dept="acb", ssot=cat.BUILTIN_SSOT_FALLBACK)}
-    assert {"万能式断路器", "使用类别 A", "闭合电磁铁", "结构差异"} <= c1_hits, c1_hits
+    assert {"相间对中性线", "隔离开关断路器", "合闸涌流脱扣器"} <= c1_hits, c1_hits
+    assert not (c1_hits & {"万能式断路器", "使用类别 A", "闭合电磁铁", "结构差异"}), c1_hits
 
     c2_en = _prompt_quote(cat_evals[2]["prompt"])
     c2_l1 = {f["match"] for f in cat.scan_units([("P2:L1", c2_en)], profile="L1", mode="en", dept="acb", ssot=cat.BUILTIN_SSOT_FALLBACK)}
     c2_l2 = {f["match"] for f in cat.scan_units([("P2:L1", c2_en)], profile="L2", mode="en", dept="acb", ssot=cat.BUILTIN_SSOT_FALLBACK)}
-    # Eval 2 asserts L2 (peer-valid legacy terms are EN_TERM_CONSISTENCY, suppressed at L1),
-    # so both directions are checked: L2 reports them, L1 suppresses only the two terms that
-    # are in `severity_overrides` while keeping the competitor codes and the `Earch`
-    # misspelling, which is a severe error rather than a peer-valid legacy form.
-    assert {"Closed electromagnet", "XF", "Shunt Trip", "MX", "Earch current transformer"} <= c2_l2
-    assert {"XF", "MX", "Earch current transformer"} <= c2_l1
-    assert not (c2_l1 & {"Closed electromagnet", "Shunt Trip"})
-    assert any("Isd" in m for m in c2_l1) and not (c2_l1 & {"Molded", "color", "250A"})
+    assert {"Earch current transformer", "phase space plate", "face mask"} <= c2_l1, c2_l1
+    assert not (c2_l1 & {"Closed electromagnet", "Shunt Trip", "XF", "MX", "Molded", "color", "250A"}), c2_l1
+    assert not (c2_l2 & {"Closed electromagnet", "Shunt Trip", "XF", "MX"}), c2_l2
+    assert any("Isd" in m for m in c2_l1)
 
     with tempfile.TemporaryDirectory() as tmp:
         c3_pdf = Path(tmp) / "c3.pdf"
@@ -386,7 +391,7 @@ def gate_6_eval_smoke() -> None:
         p2.insert_text((50, 90), "海拨超过 2000m，请注意核实。", fontname="china-s")
         doc.save(str(c3_pdf))
         doc.close()
-        loaded = cat.load_units(str(c3_pdf), office_dir=None)
+        loaded = cat.load_units(str(c3_pdf))
         assert loaded["low_text_pages"] == [1] and loaded["office_engine"] == "local:chint-office-suite"
         c3_hits = {f["match"] for f in cat.scan_units(loaded["units"], profile="L1", mode="zh", ssot=cat.BUILTIN_SSOT_FALLBACK)}
         assert {"Ui(kV)", "海拨"} <= c3_hits
@@ -419,7 +424,7 @@ def gate_6_eval_smoke() -> None:
             for s_idx in range(1, 13):
                 body = "额定电流调节范围 63~32A" if s_idx == 7 else ("安装地点：海拨不超过 2000m" if s_idx == 12 else f"正常页 {s_idx}")
                 zf.writestr(f"ppt/slides/slide{s_idx}.xml", _sld(body))
-        c5_loaded = cat.load_units(str(c5_pptx), office_dir=None)
+        c5_loaded = cat.load_units(str(c5_pptx))
         c5_hits = cat.scan_units(c5_loaded["units"], profile="L1", mode="zh", ssot=cat.BUILTIN_SSOT_FALLBACK)
         assert any(f["location"].startswith("S7:") and "63~32" in f["match"] for f in c5_hits), c5_hits
         assert any(f["location"].startswith("S12:") and "海拨" in f["match"] for f in c5_hits), c5_hits
@@ -438,23 +443,23 @@ def gate_6_eval_smoke() -> None:
             "## 结论\n\n现场纪要里写成了「海拨 2000m」，需要改。\n\n```bash\n# 海拨 不应该在这里报错\necho 63~32A\n```\n\n行内代码 `海拨` 也不该算正文。\n",
             encoding="utf-8",
         )
-        c7_loaded = cat.load_units(str(c7_md), office_dir=None)
+        c7_loaded = cat.load_units(str(c7_md))
         c7_hits = cat.scan_units(c7_loaded["units"], profile="L1", mode="zh", ssot=cat.BUILTIN_SSOT_FALLBACK)
         assert len(c7_hits) == 1 and c7_hits[0]["location"].startswith("M") and c7_hits[0]["match"] == "海拨", c7_hits
 
         # New v2.1.0 fixtures: docx header+body, xlsx multi-sheet+uncached, generic EN no leakage, image-only exit 2, --batch-annotate
-        c8_loaded = cat.load_units(str(CAT_DIR / "evals/files/spec_excerpt.docx"), office_dir=OFF_DIR)
+        c8_loaded = cat.load_units(str(CAT_DIR / "evals/files/spec_excerpt.docx"))
         c8_hits = cat.scan_units(c8_loaded["units"], profile="L1", mode="zh", ssot=cat.BUILTIN_SSOT_FALLBACK)
         assert any(f["location"] == "header1:P1" and f["match"] == "海拨" for f in c8_hits), c8_hits
         assert any(f["location"].startswith("document:P") and "63~32" in f["match"] for f in c8_hits), c8_hits
 
-        c9_loaded = cat.load_units(str(CAT_DIR / "evals/files/quote_sheet.xlsx"), office_dir=OFF_DIR)
+        c9_loaded = cat.load_units(str(CAT_DIR / "evals/files/quote_sheet.xlsx"))
         assert c9_loaded["total"] == 2 and "明细!A4" in c9_loaded["uncached_formula_cells"], c9_loaded
         c9_hits = cat.scan_units(c9_loaded["units"], profile="L1", mode="zh", ssot=cat.BUILTIN_SSOT_FALLBACK)
         assert any(f["location"] == "汇总!B1" and f["match"] == "润滑酯" for f in c9_hits), c9_hits
         assert any(f["location"] == "明细!B1" and "产品产品" in f["match"] for f in c9_hits), c9_hits
 
-        c10_loaded = cat.load_units(str(CAT_DIR / "evals/files/generic_ops_en.md"), office_dir=None)
+        c10_loaded = cat.load_units(str(CAT_DIR / "evals/files/generic_ops_en.md"))
         assert c10_loaded["subject"] == "generic", c10_loaded
         c10_hits = cat.scan_units(c10_loaded["units"], profile="L2", mode="en", ssot=cat.BUILTIN_SSOT_FALLBACK)
         c10_matches = {f["match"] for f in c10_hits}
@@ -588,46 +593,31 @@ def gate_6_eval_smoke() -> None:
 # could not say which side it belongs to.
 DUP_PAIRS: dict[tuple[str, str], dict[str, str]] = {
     (
-        "skills/chint-office-suite/scripts/audit_catalog.py",
         "skills/chint-office-suite/scripts/extract_doc.py",
+        "skills/chint-translation/scripts/lint_text.py",
     ): {
         "_ensure_utf8_stdio": "in-sync",
-        "_import_fitz": "intentional-divergence: audit_catalog names bundled requirements.txt; extract_doc uses plain pip hint",
-        "_probe_module": "in-sync",
-        "build_summary": "intentional-divergence: extract_doc emits chint-office-extract/v1; audit_catalog emits loaded-dict summary",
-        "check_env": "intentional-divergence: extract_doc probes dependencies only; audit_catalog also resolves sibling chint-translation",
-        "main": "intentional-divergence: distinct CLI contracts (audit / annotate / emit vs extraction only)",
-        "parse_page_spec": "in-sync",
-        "run_self_test": "intentional-divergence: per-script self-test suites cover different behaviours",
+        "main": "intentional-divergence: distinct CLI contracts (extraction only vs translation lint only)",
+        "run_self_test": "intentional-divergence: per-skill self-test suites cover different behaviours",
     },
     (
-        "skills/chint-office-suite/scripts/audit_catalog.py",
-        "skills/chint-office-suite/scripts/annotate_pdf.py",
+        "skills/chint-office-suite/scripts/extract_doc.py",
+        "skills/chint-translation/scripts/glossary_lookup.py",
     ): {
         "_ensure_utf8_stdio": "in-sync",
-        "_import_fitz": "intentional-divergence: audit_catalog names bundled requirements.txt; annotate_pdf uses plain pip hint",
-        "main": "intentional-divergence: distinct CLI contracts (audit / annotate / emit vs annotation only)",
+        "main": "intentional-divergence: distinct CLI contracts (extraction only vs glossary lookup only)",
         "run_self_test": "intentional-divergence: per-skill self-test suites cover different behaviours",
     },
     (
         "skills/chint-office-suite/scripts/audit_catalog.py",
         "skills/chint-translation/scripts/lint_text.py",
     ): {
-        "_ensure_utf8_stdio": "in-sync",
         "_severity": "in-sync",
         "load_units": "intentional-divergence: lint_text reads text/JSON only; audit_catalog also delegates pdf/docx/xlsx to extract_doc.py and extracts pptx/md/doc/xls",
         "main": "intentional-divergence: distinct CLI contracts (audit / annotate / emit vs translation lint only)",
         "run_self_test": "intentional-divergence: per-skill self-test suites cover different behaviours",
         "scan_units": "intentional-divergence: catalogue rule engine (L1-L3 profiles, IEC overlay, tables, document-scope detection) vs translation lint rule engine",
         "strip_internal_fields": "in-sync",
-    },
-    (
-        "skills/chint-office-suite/scripts/audit_catalog.py",
-        "skills/chint-translation/scripts/glossary_lookup.py",
-    ): {
-        "_ensure_utf8_stdio": "in-sync",
-        "main": "intentional-divergence: distinct CLI contracts (audit / annotate / emit vs glossary lookup only)",
-        "run_self_test": "intentional-divergence: per-skill self-test suites cover different behaviours",
     },
 }
 

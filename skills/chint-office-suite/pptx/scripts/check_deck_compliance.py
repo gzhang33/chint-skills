@@ -21,7 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from pptx import Presentation
-from pptx.util import Inches, Pt
+from pptx.util import Inches
 
 from core.brand import LOGO_BOX, visible_logo_occurrences
 from core.common import TABLE_MAX_ROWS

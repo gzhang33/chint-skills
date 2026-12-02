@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,16 +13,7 @@ from PIL import Image, ImageOps, ImageDraw
 
 SKILL_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SKILL_ROOT))
-from core.output_paths import ensure_output_path
-
-
-def find_soffice():
-    configured = os.environ.get("CHINT_PPTX_SOFFICE")
-    candidates = [configured, shutil.which("soffice"), shutil.which("libreoffice"),
-                  "/Applications/LibreOffice.app/Contents/MacOS/soffice",
-                  "/usr/bin/soffice", r"C:\Program Files\LibreOffice\program\soffice.exe",
-                  r"C:\Program Files (x86)\LibreOffice\program\soffice.exe"]
-    return next((str(value) for value in candidates if value and Path(value).is_file()), None)
+from core.common import ensure_output_path, find_soffice
 
 
 def render(pptx: Path, output_dir: Path) -> int:

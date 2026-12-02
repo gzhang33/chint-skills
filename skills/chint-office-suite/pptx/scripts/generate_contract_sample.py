@@ -9,10 +9,9 @@ from __future__ import annotations
 
 import argparse
 import os
-from pathlib import Path
 
 from chint_pptx_engine import ChintPresentationEngine
-from core.output_paths import default_output_dir, ensure_output_path
+from core.common import default_output_dir, ensure_output_path
 
 PAYLOAD = {
     "validation_fixture": True,

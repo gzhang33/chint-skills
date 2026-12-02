@@ -5,7 +5,7 @@
 
 设计原则（来自 2026-09-17 重构计划 Q9/Q15/Q16 与 S3 目标架构）
   * 零形态声明：所有判定由阈值与 XML/渲染证据推出，不读人工形态清单。
-  * 阈值唯一来源：spec/2026VI.yaml。本文件不出现任何散落魔法数，全部经 load_spec 读取。
+  * 阈值唯一来源：spec/2026VI.json。本文件不出现任何散落魔法数，全部经 load_spec 读取。
   * 低置信才渲染：仅「深底候选页」触发 LibreOffice→PDF→栅格，取中位亮度；渲染调用计数并受上限约束。
   * 不猜默认：判定不出/不确定显式写入 decisions.json（与稿同目录），报告列出。
   * Analyzer 只认源稿，不读 config 的形态键；其产出（Slide IR）是 Planner 的唯一事实来源。
@@ -27,7 +27,7 @@ import json
 import os
 import pathlib
 import re
-import shutil
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -37,22 +37,13 @@ if str(_SKILL_DIR) not in sys.path:
     sys.path.insert(0, str(_SKILL_DIR))
 
 from core.common import (
-    inn,
-    emu,
-    rgb,
-    canvas_scale,
-    looks_like_department,
-    looks_like_introduction_suffix,
-    appended_cover_suffix,
-    text_width_in,
     detect_source_language,
+    find_soffice,
     source_cover_copy,
 )
 
 from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE
-
-import yaml  # pyyaml
 
 # find_source_title / find_promoted_heading 来自保真度门禁（确定性抽取，非判定），
 # 供 _extract_title 把标题事实搬进 IR。Analyzer 读源稿、Planner 不读，故放在分析层。
@@ -63,26 +54,7 @@ from verify_preserve_source import find_source_title, find_promoted_heading  # n
 
 HERE = pathlib.Path(__file__).resolve().parent
 SKILL = HERE.parent
-SPEC_DEFAULT = SKILL / "spec" / "2026VI.yaml"
-
-
-def find_soffice() -> str | None:
-    """Locate LibreOffice executable across macOS, Linux, and Windows."""
-    configured = os.environ.get("CHINT_PPTX_SOFFICE")
-    candidates = [
-        configured,
-        shutil.which("soffice"),
-        shutil.which("libreoffice"),
-        "/Applications/LibreOffice.app/Contents/MacOS/soffice",
-        "/usr/bin/soffice",
-        r"C:\Program Files\LibreOffice\program\soffice.exe",
-        r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
-    ]
-    return next((str(val) for val in candidates if val and pathlib.Path(val).is_file()), None)
-
-# Analyzer 需要读取源稿的「外壳语言」与「封面原文」，这两件事是判定的前置事实提取，
-# 故放在分析层（Analyzer 读源稿，Planner 不读）。语言常量与 Planner 共享，避免漂移。
-from core.planner import LANG_ZH, LANG_EN, LANG_CJK_THRESHOLD, _CJK_RE  # noqa: E402
+SPEC_DEFAULT = SKILL / "spec" / "2026VI.json"
 
 PPTX_NS = "http://schemas.openxmlformats.org/presentationml/2006/main"
 DRAW_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
@@ -97,11 +69,11 @@ SCHEMA_DECISIONS = "chint-form-decisions/1"
 def load_spec(path: pathlib.Path = SPEC_DEFAULT) -> dict:
     if not path.exists():
         raise SystemExit(f"[FAIL] 找不到规格文件: {path}")
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data = json.loads(path.read_text(encoding="utf-8"))
     # 守卫：本文件不得出现 6 位十六进制色值
     bad = re.findall(r"#[0-9A-Fa-f]{6}\b", json.dumps(data, ensure_ascii=False, default=str))
     if bad:
-        raise SystemExit(f"[FAIL] 2026VI.yaml 含散落色值 {bad}；颜色必须引用 brand_tokens 键名")
+        raise SystemExit(f"[FAIL] 2026VI.json 含散落色值 {bad}；颜色必须引用 brand_tokens 键名")
     return data
 
 
@@ -234,28 +206,6 @@ def ensure_dir(p):
     return p
 
 
-def _grayscale_median(img) -> float:
-    """Exact median of a Pillow 'L' image from its 256-bin histogram."""
-    hist = img.histogram()
-    total = sum(hist)
-    if total == 0:
-        return 0.0
-    mid1 = (total - 1) // 2
-    mid2 = total // 2
-    cum = 0
-    v1 = v2 = None
-    for val, count in enumerate(hist):
-        if not count:
-            continue
-        cum += count
-        if v1 is None and cum > mid1:
-            v1 = val
-        if cum > mid2:
-            v2 = val
-            break
-    return (v1 + v2) / 2.0
-
-
 def render_luminance(pptx, pages, spec):
     """渲染给定页，返回 {page: median_luminance(0-255)}。受 max_render_pages 上限约束。"""
     cap = int(T(spec, "max_render_pages"))
@@ -271,7 +221,6 @@ def render_luminance(pptx, pages, spec):
         )
         return {}, 0
     import fitz
-    from PIL import Image
     with tempfile.TemporaryDirectory() as td:
         tmp = pathlib.Path(td)
         profile = ensure_dir(tmp / "loprofile")
@@ -288,9 +237,8 @@ def render_luminance(pptx, pages, spec):
         doc = fitz.open(pdf)
         out = {}
         for pno in pages:
-            pix = doc.load_page(pno - 1).get_pixmap(dpi=dpi)
-            img = Image.frombytes("RGB", (pix.width, pix.height), pix.samples).convert("L")
-            out[pno] = round(_grayscale_median(img), 1)
+            pix = doc.load_page(pno - 1).get_pixmap(dpi=dpi, colorspace=fitz.csGRAY)
+            out[pno] = round(float(statistics.median(pix.samples)), 1) if pix.samples else 0.0
         doc.close()
         return out, len(pages)
 
@@ -495,7 +443,7 @@ def measure_deck(source: pathlib.Path, spec, deck_name=None, decisions=None):
         "schema": SCHEMA_REPORT,
         "deck": deck_name or source.stem,
         "source": str(source),
-        "spec": "2026VI.yaml",
+        "spec": "2026VI.json",
         "shell_language": lang,
         "cover_source": {"title": cover_title, "subtitle": cover_subtitle},
         "canvas_in": [round(W, 4), round(H, 4)],
@@ -520,7 +468,7 @@ def build_decisions(report, low_conf, deck_name):
         "schema": SCHEMA_DECISIONS,
         "deck": deck_name or report["deck"],
         "generated_by": "core.analyzer",
-        "spec": "2026VI.yaml",
+        "spec": "2026VI.json",
         "note": "低置信/渲染取证判定记录；可删可重算。high 置信不在此列。",
         "decisions": low_conf,
     }
@@ -530,7 +478,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="chint-pptx 测定层")
     ap.add_argument("source", help="源稿 pptx 路径")
     ap.add_argument("--out", help="报告输出目录（默认源稿同级 measurements/）")
-    ap.add_argument("--spec", help="规格文件（默认 scripts/../spec/2026VI.yaml）")
+    ap.add_argument("--spec", help="规格文件（默认 scripts/../spec/2026VI.json）")
     ap.add_argument("--deck", help="deck 名（用于报告/决策文件命名）")
     args = ap.parse_args(argv)
 

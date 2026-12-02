@@ -6,8 +6,13 @@ import argparse
 import json
 import re
 import sys
-import tempfile
 from pathlib import Path
+
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+from extract_doc import _ensure_utf8_stdio, _import_fitz
 
 SCHEMA_ID = "chint-office-annotate/v1"
 YELLOW = (1.0, 0.92, 0.23)
@@ -15,24 +20,6 @@ AREA_STROKE = (0.95, 0.35, 0.0)
 AREA_FILL = (1.0, 0.92, 0.23)
 AREA_BORDER_WIDTH = 1.5
 AREA_OPACITY = 0.38
-
-
-def _ensure_utf8_stdio() -> None:
-    """Force UTF-8 on stdio streams so piped JSON/text works on Windows cp936 consoles."""
-    for stream in (sys.stdin, sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            try:
-                stream.reconfigure(encoding="utf-8")
-            except (AttributeError, OSError, ValueError):
-                pass
-
-
-def _import_fitz():
-    try:
-        import fitz
-        return fitz
-    except ImportError as exc:
-        raise RuntimeError("Missing dependency 'pymupdf' (fitz) required for PDF annotation. Install with: pip install pymupdf") from exc
 
 
 def _collect_terms(item: dict) -> list[str]:
@@ -349,67 +336,11 @@ def annotate_pdf(input_pdf: Path, items: list[dict], output_pdf: Path, default_a
 
 
 def run_self_test() -> int:
-    fitz = _import_fitz()
-
-    with tempfile.TemporaryDirectory() as tmp:
-        td = Path(tmp)
-        src, dst = td / "orig.pdf", td / "orig_annotated.pdf"
-        d = fitz.open()
-        p = d.new_page()
-        pre = p.add_rect_annot(fitz.Rect(20, 20, 60, 40))
-        pre.set_info(title="Legacy Reviewer", content="Pre-existing square")
-        pre.update()
-        p.insert_text((72, 100), "Column MN Omni autumn")
-        p.insert_text((72, 125), "Rating 250A and 1250A")
-        p.insert_text((72, 150), "Split line")
-        p.insert_text((72, 165), "phrase; Split line")
-        p.insert_text((72, 180), "phrase")
-        p.insert_text((72, 210), "Frame 1000A, 1600A and 2000A")
-        p2 = d.new_page()
-        p2.set_rotation(90)
-        p2.insert_text((72, 100), "Rotated Heading")
-        d.save(str(src))
-        d.close()
-
-        items = [
-            {"page": 1, "search": "MN", "rect": [0.10, 0.50, 0.30, 0.55], "match_mode": "all", "comment": "Replace standalone code"},
-            {"page": 1, "search": "250A", "match_mode": "all", "comment": "Exact token spacing"},
-            {"page": 1, "search": "Split line phrase", "match_mode": "all", "comment": "Wrapped phrase"},
-            {"page": 1, "searches": ["1000A", "1600A", "2000A"], "match_mode": "merged", "comment": "Merged spacing (3 items)"},
-            {"page": 1, "rect": [0.10, 0.60, 0.40, 0.70], "comment": "Single ratio area box"},
-            {"page": 1, "rects": [[72, 480, 180, 505], [200, 480, 300, 505]], "rect_unit": "pt", "comment": "Multi pt area boxes"},
-            {"page": 1, "search": "OUTLINED_CURVE", "rect": [0.10, 0.72, 0.40, 0.78], "comment": "Area fallback over sticky"},
-            {"page": 1, "search": "UNMATCHED_TOKEN", "comment": "Fallback sticky note"},
-            {"page": 2, "search": "Rotated Heading", "match_mode": "first", "comment": "Rotated page check"},
-            {"page": 2, "rect": [0.20, 0.30, 0.50, 0.45], "comment": "Rotated area box"},
-        ]
-        summary = annotate_pdf(src, items, dst, default_author="Office Reviewer")
-        assert summary["matched_items"] == 9 and summary["sticky_fallback_count"] == 1, summary
-        assert summary["text_matched_items"] == 5 and summary["area_matched_items"] == 4, summary
-        assert summary["highlight_annotations"] == 6 and summary["highlighted_rects"] == 10, summary
-        assert summary["area_annotations"] == 5, summary
-        with fitz.open(str(src)) as sdoc, fitz.open(str(dst)) as ddoc:
-            assert len(list(sdoc[0].annots())) == 1, "Original PDF was modified!"
-            p1_ann = [(a.type[1], len(a.vertices or []), a.colors.get("stroke"), a.info.get("title"), a.info.get("content"), a.opacity) for a in ddoc[0].annots()]
-            assert len(p1_ann) == 11, f"Expected 1 legacy + 10 new annots on P1, got {len(p1_ann)}: {p1_ann}"
-            assert p1_ann[0][3] == "Legacy Reviewer", p1_ann[0]
-            assert p1_ann[1][0] == "Highlight" and p1_ann[1][1] == 4, f"MN must prefer Highlight over rect: {p1_ann[1]}"
-            assert p1_ann[2][0] == "Highlight" and p1_ann[2][1] == 4, f"250A must not match 1250A: {p1_ann[2]}"
-            assert p1_ann[3][1] == 8 and p1_ann[4][1] == 8, f"Wrapped phrase must emit 2 2-quad highlights: {p1_ann[3:5]}"
-            assert p1_ann[5][1] == 12, p1_ann[5]
-            assert p1_ann[6][0] == "Square" and abs(p1_ann[6][5] - AREA_OPACITY) < 0.05, p1_ann[6]
-            assert p1_ann[7][0] == "Square" and p1_ann[8][0] == "Square", p1_ann[7:9]
-            assert p1_ann[9][0] == "Square" and p1_ann[9][4] == "Area fallback over sticky", p1_ann[9]
-            assert p1_ann[10][0] == "Text" and "[UNMATCHED_TOKEN]" in (p1_ann[10][4] or ""), p1_ann[10]
-            p2_ann = [a.type[1] for a in ddoc[1].annots()]
-            assert p2_ann == ["Highlight", "Square"], f"Rotated page unexpected annots: {p2_ann}"
-        try:
-            annotate_pdf(src, [{"page": 1, "rect": [0.6, 0.2, 0.3, 0.4], "comment": "bad"}], dst)
-            raise AssertionError("Invalid rect should have raised ValueError")
-        except ValueError:
-            pass
-    print("SELF-TEST PASS: annotate_pdf.py verified (word-boundary/case guard, wrapped multi-line, area rect boxes, legacy preserved, rotated page, sticky margin).")
-    return 0
+    tests_dir = str(Path(__file__).resolve().parent.parent / "tests")
+    if tests_dir not in sys.path:
+        sys.path.insert(0, tests_dir)
+    import test_office_suite
+    return test_office_suite.run_named_self_test("annotate_pdf")
 
 
 def main() -> int:

@@ -40,13 +40,11 @@ _ZH_SEG_RE = re.compile(r"[\u4e00-\u9fff]+")
 _PUNCT_ONLY_RE = re.compile(r"^[\W_]+$")
 
 
-def _ensure_utf8_stdio() -> None:
-    for stream in (sys.stdin, sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            try:
-                stream.reconfigure(encoding="utf-8")
-            except (AttributeError, OSError, ValueError):
-                pass
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+from extract_doc import _ensure_utf8_stdio
 
 
 def probe_spellcheck_backends() -> dict[str, object]:
@@ -309,57 +307,11 @@ def run_spellcheck_layer(
 
 
 def run_self_test() -> int:
-    probe = probe_spellcheck_backends()
-    assert "zh" in probe and "en" in probe, probe
-
-    masked, spans = mask_protected_spans(
-        "型号 NXA16N16-MF3，料号 710316000090001，Icu=65kA，依据 GB/T 14048.2—2020，详见 https://chint.com/docs"
-    )
-    for token in ("NXA16N16-MF3", "710316000090001", "Icu", "GB/T 14048.2—2020", "https://chint.com/docs"):
-        assert token not in masked, (token, masked)
-    assert spans, "Expected protected spans"
-
-    rules_path = Path(__file__).resolve().parent.parent / "references" / "zh_typo_rules.json"
-    wl = json.loads(rules_path.read_text(encoding="utf-8"))["spellcheck_whitelist"]
-
-    def _mock_zh(seg: str) -> list[tuple[str, str]]:
-        out: list[tuple[str, str]] = []
-        if "零飞弧" in seg:
-            out.append(("零飞弧", "零飞狐"))  # must be suppressed by wl["zh"]
-        if "今田" in seg:
-            out.append(("今田", "今天"))
-        if "海拨" in seg:
-            out.append(("海拨", "海拔"))  # already caught by Layer 1, must be deduped
-        return out
-
-    def _mock_en(word: str) -> Optional[str]:
-        return {"documnt": "document", "withdrawable": "withdraw", "escutcheon": "escutcheons"}.get(word.lower())
-
-    units = [
-        ("P1:L1", "正泰 NXA16N16-MF3 具备零飞弧特性，海拨高度正常，今田交付。"),
-        ("P2:L1", "Check this documnt for withdrawable escutcheon ACB and URL https://example.com/typo."),
-    ]
-    existing = [{"location": "P1:L1", "match": "海拨"}]
-    hits, meta = run_spellcheck_layer(
-        units,
-        mode="zh",
-        spellcheck_opt="both",
-        whitelist=wl,
-        existing_findings=existing,
-        zh_checker=_mock_zh,
-        en_checker=_mock_en,
-    )
-    assert meta["status"] == "ok" and set(meta["backends"]) == {"zh", "en"}, meta
-    matched = {(h["category"], h["match"]) for h in hits}
-    assert matched == {("SPELLCHECK_ZH", "今田"), ("SPELLCHECK_EN", "documnt")}, matched
-    assert all(h["severity"] == "MEDIUM" for h in hits), hits
-
-    # Verify graceful degradation when no checker exists and opt=off
-    off_hits, off_meta = run_spellcheck_layer(units, mode="zh", spellcheck_opt="off")
-    assert not off_hits and off_meta["status"] == "off", (off_hits, off_meta)
-
-    print("SELF-TEST PASS: spellcheck_layer passed protected-span masking, CHINT whitelist suppression, Layer 1 dedup, and status reporting.")
-    return 0
+    tests_dir = str(Path(__file__).resolve().parent.parent / "tests")
+    if tests_dir not in sys.path:
+        sys.path.insert(0, tests_dir)
+    import test_office_suite
+    return test_office_suite.run_named_self_test("spellcheck_layer")
 
 
 def main() -> int:

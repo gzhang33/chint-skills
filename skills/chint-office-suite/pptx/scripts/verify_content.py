@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import collections
 import json
 import re
 import sys
@@ -11,7 +10,8 @@ from pathlib import Path
 
 SKILL_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SKILL_ROOT))
-from core.output_paths import ensure_output_path
+from core.brand import _walk_shapes as walk_shapes
+from core.common import ensure_output_path
 
 from pptx import Presentation
 
@@ -24,13 +24,6 @@ WITH_UNIT = re.compile(
 MODEL = re.compile(
     r"(?<![A-Za-z0-9])(?:NX[A-Z0-9]{1,8}|NM[A-Z0-9]{1,8}|NA\d[A-Z0-9-]{0,6}|"
     r"[A-Z]{1,5}\d[A-Z0-9-]{1,12})(?![A-Za-z0-9])", re.IGNORECASE)
-
-
-def walk_shapes(shapes):
-    for shape in shapes:
-        yield shape
-        if getattr(shape, "shape_type", None) == 6:
-            yield from walk_shapes(shape.shapes)
 
 
 def slide_strings(slide):

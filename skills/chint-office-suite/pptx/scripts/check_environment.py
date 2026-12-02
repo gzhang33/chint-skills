@@ -14,9 +14,7 @@ from pathlib import Path
 
 MODULES = {
     "python-pptx": "pptx",
-    "PyYAML": "yaml",
     "lxml": "lxml",
-    "defusedxml": "defusedxml",
     "Pillow": "PIL",
     "fonttools": "fontTools",
     "PyMuPDF": "fitz",

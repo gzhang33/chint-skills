@@ -39,7 +39,7 @@ import sys
 
 SKILL = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SKILL))
-from core.output_paths import ensure_output_path
+from core.common import ensure_output_path
 
 SPEC = SKILL / "spec" / "brand_tokens.json"
 ENGINE = SKILL / "scripts" / "shell_rebuild_engine.py"
