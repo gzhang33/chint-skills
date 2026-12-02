@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Deep local Excel term-bank store for chint-translation (single canonical schema)."""
+"""Deep local Excel term-bank store for chint-translation (single canonical schema).
+
+Workbook changelog invariant (`00_变更状态` -> `变更记录`, cols A:F):
+Record ONLY term additions and updates (concise summary + standard basis).
+Never log sheet-structure, header, formatting, script, or skill-file changes.
+"""
 from __future__ import annotations
 
 import os
