@@ -102,14 +102,14 @@ cp -r skills/chint-translation ~/.gemini/config/skills/
 
 - `SKILL.md`（**三步翻译、海外体例、内置词库与两级参数核查工作流**）：专注翻译工作，彻底剥离 `℃`/`°C` 等纯符号校验；默认 IEC 英式拼写 + 国际小数点，内置 `assets/翻译术语对照表.xlsx` 便携真源与两级参数核查（疑似错数硬伤 + IEC 全表限值偏离提示，豁免附录 P 等合法特例）；全册样本勘误与 PDF 批注路由至 `chint-office-suite`。
 - `assets/翻译术语对照表.xlsx`（**术语真源与变更记录口径**）：`00_变更状态` 页 `变更记录`（6 列：`版本 / 日期 / 变更类型 / 变更摘要 / 涉及工作表 / 依据`）**仅记录术语的新增与更新**，严禁写入工作表结构调整、表头变更、排版重构、脚本或文件路径等无关信息，保持条目精简。
-- `scripts/_common.py`、`scripts/_termbank.py`、`scripts/sync_terms.py` & `scripts/feishu_sync.py`（**共享底座 + 跨平台非阻塞飞书三表协同 + Git/CI 兜底**）：`_common.py` 与 `_termbank.py` 沉淀表解析、文本清洗及词库 I/O 真源；`glossary_lookup.py` 与 `lint_text.py` 入口按序内嵌双层静默前置钩子（`maybe_auto_sync_terms()`），按 30 分钟 TTL 触发跨平台非阻塞后台刷新（适配 macOS/Linux/Windows），静默审查飞书多维表格（`主术语表` / `翻译禁忌与防呆表` / `变更提案（PR）表`）最新更新并三方增量合并到本地 `assets/翻译术语对照表.xlsx`，本地工作簿新增、修改或删除时自动推送去重 PR 至 `变更提案（PR）表`（未变更快速跳过，未配置/离线/Excel 打开加锁/冲突时安全降级，零输出干扰），随后同步 8 个核心词表区块、5 个禁忌词库区块、1 个施耐德竞品对照区块与 1 个正泰 NXA 样本现状对照区块；维护者可通过 `git config core.hooksPath .githooks` 启用本地提交钩子（自动 `--push-only` 推送 PR 并校验），并由 `.github/workflows/doc-skills-sync.yml` 在主干推送时自动补齐并校验。
+- `scripts/_common.py`、`scripts/_termbank.py`、`scripts/sync_terms.py` & `scripts/feishu_sync.py`（**共享底座 + 跨平台非阻塞飞书三表协同 + Git/CI 兜底**）：`_common.py` 与 `_termbank.py` 沉淀表解析、文本清洗及词库 I/O 真源；`glossary_lookup.py` 与 `lint_text.py` 入口按序内嵌双层静默前置钩子（`maybe_auto_sync_terms()`），按 30 分钟 TTL 触发跨平台非阻塞后台刷新（适配 macOS/Linux/Windows），静默审查飞书多维表格（`主术语表` / `翻译禁忌与防呆表` / `变更提案（PR）表`）最新更新并三方增量合并到本地 `assets/翻译术语对照表.xlsx`，本地工作簿新增、修改或删除时自动推送去重 PR 至 `变更提案（PR）表`（未装 `lark-cli` 的协作者可配置 `CHINT_FEISHU_PR_WEBHOOK` 或 `pr_webhook_url` 走纯标准库 HTTPS Webhook 兜底提交去重 PR；未变更快速跳过，未配置/离线/Excel 打开加锁/冲突时安全降级，零输出干扰），随后同步 8 个核心词表区块、5 个禁忌词库区块、1 个施耐德竞品对照区块与 1 个正泰内部现行用语对照区块；维护者可通过 `git config core.hooksPath .githooks` 启用本地提交钩子（自动 `--push-only` 推送 PR 并校验），并由 `.github/workflows/doc-skills-sync.yml` 在主干推送时自动补齐并校验。
 - `scripts/glossary_lookup.py`（**纯标准库 SSOT 词表与换算锁定器**）：反引号感知切表、无注释泄露纯英文目标词、短代码大小写保护（防 `AL` 误判），支持 LaTeX 完整清洗与 `万次` 区间精准换算（支持 `5000~1万次` 混合单位）。
 - `scripts/lint_text.py`（**纯标准库数据驱动实质自检器**）：直接解析 `references/audit_blacklist.md`（零 Python 硬编码重复词表），仅校验实质错译、竞品代号、技术矛盾（Cat A + `Isd`/`tsd` 缺 `Icw`、60947-2 下标 `Type F/B+`）、已废止 Ed. 5 条款（修复 `60947-2:2024` 漏检）、法定中文偏差与一级参数单位/逻辑硬伤（如 `Icu = 10 A`、`Uimp = 8 V`、`Ics > Icu`）。
 - `references/iec_60947_2_standard.md` + `iec_annexes.md` + `audit_blacklist.md` + `edition_divergences_and_errata.md`（**分层渐进披露参考层**）：精简主表与附录 A–R、错译黑名单及按需下沉的版次勘误层。
 - `references/departments/acb.md` / `mccb.md`（**`N` 部门隔离词库**）：专责 ACB / MCCB 术语与正泰专属附件代号，零硬编码私人本地路径。
 - `references/regions/`（**国家/区域合规隔离目录**）：内置 `references/regions/us.md`（北美 `UL 489` / `UL 1066` 术语、美式拼写与额定电压/接线覆写），并预留其他国家独立覆写扩展位，按需加载。
-- `references/competitors/schneider.md`（**竞品术语隔离对照层**）：基于施耐德 EasyPact MVS (2025) 与 EVS (2020) 英文样本逐条核校的对照词表（由内置 Excel 自动同步），仅用于竞品解码与对比，严禁混入正泰对外译文。
-- `references/chint_nxa_catalog.md`（**正泰 NXA 样本现状按需对照层**）：基于正泰 NXA 中英文样本（2611 / 261114）逐条核校的现行样本用语快照（由内置 Excel 自动同步），仅在用户显式需要样本对照或解码时加载；默认翻译始终遵循 `IEC 60947-2:2024` / `GB/T 14048.2—2020` 规范。
+- `references/competitors/schneider.md`（**竞品术语隔离对照层**）：施耐德 ACB 英文对照词表（脱敏通用版，由内置 Excel 自动同步），仅用于竞品解码与对比，严禁混入正泰对外译文。
+- `references/internal_catalog_comparison.md`（**正泰内部现行用语按需对照层**）：正泰内部现行中英文用语按需对照层（脱敏通用版，由内置 Excel 自动同步），仅在用户显式需要内部对照或解码时加载；默认翻译始终遵循 `IEC 60947-2:2024` / `GB/T 14048.2—2020` 规范。
 
 ---
 

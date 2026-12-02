@@ -327,6 +327,22 @@ def extract_datasets(
     return terms, rules
 
 
+def read_workbook_version(xlsx_path: Path) -> str:
+    """Return the version string from sheet `00_变更状态` (`文件版本` row), or '' if absent."""
+    sheets = read_xlsx_stdlib(xlsx_path)
+    target_names: list[str] = []
+    if "00_变更状态" in sheets:
+        target_names.append("00_变更状态")
+    for s_name in sheets:
+        if s_name.startswith("00") and s_name not in target_names:
+            target_names.append(s_name)
+    for s_name in target_names:
+        for row in sheets[s_name]:
+            if len(row) >= 2 and _common.norm_text(row[0]) == "文件版本":
+                return _common.norm_text(row[1])
+    return ""
+
+
 def write_datasets(
     xlsx_path: Path,
     merged_terms: dict[str, dict[str, str]],

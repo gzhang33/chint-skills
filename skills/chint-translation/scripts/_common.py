@@ -246,16 +246,31 @@ def _run_module_fn(mod_name: str, script_path: Path, fn_name: str) -> None:
         getattr(mod, fn_name)()
 
 
-def _has_feishu_config() -> bool:
-    if os.environ.get("CHINT_FEISHU_BASE_TOKEN", "").strip():
-        return True
+def _read_feishu_config_dict() -> dict:
     cfg_file = Path.home() / ".config" / "chint-translation" / "feishu.json"
     if not cfg_file.is_file():
-        return False
+        return {}
     try:
-        return bool(json.loads(cfg_file.read_text(encoding="utf-8")).get("base_token"))
+        data = json.loads(cfg_file.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
     except (OSError, ValueError):
-        return False
+        return {}
+
+
+def _has_feishu_base_config() -> bool:
+    if os.environ.get("CHINT_FEISHU_BASE_TOKEN", "").strip():
+        return True
+    return bool(str(_read_feishu_config_dict().get("base_token", "")).strip())
+
+
+def _has_feishu_webhook_config() -> bool:
+    if os.environ.get("CHINT_FEISHU_PR_WEBHOOK", "").strip():
+        return True
+    return bool(str(_read_feishu_config_dict().get("pr_webhook_url", "")).strip())
+
+
+def _has_feishu_config() -> bool:
+    return _has_feishu_base_config() or _has_feishu_webhook_config()
 
 
 def maybe_auto_sync_terms(skill_root: Path) -> None:
@@ -276,7 +291,9 @@ def maybe_auto_sync_terms(skill_root: Path) -> None:
     key = hashlib.sha256(str(root).encode("utf-8")).hexdigest()[:16]
     wb_sig = file_sig(wb)
 
-    if os.environ.get("CHINT_NO_FEISHU_SYNC") != "1" and shutil.which("lark-cli") is not None and _has_feishu_config():
+    has_lark_mode = shutil.which("lark-cli") is not None and _has_feishu_base_config()
+    has_webhook_mode = _has_feishu_webhook_config()
+    if os.environ.get("CHINT_NO_FEISHU_SYNC") != "1" and (has_lark_mode or has_webhook_mode):
         f_state = cdir / f"feishu-state-{key}.json"
         f_cached: dict = {}
         try:
@@ -294,7 +311,7 @@ def maybe_auto_sync_terms(skill_root: Path) -> None:
         except ValueError:
             cooldown = 60.0
         local_changed = wb_sig != f_cached.get("last_push_xlsx_sig")
-        pull_due = (now - float(f_cached.get("last_pull_ts", 0))) >= ttl
+        pull_due = has_lark_mode and ((now - float(f_cached.get("last_pull_ts", 0))) >= ttl)
         in_cooldown = (now - float(f_cached.get("last_error_ts", 0))) < cooldown
         if (local_changed or pull_due) and not in_cooldown:
             feishu_sp = root / "scripts" / "feishu_sync.py"

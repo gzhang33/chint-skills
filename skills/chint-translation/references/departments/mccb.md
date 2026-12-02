@@ -1,10 +1,10 @@
 # MCCB Department Terminology & CHINT Accessory Standard (`mccb.md`)
 
-> **Department Isolation**: MCCB Department only (`NXM`, `NXS`, `NM8`, `NM8N`, `NM5`, `CBR`, `MRCD`, `CBI`, `ICB`, `PV DC`, `CBAR`). Load alongside `SKILL.md` and `iec_60947_2_standard.md`.
+> **Category Isolation**: Moulded-case circuit-breaker (MCCB) category and standard derivatives (`CBR`, `MRCD`, `CBI`, `ICB`, `PV DC`, `CBAR`). Load alongside `SKILL.md` and `iec_60947_2_standard.md`.
 
-## 1. Applicable Series & Session Datasheet References
+## 1. Category Scope & Session Datasheet References
 
-- **Applicable CHINT Series**: `NXM`, `NXS`, `NM8`, `NM8N`, `NM5` (keep registered series codes verbatim).
+- **Applicable Category**: Low-voltage moulded-case circuit-breakers (MCCB) and IEC 60947-2 annex derivatives; keep any registered product series or model codes from session source documents verbatim.
 - **Primary Standard**: `IEC 60947-2:2024` (Clauses 1–9 & Annexes A–R, I/Q vacant; `GB/T 14048.2—2020`).
 - **Session Datasheets**: Resolve model suffixes, pole counts, and `{{...}}` slots exclusively from session datasheets or catalogues.
 

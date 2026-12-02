@@ -20,6 +20,8 @@ Configuration (zero secrets stored in repo):
     CHINT_FEISHU_TERMS_TABLE
     CHINT_FEISHU_BLACKLIST_TABLE
     CHINT_FEISHU_PR_TABLE
+    CHINT_FEISHU_PR_WEBHOOK
+    CHINT_FEISHU_PR_WEBHOOK_SECRET
   Or local config file: ~/.config/chint-translation/feishu.json
 """
 from __future__ import annotations
@@ -37,6 +39,8 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 _SCRIPT_DIR = str(Path(__file__).resolve().parent)
@@ -59,6 +63,18 @@ make_rule_key = _termbank.make_rule_key
 canonical_record = _termbank.canonical_record
 extract_datasets_from_xlsx = _termbank.extract_datasets
 write_datasets_to_xlsx = _termbank.write_datasets
+read_workbook_version = _termbank.read_workbook_version
+
+MAX_WEBHOOK_AUTO_PRS = 30
+
+WEBHOOK_PR_FIELDS: tuple[str, ...] = (
+    "同步指纹", "目标表", "记录主键", "变更类型", "变更字段摘要",
+    "变更前内容", "变更后内容", "提交人", "提交时间", "变更说明",
+    "审核状态", "所属分表", "目标位置",
+    "GB/T 中文术语", "中文别名", "IEC 英文术语", "缩写/符号",
+    "UL 英文术语", "依据条款", "正泰中文术语", "正泰英文术语", "施耐德英文术语",
+    "缺陷分类或规则类型", "禁用模式", "标准推荐译法", "中文说明",
+)
 
 TABLE_NAMES: dict[str, str] = {
     "terms": "主术语表",
@@ -291,12 +307,16 @@ def _load_config(args: argparse.Namespace) -> dict[str, str]:
         "terms_table": "CHINT_FEISHU_TERMS_TABLE",
         "blacklist_table": "CHINT_FEISHU_BLACKLIST_TABLE",
         "pr_table": "CHINT_FEISHU_PR_TABLE",
+        "pr_webhook_url": "CHINT_FEISHU_PR_WEBHOOK",
+        "pr_webhook_secret": "CHINT_FEISHU_PR_WEBHOOK_SECRET",
     }
     for k, env_k in env_map.items():
         if os.environ.get(env_k):
             cfg[k] = os.environ[env_k].strip()
     if getattr(args, "base_url", None):
         cfg["base_token"] = parse_base_token(args.base_url)
+    if getattr(args, "pr_webhook", None):
+        cfg["pr_webhook_url"] = args.pr_webhook.strip()
     for k in env_map:
         val = getattr(args, k, None)
         if val:
@@ -513,6 +533,94 @@ class FeishuBitableAdapter:
         return len(proposals)
 
 
+# ---------------------------------------------------------------- stdlib webhook transport
+
+def _format_record_for_webhook(raw: dict) -> dict[str, str]:
+    """Build a flat string-typed PR JSON object matching all 26 writable PR fields."""
+    out: dict[str, str] = {}
+    for field in WEBHOOK_PR_FIELDS:
+        val = raw.get(field)
+        if val is None:
+            out[field] = ""
+        elif isinstance(val, list):
+            out[field] = ", ".join(str(x) for x in val if x is not None)
+        else:
+            out[field] = str(val)
+    return out
+
+
+def _validate_webhook_url(url: str) -> str:
+    cleaned = url.strip()
+    if not cleaned.startswith("https://"):
+        raise ValueError(f"Feishu webhook URL must start with 'https://': {cleaned!r}")
+    return cleaned
+
+
+def _post_webhook_json(
+    url: str,
+    payload: dict[str, str],
+    *,
+    secret: str = "",
+    timeout: float = 10.0,
+) -> dict:
+    target = _validate_webhook_url(url)
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    headers = {"Content-Type": "application/json; charset=utf-8"}
+    if secret.strip():
+        headers["X-Chint-Webhook-Token"] = secret.strip()
+    req = urllib.request.Request(target, data=body, headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            status = getattr(resp, "status", 200)
+            raw_text = resp.read().decode("utf-8", errors="replace").strip()
+    except urllib.error.HTTPError as exc:
+        err_body = exc.read().decode("utf-8", errors="replace").strip()
+        raise RuntimeError(f"Webhook HTTP {exc.code}: {err_body or exc.reason}") from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"Webhook network error: {exc.reason}") from exc
+
+    if not (200 <= status < 300):
+        raise RuntimeError(f"Webhook HTTP {status}: {raw_text}")
+    if not raw_text:
+        return {"ok": True}
+    try:
+        parsed = json.loads(raw_text)
+    except ValueError:
+        return {"ok": True, "raw": raw_text}
+    if isinstance(parsed, dict) and isinstance(parsed.get("code"), int) and parsed["code"] != 0:
+        raise RuntimeError(f"Webhook API error {parsed['code']}: {parsed.get('msg', parsed)}")
+    return parsed if isinstance(parsed, dict) else {"ok": True, "data": parsed}
+
+
+class FeishuWebhookAdapter:
+    """Pure-stdlib HTTPS Webhook adapter for collaborators without lark-cli."""
+
+    def __init__(
+        self,
+        webhook_url: str,
+        *,
+        secret: str = "",
+        timeout: float = 10.0,
+        poster=None,
+    ) -> None:
+        self.webhook_url = _validate_webhook_url(webhook_url)
+        self.secret = secret
+        self.timeout = timeout
+        self._poster = poster or _post_webhook_json
+
+    def push_proposals(self, proposals: list[dict], *, on_sent=None) -> int:
+        sent = 0
+        for p in proposals:
+            payload = _format_record_for_webhook(p)
+            self._poster(self.webhook_url, payload, secret=self.secret, timeout=self.timeout)
+            sent += 1
+            if on_sent is not None:
+                fp = payload.get("同步指纹", "")
+                if fp:
+                    on_sent(fp)
+        return sent
+
+
 # ---------------------------------------------------------------- commands
 
 def _load_baseline_with_ids(
@@ -533,21 +641,79 @@ def _load_baseline_with_ids(
     )
 
 
+def _load_baseline_version(path: Path) -> str:
+    target = path
+    if target == DEFAULT_BASELINE and not target.is_file() and LEGACY_BASELINE.is_file():
+        target = LEGACY_BASELINE
+    if not target.is_file():
+        return ""
+    try:
+        obj = json.loads(target.read_text(encoding="utf-8"))
+        return _common.norm_text(obj.get("workbook_version", ""))
+    except (OSError, ValueError):
+        return ""
+
+
 def _save_baseline(
     path: Path,
     cloud_terms: dict,
     cloud_rules: dict,
     record_ids: dict[str, dict[str, str]] | None = None,
+    *,
+    workbook_version: str = "",
 ) -> None:
     payload: dict[str, object] = {
         "updated_at": dt.datetime.now(dt.timezone.utc).astimezone().isoformat(),
         "terms": cloud_terms,
         "rules": cloud_rules,
     }
+    if workbook_version:
+        payload["workbook_version"] = workbook_version
     if record_ids is not None:
         payload["record_ids"] = record_ids
     path.parent.mkdir(parents=True, exist_ok=True)
     _common.atomic_write_text(path, json.dumps(payload, ensure_ascii=False, indent=2))
+
+
+def _webhook_sent_fps_path(baseline_path: Path) -> Path:
+    return baseline_path.parent / "webhook_sent_fps.json"
+
+
+def _load_webhook_sent_fps(baseline_path: Path) -> set[str]:
+    p = _webhook_sent_fps_path(baseline_path)
+    if not p.is_file():
+        return set()
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        if isinstance(data, list):
+            return {str(x) for x in data if x}
+        if isinstance(data, dict) and isinstance(data.get("fingerprints"), list):
+            return {str(x) for x in data["fingerprints"] if x}
+    except (OSError, ValueError):
+        pass
+    return set()
+
+
+def _save_webhook_sent_fps(baseline_path: Path, fps: set[str]) -> None:
+    p = _webhook_sent_fps_path(baseline_path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    _common.atomic_write_text(p, json.dumps(sorted(fps), ensure_ascii=False, indent=2))
+
+
+def _can_use_lark_cli(cfg: dict[str, str], adapter=None) -> bool:
+    return bool(cfg.get("base_token")) and (adapter is not None or shutil.which("lark-cli") is not None)
+
+
+def _can_use_webhook(cfg: dict[str, str], webhook_adapter=None) -> bool:
+    del webhook_adapter
+    return bool(cfg.get("pr_webhook_url"))
+
+
+def _write_sync_state(state_path: Path, payload: dict) -> None:
+    try:
+        _common.atomic_write_text(state_path, json.dumps(payload, ensure_ascii=False))
+    except OSError:
+        pass
 
 
 def _remap_cloud_renames(
@@ -621,7 +787,10 @@ def cmd_pull(args: argparse.Namespace) -> int:
         return 0
 
     write_datasets_to_xlsx(xlsx_path, merged_terms, merged_rules)
-    _save_baseline(baseline_path, cloud_terms, cloud_rules, record_ids=cloud_ids)
+    _save_baseline(
+        baseline_path, cloud_terms, cloud_rules,
+        record_ids=cloud_ids, workbook_version=read_workbook_version(xlsx_path),
+    )
     print(json.dumps({"status": "PULLED", "terms": t_stats, "blacklist": r_stats}, ensure_ascii=False, indent=2))
 
     if not args.no_sync:
@@ -634,26 +803,103 @@ def cmd_pull(args: argparse.Namespace) -> int:
 
 def cmd_push_pr(args: argparse.Namespace) -> int:
     cfg = _load_config(args)
-    adapter = FeishuBitableAdapter(cfg)
-    if not args.dry_run:
-        adapter.ensure_pr_table(required=True)
     xlsx_path = Path(args.xlsx) if args.xlsx else DEFAULT_XLSX
     baseline_path = Path(args.baseline) if args.baseline else DEFAULT_BASELINE
-    local_terms, local_rules = extract_datasets_from_xlsx(xlsx_path)
-    base_terms, base_rules, _, _ = _load_baseline_with_ids(baseline_path)
-    cloud_terms, cloud_rules, pending_fps, _ = adapter.fetch_state(include_prs=True)
-
     author = args.author or getpass.getuser()
-    pr_terms, dup_t = compute_pr_deltas("主术语表", local_terms, cloud_terms, TERM_FIELDS, pending_fps, author, args.message, base=base_terms)
-    pr_rules, dup_r = compute_pr_deltas("翻译禁忌与防呆表", local_rules, cloud_rules, BLACKLIST_FIELDS, pending_fps, author, args.message, base=base_rules)
-    all_prs = pr_terms + pr_rules
 
-    if args.dry_run or not all_prs:
-        print(json.dumps({"dry_run": args.dry_run, "queued": len(all_prs), "skipped_duplicates": dup_t + dup_r, "proposals": all_prs}, ensure_ascii=False, indent=2))
+    if _can_use_lark_cli(cfg):
+        adapter = FeishuBitableAdapter(cfg)
+        if not args.dry_run:
+            adapter.ensure_pr_table(required=True)
+        local_terms, local_rules = extract_datasets_from_xlsx(xlsx_path)
+        base_terms, base_rules, _, _ = _load_baseline_with_ids(baseline_path)
+        cloud_terms, cloud_rules, pending_fps, _ = adapter.fetch_state(include_prs=True)
+
+        pr_terms, dup_t = compute_pr_deltas("主术语表", local_terms, cloud_terms, TERM_FIELDS, pending_fps, author, args.message, base=base_terms)
+        pr_rules, dup_r = compute_pr_deltas("翻译禁忌与防呆表", local_rules, cloud_rules, BLACKLIST_FIELDS, pending_fps, author, args.message, base=base_rules)
+        all_prs = pr_terms + pr_rules
+
+        if args.dry_run or not all_prs:
+            print(json.dumps({"dry_run": args.dry_run, "queued": len(all_prs), "skipped_duplicates": dup_t + dup_r, "proposals": all_prs}, ensure_ascii=False, indent=2))
+            return 0
+
+        submitted = adapter.push_proposals(all_prs, require_pr_table=True)
+        print(json.dumps({"status": "PUSHED_PR", "submitted": submitted, "skipped_duplicates": dup_t + dup_r}, ensure_ascii=False, indent=2))
         return 0
 
-    submitted = adapter.push_proposals(all_prs, require_pr_table=True)
-    print(json.dumps({"status": "PUSHED_PR", "submitted": submitted, "skipped_duplicates": dup_t + dup_r}, ensure_ascii=False, indent=2))
+    if cfg.get("pr_webhook_url"):
+        local_terms, local_rules = extract_datasets_from_xlsx(xlsx_path)
+        base_terms, base_rules, _, _ = _load_baseline_with_ids(baseline_path)
+        if not base_terms and not base_rules:
+            print(json.dumps({"status": "ERROR", "reason": "missing_baseline", "hint": "Run feishu_sync.py init-baseline first."}, ensure_ascii=False, indent=2), file=sys.stderr)
+            return 1
+        sent_fps = _load_webhook_sent_fps(baseline_path)
+        pr_terms, dup_t = compute_pr_deltas("主术语表", local_terms, base_terms, TERM_FIELDS, sent_fps, author, args.message, base=base_terms)
+        pr_rules, dup_r = compute_pr_deltas("翻译禁忌与防呆表", local_rules, base_rules, BLACKLIST_FIELDS, sent_fps, author, args.message, base=base_rules)
+        all_prs = pr_terms + pr_rules
+        if args.dry_run or not all_prs:
+            print(json.dumps({"dry_run": args.dry_run, "mode": "webhook", "queued": len(all_prs), "skipped_duplicates": dup_t + dup_r, "proposals": all_prs}, ensure_ascii=False, indent=2))
+            return 0
+        wh = FeishuWebhookAdapter(cfg["pr_webhook_url"], secret=cfg.get("pr_webhook_secret", ""))
+        def _record_fp(fp: str) -> None:
+            sent_fps.add(fp)
+            _save_webhook_sent_fps(baseline_path, sent_fps)
+        submitted = wh.push_proposals(all_prs, on_sent=_record_fp)
+        print(json.dumps({"status": "PUSHED_PR", "mode": "webhook", "submitted": submitted, "skipped_duplicates": dup_t + dup_r}, ensure_ascii=False, indent=2))
+        return 0
+
+    raise SystemExit(
+        "[config] Missing Feishu sync transport. Either install lark-cli and configure base_token, "
+        f"or set CHINT_FEISHU_PR_WEBHOOK / pr_webhook_url in {DEFAULT_CONFIG}."
+    )
+
+
+def cmd_init_baseline(args: argparse.Namespace) -> int:
+    xlsx_path = Path(args.xlsx) if args.xlsx else DEFAULT_XLSX
+    baseline_path = Path(args.baseline) if args.baseline else DEFAULT_BASELINE
+    terms, rules = extract_datasets_from_xlsx(xlsx_path)
+    ver = read_workbook_version(xlsx_path)
+    _save_baseline(baseline_path, terms, rules, workbook_version=ver)
+    print(json.dumps({
+        "status": "BASELINE_INITIALIZED",
+        "terms": len(terms),
+        "rules": len(rules),
+        "workbook_version": ver,
+        "baseline": str(baseline_path),
+    }, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_webhook_schema(_args: argparse.Namespace) -> int:
+    sample = {
+        "同步指纹": "a1b2c3d4e5f60001",
+        "目标表": "主术语表",
+        "记录主键": "standard/§1::断路器",
+        "变更类型": "新增",
+        "变更字段摘要": "GB/T 中文术语, IEC 英文术语",
+        "变更前内容": "",
+        "变更后内容": "GB/T 中文术语：断路器",
+        "提交人": "collaborator",
+        "提交时间": "2026-12-02 12:00:00",
+        "变更说明": "Auto PR via chint-translation webhook sync",
+        "审核状态": "待审核",
+        "所属分表": "01_标准基础与性能环境",
+        "目标位置": "standard/§1",
+        "GB/T 中文术语": "断路器",
+        "中文别名": "开关",
+        "IEC 英文术语": "circuit-breaker",
+        "缩写/符号": "CB",
+        "UL 英文术语": "Circuit breaker",
+        "依据条款": "IEC 3.1 / GB 2.1",
+        "正泰中文术语": "断路器",
+        "正泰英文术语": "Circuit breaker",
+        "施耐德英文术语": "Circuit breaker",
+        "缺陷分类或规则类型": "",
+        "禁用模式": "",
+        "标准推荐译法": "",
+        "中文说明": "",
+    }
+    print(json.dumps({k: sample.get(k, "") for k in WEBHOOK_PR_FIELDS}, ensure_ascii=False, indent=2))
     return 0
 
 
@@ -661,6 +907,95 @@ def _feishu_cache_paths(skill_root: Path, cache_dir: Path | None = None) -> tupl
     base = cache_dir if cache_dir is not None else _common.cache_dir_for_user()
     key = hashlib.sha256(str(skill_root.resolve()).encode("utf-8")).hexdigest()[:16]
     return base / f"feishu-state-{key}.json", base / f"feishu-lock-{key}.lock"
+
+
+def _sync_via_webhook(
+    wb: Path,
+    cur_xlsx_sig: str,
+    baseline_path: Path,
+    cfg: dict[str, str],
+    state_path: Path,
+    cached: dict,
+    now: float,
+    req_timeout: float,
+    *,
+    force: bool = False,
+    webhook_adapter=None,
+) -> dict:
+    local_terms, local_rules = extract_datasets_from_xlsx(wb)
+    wb_ver = read_workbook_version(wb)
+    base_terms, base_rules, _, _ = _load_baseline_with_ids(baseline_path)
+    base_ver = _load_baseline_version(baseline_path)
+
+    base_state = {
+        "wb": str(wb.resolve()),
+        "xlsx_sig": cur_xlsx_sig,
+        "last_pull_ts": cached.get("last_pull_ts", 0),
+        "last_push_xlsx_sig": cur_xlsx_sig,
+        "last_error_ts": 0,
+    }
+
+    if not base_terms and not base_rules:
+        _save_baseline(baseline_path, local_terms, local_rules, workbook_version=wb_ver)
+        _write_sync_state(state_path, base_state)
+        return {"status": "baseline_initialized", "mode": "webhook", "pulled": 0, "pushed_pr": 0}
+
+    if base_ver and wb_ver and base_ver != wb_ver:
+        _save_baseline(baseline_path, local_terms, local_rules, workbook_version=wb_ver)
+        _write_sync_state(state_path, base_state)
+        return {
+            "status": "baseline_reanchored",
+            "mode": "webhook",
+            "pulled": 0,
+            "pushed_pr": 0,
+            "from_version": base_ver,
+            "to_version": wb_ver,
+        }
+
+    sent_fps = _load_webhook_sent_fps(baseline_path)
+    author = getpass.getuser()
+    pr_terms, dup_t = compute_pr_deltas(
+        "主术语表", local_terms, base_terms, TERM_FIELDS,
+        sent_fps, author, "Auto PR via chint-translation webhook sync", base=base_terms,
+    )
+    pr_rules, dup_r = compute_pr_deltas(
+        "翻译禁忌与防呆表", local_rules, base_rules, BLACKLIST_FIELDS,
+        sent_fps, author, "Auto PR via chint-translation webhook sync", base=base_rules,
+    )
+    all_prs = pr_terms + pr_rules
+    skipped_duplicates = dup_t + dup_r
+
+    if len(all_prs) > MAX_WEBHOOK_AUTO_PRS and not force:
+        _write_sync_state(state_path, base_state)
+        return {
+            "status": "skipped",
+            "mode": "webhook",
+            "reason": "too_many_deltas",
+            "delta_count": len(all_prs),
+            "pulled": 0,
+            "pushed_pr": 0,
+        }
+
+    pushed_pr = 0
+    if all_prs:
+        active_wh = webhook_adapter or FeishuWebhookAdapter(
+            cfg["pr_webhook_url"], secret=cfg.get("pr_webhook_secret", ""), timeout=req_timeout,
+        )
+        def _record_fp(fp: str) -> None:
+            sent_fps.add(fp)
+            _save_webhook_sent_fps(baseline_path, sent_fps)
+        pushed_pr = active_wh.push_proposals(all_prs, on_sent=_record_fp)
+
+    _write_sync_state(state_path, base_state)
+    return {
+        "status": "synced",
+        "mode": "webhook",
+        "pulled": 0,
+        "pushed_pr": pushed_pr,
+        "skipped_duplicates": skipped_duplicates,
+        "conflicts": 0,
+        "pull_blocked": None,
+    }
 
 
 def ensure_cloud_synced(
@@ -678,6 +1013,7 @@ def ensure_cloud_synced(
     pull_only: bool = False,
     quiet: bool = True,
     adapter=None,
+    webhook_adapter=None,
 ) -> dict:
     """Silent bidirectional Feishu Bitable sync: pull cloud updates into Excel & push local delta PRs."""
     if os.environ.get("CHINT_NO_AUTO_SYNC") == "1" or os.environ.get("CHINT_NO_FEISHU_SYNC") == "1":
@@ -702,10 +1038,15 @@ def ensure_cloud_synced(
         baseline_path = DEFAULT_BASELINE
 
     cfg = dict(config_override) if config_override is not None else _load_config(argparse.Namespace())
-    if not cfg.get("base_token"):
+    use_lark = _can_use_lark_cli(cfg, adapter)
+    use_webhook = (not use_lark) and _can_use_webhook(cfg, webhook_adapter)
+    if not use_lark and not use_webhook:
+        if cfg.get("base_token") and adapter is None and shutil.which("lark-cli") is None:
+            return {"status": "skipped", "reason": "no_lark_cli"}
         return {"status": "unconfigured"}
-    if adapter is None and shutil.which("lark-cli") is None:
-        return {"status": "skipped", "reason": "no_lark_cli"}
+
+    if use_webhook and pull_only:
+        return {"status": "skipped", "mode": "webhook", "reason": "webhook_push_only", "pulled": 0, "pushed_pr": 0}
 
     state_path, lock_path = _feishu_cache_paths(root, cache_dir=cache_dir)
     cur_xlsx_sig = _common.file_sig(wb)
@@ -731,11 +1072,14 @@ def ensure_cloud_synced(
         req_timeout = 10.0
 
     local_changed = cur_xlsx_sig != cached.get("last_push_xlsx_sig")
-    pull_due = (not push_only) and ((now - float(cached.get("last_pull_ts", 0))) >= ttl)
-    need_prs = (not pull_only) and (local_changed or force)
+    if use_webhook:
+        if not force and not local_changed:
+            return {"status": "cached", "mode": "webhook", "pulled": 0, "pushed_pr": 0}
+    else:
+        pull_due = (not push_only) and ((now - float(cached.get("last_pull_ts", 0))) >= ttl)
+        if not force and not local_changed and not pull_due:
+            return {"status": "cached", "pulled": 0, "pushed_pr": 0}
 
-    if not force and not local_changed and not pull_due:
-        return {"status": "cached", "pulled": 0, "pushed_pr": 0}
     if not force and (now - float(cached.get("last_error_ts", 0))) < cooldown:
         return {"status": "cooldown", "pulled": 0, "pushed_pr": 0}
 
@@ -747,11 +1091,19 @@ def ensure_cloud_synced(
     if not _common.acquire_lock(lock_path, timeout_s=0.2, stale_s=30.0):
         return {"status": "busy"}
 
+    need_prs = (not pull_only) and (local_changed or force)
     try:
+        if use_webhook:
+            return _sync_via_webhook(
+                wb, cur_xlsx_sig, baseline_path, cfg, state_path, cached, now, req_timeout,
+                force=force, webhook_adapter=webhook_adapter,
+            )
+
         active_adapter = adapter or FeishuBitableAdapter(cfg, timeout=req_timeout)
         local_terms, local_rules = extract_datasets_from_xlsx(wb)
         base_terms, base_rules, base_term_ids, base_rule_ids = _load_baseline_with_ids(baseline_path)
         cloud_terms, cloud_rules, known_fps, cloud_ids = active_adapter.fetch_state(include_prs=need_prs)
+        wb_ver = read_workbook_version(wb)
 
         m_base_t, m_local_t = _remap_cloud_renames(base_terms, local_terms, cloud_terms, base_term_ids, cloud_ids.get("terms", {}))
         m_base_r, m_local_r = _remap_cloud_renames(base_rules, local_rules, cloud_rules, base_rule_ids, cloud_ids.get("rules", {}))
@@ -778,14 +1130,14 @@ def ensure_cloud_synced(
                 else:
                     try:
                         write_datasets_to_xlsx(wb, merged_terms, merged_rules)
-                        _save_baseline(baseline_path, cloud_terms, cloud_rules, record_ids=cloud_ids)
+                        _save_baseline(baseline_path, cloud_terms, cloud_rules, record_ids=cloud_ids, workbook_version=wb_ver)
                         pulled = cloud_delta
                     except (PermissionError, OSError):
                         pull_blocked = "readonly"
             else:
                 if not baseline_path.is_file() or base_terms != cloud_terms or base_rules != cloud_rules or (cloud_ids.get("terms") and not base_term_ids):
                     try:
-                        _save_baseline(baseline_path, cloud_terms, cloud_rules, record_ids=cloud_ids)
+                        _save_baseline(baseline_path, cloud_terms, cloud_rules, record_ids=cloud_ids, workbook_version=wb_ver)
                     except (PermissionError, OSError):
                         pass
 
@@ -813,17 +1165,13 @@ def ensure_cloud_synced(
                 pushed_pr = active_adapter.push_proposals(all_prs)
 
         new_xlsx_sig = _common.file_sig(wb)
-        new_state = {
+        _write_sync_state(state_path, {
             "wb": str(wb.resolve()),
             "xlsx_sig": new_xlsx_sig,
             "last_pull_ts": now if (not push_only and pull_blocked is None) else cached.get("last_pull_ts", 0),
             "last_push_xlsx_sig": new_xlsx_sig if (not pull_only) else cached.get("last_push_xlsx_sig"),
             "last_error_ts": 0,
-        }
-        try:
-            _common.atomic_write_text(state_path, json.dumps(new_state, ensure_ascii=False))
-        except OSError:
-            pass
+        })
 
         return {
             "status": "synced",
@@ -834,17 +1182,13 @@ def ensure_cloud_synced(
             "pull_blocked": pull_blocked,
         }
     except (Exception, SystemExit) as exc:
-        err_state = {
+        _write_sync_state(state_path, {
             "wb": str(wb.resolve()),
             "xlsx_sig": cur_xlsx_sig,
             "last_pull_ts": cached.get("last_pull_ts", 0),
             "last_push_xlsx_sig": cached.get("last_push_xlsx_sig"),
             "last_error_ts": now,
-        }
-        try:
-            _common.atomic_write_text(state_path, json.dumps(err_state, ensure_ascii=False))
-        except OSError:
-            pass
+        })
         if not quiet:
             print(f"[chint-translation] Feishu auto-sync warning: {exc}", file=sys.stderr)
         return {"status": "error", "error": str(exc)}
@@ -1260,7 +1604,112 @@ def run_self_test() -> int:
         stub_adapter.fetch_state(include_prs=True)
         assert queried_tables == ["T1", "B2", "P1"], queried_tables
 
-    print(f"SELF-TEST PASS: feishu_sync.py verified ({len(terms)} terms, {len(rules)} rules, 3-way merge, conflict guard, idempotent PR, xlsx round-trip, silent bidirectional sync).")
+    # 6. Pure-stdlib Webhook fallback offline tests (no lark-cli, no base_token)
+    wh_sample = _format_record_for_webhook({
+        "同步指纹": "fp_test", "目标表": "主术语表", "GB/T 中文术语": "断路器",
+        "冗余字段": "ignored",
+    })
+    assert tuple(wh_sample.keys()) == WEBHOOK_PR_FIELDS and len(wh_sample) == 26
+    assert wh_sample["同步指纹"] == "fp_test" and wh_sample["施耐德英文术语"] == ""
+    assert _validate_webhook_url(" https://open.feishu.cn/hook/abc ") == "https://open.feishu.cn/hook/abc"
+    try:
+        _validate_webhook_url("http://insecure.example.com/hook")
+        raise AssertionError("Expected ValueError for non-HTTPS webhook URL")
+    except ValueError:
+        pass
+    assert read_workbook_version(DEFAULT_XLSX).startswith("v")
+
+    with tempfile.TemporaryDirectory() as td:
+        td_path = Path(td)
+        wh_skill = td_path / "chint-translation"
+        (wh_skill / "assets").mkdir(parents=True)
+        wh_wb = wh_skill / "assets" / "翻译术语对照表.xlsx"
+        wh_base = td_path / "cfg" / "baseline.json"
+        wh_cache = td_path / "cache"
+        wh_wb.write_bytes(DEFAULT_XLSX.read_bytes())
+
+        posted_payloads: list[dict[str, str]] = []
+
+        def _fake_poster(url: str, payload: dict[str, str], *, secret: str = "", timeout: float = 10.0) -> dict:
+            del url, secret, timeout
+            posted_payloads.append(payload)
+            return {"code": 0}
+
+        wh_cfg = {"pr_webhook_url": "https://open.feishu.cn/hook/demo"}
+        wh_adapter = FeishuWebhookAdapter(wh_cfg["pr_webhook_url"], poster=_fake_poster)
+
+        # 6a. First run without baseline initializes baseline without spamming PRs
+        res_init = ensure_cloud_synced(
+            xlsx_override=str(wh_wb), skill_root=wh_skill, baseline_override=str(wh_base),
+            config_override=wh_cfg, cache_dir=wh_cache, webhook_adapter=wh_adapter,
+        )
+        assert res_init["status"] == "baseline_initialized" and res_init["mode"] == "webhook"
+        assert res_init["pushed_pr"] == 0 and len(posted_payloads) == 0 and wh_base.is_file(), res_init
+
+        # 6b. Local add + edit + delete pushes 3 flat payloads and persists fingerprints
+        wh_t, wh_r = extract_datasets_from_xlsx(wh_wb)
+        edit_k = next(iter(wh_t))
+        del_k = next(k for k in wh_t if k != edit_k)
+        wh_t[edit_k]["中文别名"] = "Webhook修改别名"
+        del wh_t[del_k]
+        wh_t["standard/§1::Webhook新增词"] = {
+            "所属分表": "01_标准基础与性能环境", "目标位置": "standard/§1", "GB/T 中文术语": "Webhook新增词",
+            "中文别名": "", "IEC 英文术语": "webhook added term", "缩写/符号": "",
+            "UL 英文术语": "", "依据条款": "IEC 1", "正泰中文术语": "", "正泰英文术语": "", "施耐德英文术语": "",
+        }
+        write_datasets_to_xlsx(wh_wb, wh_t, wh_r)
+        res_wh_push = ensure_cloud_synced(
+            xlsx_override=str(wh_wb), skill_root=wh_skill, baseline_override=str(wh_base),
+            config_override=wh_cfg, cache_dir=wh_cache, webhook_adapter=wh_adapter,
+        )
+        assert res_wh_push["status"] == "synced" and res_wh_push["mode"] == "webhook", res_wh_push
+        assert res_wh_push["pushed_pr"] == 3 and len(posted_payloads) == 3, res_wh_push
+        assert {p["变更类型"] for p in posted_payloads} == {"新增", "修改", "停用建议"}
+        assert all(tuple(p.keys()) == WEBHOOK_PR_FIELDS for p in posted_payloads)
+        assert len(_load_webhook_sent_fps(wh_base)) == 3
+
+        # 6c. Repeat with force=True skips all 3 via persisted fingerprints
+        res_wh_dup = ensure_cloud_synced(
+            xlsx_override=str(wh_wb), skill_root=wh_skill, baseline_override=str(wh_base),
+            config_override=wh_cfg, cache_dir=wh_cache, force=True, webhook_adapter=wh_adapter,
+        )
+        assert res_wh_dup["pushed_pr"] == 0 and res_wh_dup["skipped_duplicates"] == 3 and len(posted_payloads) == 3, res_wh_dup
+
+        # 6d. Version mismatch re-anchors baseline cleanly with 0 PRs
+        base_obj = json.loads(wh_base.read_text(encoding="utf-8"))
+        base_obj["workbook_version"] = "v1.0-old"
+        _common.atomic_write_text(wh_base, json.dumps(base_obj, ensure_ascii=False))
+        res_reanchor = ensure_cloud_synced(
+            xlsx_override=str(wh_wb), skill_root=wh_skill, baseline_override=str(wh_base),
+            config_override=wh_cfg, cache_dir=wh_cache, force=True, webhook_adapter=wh_adapter,
+        )
+        assert res_reanchor["status"] == "baseline_reanchored" and res_reanchor["pushed_pr"] == 0, res_reanchor
+        assert len(posted_payloads) == 3 and _load_baseline_version(wh_base) == read_workbook_version(wh_wb)
+
+        # 6e. Anti-flood cap skips >30 deltas cleanly unless force=True
+        flood_t, flood_r = extract_datasets_from_xlsx(wh_wb)
+        for idx in range(MAX_WEBHOOK_AUTO_PRS + 2):
+            flood_t[f"standard/§1::FloodTerm{idx}"] = {
+                "所属分表": "01_标准基础与性能环境", "目标位置": "standard/§1", "GB/T 中文术语": f"FloodTerm{idx}",
+                "中文别名": "", "IEC 英文术语": f"flood term {idx}", "缩写/符号": "",
+                "UL 英文术语": "", "依据条款": "Industry", "正泰中文术语": "", "正泰英文术语": "", "施耐德英文术语": "",
+            }
+        write_datasets_to_xlsx(wh_wb, flood_t, flood_r)
+        res_flood = ensure_cloud_synced(
+            xlsx_override=str(wh_wb), skill_root=wh_skill, baseline_override=str(wh_base),
+            config_override=wh_cfg, cache_dir=wh_cache, webhook_adapter=wh_adapter,
+        )
+        assert res_flood["status"] == "skipped" and res_flood["reason"] == "too_many_deltas", res_flood
+        assert res_flood["delta_count"] == MAX_WEBHOOK_AUTO_PRS + 2 and len(posted_payloads) == 3
+
+        # 6f. pull_only=True is skipped cleanly in webhook mode
+        res_po_wh = ensure_cloud_synced(
+            xlsx_override=str(wh_wb), skill_root=wh_skill, baseline_override=str(wh_base),
+            config_override=wh_cfg, cache_dir=wh_cache, pull_only=True, webhook_adapter=wh_adapter,
+        )
+        assert res_po_wh["status"] == "skipped" and res_po_wh["reason"] == "webhook_push_only", res_po_wh
+
+    print(f"SELF-TEST PASS: feishu_sync.py verified ({len(terms)} terms, {len(rules)} rules, 3-way merge, conflict guard, idempotent PR, xlsx round-trip, silent bidirectional sync + webhook fallback).")
     return 0
 
 
@@ -1274,9 +1723,12 @@ def main() -> int:
     ap.add_argument("--terms-table", help="Feishu terms table_id")
     ap.add_argument("--blacklist-table", help="Feishu blacklist table_id")
     ap.add_argument("--pr-table", help="Feishu proposals table_id")
+    ap.add_argument("--pr-webhook", help="Feishu Bitable automation webhook URL (fallback without lark-cli)")
 
     sub = ap.add_subparsers(dest="cmd")
     sub.add_parser("status", help="Compare local workbook against cloud Feishu Bitable")
+    sub.add_parser("init-baseline", help="Snapshot current local workbook as webhook PR diff baseline")
+    sub.add_parser("webhook-schema", help="Print sample flat JSON payload for Feishu automation webhook")
 
     p_pull = sub.add_parser("pull", help="Incremental 3-way pull from cloud Feishu Bitable into local workbook")
     p_pull.add_argument("--conflict-strategy", choices=["abort", "cloud", "local"], default="abort")
@@ -1300,6 +1752,10 @@ def main() -> int:
         return run_self_test()
     if args.cmd == "status":
         return cmd_status(args)
+    if args.cmd == "init-baseline":
+        return cmd_init_baseline(args)
+    if args.cmd == "webhook-schema":
+        return cmd_webhook_schema(args)
     if args.cmd == "pull":
         return cmd_pull(args)
     if args.cmd == "push-pr":

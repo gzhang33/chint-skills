@@ -9,6 +9,8 @@ if git diff --cached --name-only | grep -Fxq "$XLSX"; then
           skills/chint-translation/references/iec_annexes.md \
           skills/chint-translation/references/audit_blacklist.md \
           skills/chint-translation/references/departments/acb.md \
-          skills/chint-translation/references/departments/mccb.md
+          skills/chint-translation/references/departments/mccb.md \
+          skills/chint-translation/references/competitors/schneider.md \
+          skills/chint-translation/references/internal_catalog_comparison.md
   python3 skills/chint-translation/scripts/sync_terms.py --check --verify
 fi

@@ -114,9 +114,9 @@ SPEC: dict[str, dict] = {
         file="references/competitors/schneider.md",
         cols=("zh", "en", "schneider_en"), total=4,
     ),
-    "catalog/chint_nxa": dict(
+    "catalog/chint_internal": dict(
         kind="catalog",
-        file="references/chint_nxa_catalog.md",
+        file="references/internal_catalog_comparison.md",
         cols=("zh", "en", "chint_zh", "chint_en"), total=5,
     ),
 }
@@ -183,12 +183,12 @@ def load_rows(path: Path) -> dict[str, list[dict]]:
         ch_en = r.get("正泰英文术语", "")
         if (ch_zh or ch_en) and r["GB/T 中文术语"] not in seen_chint:
             seen_chint.add(r["GB/T 中文术语"])
-            groups["catalog/chint_nxa"].append({
+            groups["catalog/chint_internal"].append({
                 "zh": r["GB/T 中文术语"],
                 "en": r["IEC 英文术语"],
                 "chint_zh": ch_zh,
                 "chint_en": ch_en,
-                "loc": "catalog/chint_nxa",
+                "loc": "catalog/chint_internal",
                 "_key": r["GB/T 中文术语"],
                 "_where": f"{r['_sheet']}!{r['_row']}",
             })

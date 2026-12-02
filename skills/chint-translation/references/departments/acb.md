@@ -1,12 +1,12 @@
 # ACB Department Terminology & CHINT Accessory Standard (`acb.md`)
 
-> **Department Isolation**: ACB Department only (`NXA`, `NA8`, `NA1`). Load alongside `SKILL.md` and `iec_60947_2_standard.md`.
+> **Category Isolation**: Air circuit-breaker (ACB) category only. Load alongside `SKILL.md` and `iec_60947_2_standard.md`.
 
-## 1. Applicable Series & Session Datasheet References
+## 1. Category Scope & Session Datasheet References
 
-- **Applicable CHINT Series**: `NXA` (Kunlun series), `NA8`, `NA1` (keep registered series codes verbatim).
+- **Applicable Category**: Low-voltage air circuit-breakers (ACB); keep any registered product series or model codes from session source documents verbatim.
 - **Primary Standard**: `IEC 60947-2:2024` (`GB/T 14048.2—2020`).
-- **Session Datasheets**: Resolve exact SKU codes (`{{code}}{{frame}}-A1 {{voltage_code}} {{duty_code}}`) and `{{...}}` slots solely from session datasheets or catalogues.
+- **Session Datasheets**: Resolve exact SKU ordering codes, voltage/duty codes, and `{{...}}` slots solely from session datasheets or catalogues.
 
 ---
 
