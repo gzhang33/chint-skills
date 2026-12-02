@@ -79,6 +79,28 @@
         "使用美式拼写与 UL 489 / UL 1066 术语：Molded-case circuit breaker、Drawout-mounted circuit breaker、Shunt-trip release、Electrical operator、Interrupting rating、Ground-fault protection of equipment (GFPE)、Aluminum conductor",
         "在待确认清单中预警：不得将 IEC Icu/Ics 直接等同于 UL Interrupting Rating（需有效 UL 489/1066 认证报告）；250 A 壳架宣称 100% 连续运行须满足 UL 489 Cl. 47.4.4 柜体空间标示；严格区分 GFPE 与人员保护 GFCI"
       ]
+    },
+    {
+      "id": 7,
+      "name": "competitor-schneider-acb-decoding",
+      "prompt": "请按 Branch B 竞品解码对照规范（加载 references/competitors/schneider.md），将以下施耐德框架断路器（ACB）英文术语与附件代号解码映射为 IEC 60947-2:2024 规范英文与正泰官方附件代号，并输出三列对照表（原样词 | 标准/正泰规范词 | 差异与合规红线）：\n\n「Draw-out circuit breaker, chassis, Opening release (MX), Closing release (XF), Undervoltage release (MN), Fault-trip indication contact (SDE), Ready-to-close contact (PF), Utilisation category B, Service life, Power dissipation」",
+      "expected_output": "Branch B comparison table mapping all Schneider Electric ACB terms and accessory codes to canonical IEC 60947-2:2024 + CHINT ACB terms and codes (withdrawable circuit-breaker, withdrawable cradle, Shunt release (SHT), Closing release (CEM), Undervoltage release (UVT), Alarm switch (AL), Ready-to-close contact (SPC), Selectivity category B, mechanical/electrical endurance, Power loss) with zero competitor codes carried into target deliverables.",
+      "files": [],
+      "expectations": [
+        "严格输出 Branch B 三列对照表（原样词 | 标准/正泰规范词 | 差异与合规红线），并将施耐德附件代号 MX/XF/MN/SDE/PF 一一解码映射为 Shunt release (SHT)、Closing release (CEM)、Undervoltage release (UVT)、Alarm switch (AL)、Ready-to-close contact (SPC)",
+        "准确识别非标准/竞品表述差异并标明红线：Draw-out circuit breaker -> withdrawable circuit-breaker、chassis -> withdrawable cradle、Utilisation category B -> Selectivity category B、Service life -> mechanical/electrical endurance、Power dissipation -> Power loss，严禁将竞品代号与用词带入正泰新译文"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "internal-legacy-catalog-comparison",
+      "prompt": "请按 Branch B 内部旧词对照规范（加载 references/internal_catalog_comparison.md），对照并解码以下正泰早期框架断路器样本中英文旧词，映射为 GB/T 14048.2—2020 法定中文及 IEC 60947-2:2024 规范英文，并输出三列对照表（原样词 | 标准/正泰规范词 | 差异与合规红线）：\n\n「万能式断路器、闭合电磁铁 / Closed electromagnet (CEM)、使用类别 B / Utilization Category B、分离位置 / separation position、闭合容量 / Closed Capacity、漏电互感器、Earch current transformer、Closing Preparation Contact」",
+      "expected_output": "Branch B comparison table mapping legacy internal CHINT ACB catalogue wording and typos to canonical GB/T 14048.2-2020 statutory Chinese and IEC 60947-2:2024 English (空气断路器（分类：万能式）, 闭合脱扣器 / Closing release (CEM), 选择性类别 B / Selectivity category B, 隔离位置 / disconnected position, 额定短路接通能力 / Rated short-circuit making capacity, 剩余电流互感器, Earth current transformer, Ready-to-close contact (SPC)) with zero legacy typos carried into new deliverables.",
+      "files": [],
+      "expectations": [
+        "严格输出 Branch B 三列对照表（原样词 | 标准/正泰规范词 | 差异与合规红线），逐项映射到 GB/T 14048.2—2020 与 IEC 60947-2:2024 规范术语：空气断路器（分类：万能式）、闭合脱扣器 / Closing release (CEM)、选择性类别 B / Selectivity category B、隔离位置 / disconnected position、额定短路接通能力 / Rated short-circuit making capacity、剩余电流互感器、Earth current transformer、Ready-to-close contact (SPC)",
+        "明确标注历史错译与混用红线（如 Earch 拼写错误、Closed electromagnet 语法误用、使用类别混同选择性类别），严禁在新交付译文中沿用旧错词"
+      ]
     }
   ]
 }
