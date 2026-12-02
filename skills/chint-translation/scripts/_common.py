@@ -7,7 +7,6 @@ import importlib.util
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -257,12 +256,6 @@ def _read_feishu_config_dict() -> dict:
         return {}
 
 
-def _has_feishu_base_config() -> bool:
-    if os.environ.get("CHINT_FEISHU_BASE_TOKEN", "").strip():
-        return True
-    return bool(str(_read_feishu_config_dict().get("base_token", "")).strip())
-
-
 def _has_feishu_webhook_config() -> bool:
     if os.environ.get("CHINT_FEISHU_PR_WEBHOOK", "").strip():
         return True
@@ -270,11 +263,11 @@ def _has_feishu_webhook_config() -> bool:
 
 
 def _has_feishu_config() -> bool:
-    return _has_feishu_base_config() or _has_feishu_webhook_config()
+    return _has_feishu_webhook_config()
 
 
 def maybe_auto_sync_terms(skill_root: Path) -> None:
-    """Fast-path cache check; trigger non-blocking Feishu refresh & local Excel->MD sync only when stale."""
+    """Fast-path cache check; trigger non-blocking Webhook PR & local Excel->MD sync when stale."""
     if os.environ.get("CHINT_NO_AUTO_SYNC") == "1":
         return
 
@@ -291,9 +284,7 @@ def maybe_auto_sync_terms(skill_root: Path) -> None:
     key = hashlib.sha256(str(root).encode("utf-8")).hexdigest()[:16]
     wb_sig = file_sig(wb)
 
-    has_lark_mode = shutil.which("lark-cli") is not None and _has_feishu_base_config()
-    has_webhook_mode = _has_feishu_webhook_config()
-    if os.environ.get("CHINT_NO_FEISHU_SYNC") != "1" and (has_lark_mode or has_webhook_mode):
+    if os.environ.get("CHINT_NO_FEISHU_SYNC") != "1" and _has_feishu_webhook_config():
         f_state = cdir / f"feishu-state-{key}.json"
         f_cached: dict = {}
         try:
@@ -303,17 +294,12 @@ def maybe_auto_sync_terms(skill_root: Path) -> None:
             f_cached = {}
         now = time.time()
         try:
-            ttl = float(os.environ.get("CHINT_FEISHU_PULL_TTL", "1800"))
-        except ValueError:
-            ttl = 1800.0
-        try:
             cooldown = float(os.environ.get("CHINT_FEISHU_ERROR_COOLDOWN", "60"))
         except ValueError:
             cooldown = 60.0
         local_changed = wb_sig != f_cached.get("last_push_xlsx_sig")
-        pull_due = has_lark_mode and ((now - float(f_cached.get("last_pull_ts", 0))) >= ttl)
         in_cooldown = (now - float(f_cached.get("last_error_ts", 0))) < cooldown
-        if (local_changed or pull_due) and not in_cooldown:
+        if local_changed and not in_cooldown:
             feishu_sp = root / "scripts" / "feishu_sync.py"
             if feishu_sp.is_file():
                 try:

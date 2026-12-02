@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-from bisect import insort
 import json
 import re
 import sys
@@ -322,22 +321,13 @@ def _role_prio(role: str) -> int:
     return 4
 
 
-def _span_covered(start: int, end: int, covered: list[tuple[int, int]]) -> bool:
-    for cs, ce in covered:
-        if cs > start:
-            break
-        if ce >= end:
-            return True
-    return False
-
-
 def lookup_terms(units: list[tuple[str, str]], entries: list[dict], direction: str) -> dict:
     full_text = "\n".join(t for _, t in units)
     full_text_low = full_text.lower()
     same_len_casefold = len(full_text_low) == len(full_text)
     matched: list[dict] = []
     seen_targets: set[tuple[str, str]] = set()
-    covered_spans: list[tuple[int, int]] = []
+    covered_mask = bytearray(len(full_text))
 
     if direction == "zh2en":
         candidates: list[tuple[str, dict]] = []
@@ -362,12 +352,12 @@ def lookup_terms(units: list[tuple[str, str]], entries: list[dict], direction: s
                     if idx < 0:
                         break
                     end = idx + klen
-                    if not _span_covered(idx, end, covered_spans):
+                    if 0 in covered_mask[idx:end]:
                         hits.append((idx, end))
                     pos = end
             else:
                 pat_re = re.compile(re.escape(key), re.IGNORECASE)
-                hits = [(m.start(), m.end()) for m in pat_re.finditer(full_text) if not _span_covered(m.start(), m.end(), covered_spans)]
+                hits = [(m.start(), m.end()) for m in pat_re.finditer(full_text) if 0 in covered_mask[m.start():m.end()]]
             if hits:
                 sig = (key, e["en"])
                 if sig in seen_targets:
@@ -375,7 +365,7 @@ def lookup_terms(units: list[tuple[str, str]], entries: list[dict], direction: s
                 seen_keys.add(key)
                 seen_targets.add(sig)
                 for h_start, h_end in hits:
-                    insort(covered_spans, (h_start, h_end))
+                    covered_mask[h_start:h_end] = b"\x01" * (h_end - h_start)
                 if units_low is None:
                     units_low = [(loc, txt.lower()) for loc, txt in units]
                 locs: list[str] = []
@@ -464,7 +454,7 @@ def lookup_terms(units: list[tuple[str, str]], entries: list[dict], direction: s
                     continue
                 flags = re.IGNORECASE
             pat_re = re.compile(rf"(?<![A-Za-z0-9]){re.escape(key)}(?![A-Za-z0-9])", flags)
-            hits = [m for m in pat_re.finditer(full_text) if not _span_covered(m.start(), m.end(), covered_spans)]
+            hits = [m for m in pat_re.finditer(full_text) if 0 in covered_mask[m.start():m.end()]]
             if key == "AL" and hits:
                 hits = [
                     h
@@ -478,7 +468,8 @@ def lookup_terms(units: list[tuple[str, str]], entries: list[dict], direction: s
                 seen_en_keys.add(k_low)
                 seen_targets.add(sig)
                 for h in hits:
-                    insort(covered_spans, (h.start(), h.end()))
+                    h_start, h_end = h.start(), h.end()
+                    covered_mask[h_start:h_end] = b"\x01" * (h_end - h_start)
                 locs = []
                 for loc, txt in units:
                     if pat_re.search(txt) and (key != "AL" or not _AL_CONDUCTOR_RE.search(txt)):
@@ -546,10 +537,11 @@ def run_self_test() -> int:
     targets_en = " | ".join(f"{m['target']} [{m['basis']}]" for m in r_en["matches"])
     assert "塑料外壳式断路器" in targets_en, targets_en
     assert "功耗" in targets_en, targets_en
-    icu1_hit = next(m for m in r_en["matches"] if "单极极限" in m["target"])
-    assert icu1_hit["target"] == "相-中性线交流电压下的额定单极极限短路分断能力", icu1_hit
-    assert "暂未收录" not in icu1_hit["target"] and "暂未收录" in icu1_hit["basis"] and icu1_hit["gb_missing"] is True, icu1_hit
-    ult_hit = next(m for m in r_en["matches"] if m["target"] == "极限短路分断能力")
+    # GB-gap descriptive entries are deliberately removed from the term bank;
+    # only statutory low-voltage apparatus term nouns remain.
+    assert not any("单极极限" in m["target"] for m in r_en["matches"]), r_en
+    assert not any("暂未收录" in m["basis"] for m in r_en["matches"]), r_en
+    ult_hit = next(m for m in r_en["matches"] if m["target"] == "短路分断（或接通）能力")
     assert ult_hit["gb_missing"] is False, ult_hit
 
     cbi_hit = lookup_terms([("P2:L2", "CBI and Circuit-breakers not fulfilling the requirements for overcurrent protection (CBIs)")], mccb_entries, "en2zh")
@@ -611,7 +603,15 @@ def run_self_test() -> int:
     finally:
         tpath.unlink(missing_ok=True)
 
-    print("SELF-TEST PASS: glossary_lookup.py verified (clean table cols, span dedup, range 万次, alias SSOT, missing --region error).")
+    bulk_zh = [(f"B{i}:L1", "抽屉式断路器配分励脱扣器、闭合电磁铁、欠电压脱扣器与报警开关。") for i in range(1, 1001)]
+    r_bulk_zh = lookup_terms(bulk_zh, acb_entries, "zh2en")
+    bulk_zh_targets = {m["target"] for m in r_bulk_zh["matches"]}
+    assert "Shunt release (SHT)" in bulk_zh_targets and "断路器" not in [m["matched_source"] for m in r_bulk_zh["matches"]], r_bulk_zh
+    bulk_en = [(f"B{i}:L1", "Withdrawable air circuit-breaker with Shunt release (SHT) and Closing release (CEM).") for i in range(1, 1001)]
+    r_bulk_en = lookup_terms(bulk_en, acb_entries, "en2zh")
+    assert any(m["target"] == "分励脱扣器" for m in r_bulk_en["matches"]), r_bulk_en
+
+    print("SELF-TEST PASS: glossary_lookup.py verified (clean table cols, span dedup, range 万次, alias SSOT, missing --region error, 1000-line mask).")
     return 0
 
 

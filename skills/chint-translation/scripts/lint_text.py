@@ -435,6 +435,34 @@ def strip_internal_fields(findings: list[dict]) -> list[dict]:
     return [{k: v for k, v in f.items() if not k.startswith("_")} for f in findings]
 
 
+def _group_lint_findings(findings: list[dict]) -> list[dict]:
+    """Group repeated lint findings by (severity, category, match, fix) with bounded sample locations."""
+    buckets: dict[tuple[str, str, str, str], dict] = {}
+    for f in findings:
+        key = (f["severity"], f["category"], f["match"], f["fix"])
+        g = buckets.get(key)
+        if g is None:
+            loc = str(f.get("location", ""))
+            buckets[key] = {
+                "severity": f["severity"],
+                "category": f["category"],
+                "match": f["match"],
+                "fix": f["fix"],
+                "count": 1,
+                "sample_locations": [loc] if loc else [],
+                "sample_excerpt": str(f.get("excerpt", "")),
+            }
+        else:
+            g["count"] += 1
+            loc = str(f.get("location", ""))
+            if loc and len(g["sample_locations"]) < 5 and loc not in g["sample_locations"]:
+                g["sample_locations"].append(loc)
+    return sorted(
+        buckets.values(),
+        key=lambda g: (g["severity"] != "HIGH", -g["count"], g["category"], g["match"]),
+    )
+
+
 def run_self_test() -> int:
     rules = load_rules_from_blacklist()
     assert all(len(v) > 0 for v in rules.values()), {k: len(v) for k, v in rules.items()}
@@ -515,7 +543,12 @@ def run_self_test() -> int:
     p_hits = [f for f in scan_units(bad_params, "acb", "en", rules) if f["category"] == "PARAM_HARD_ERROR"]
     assert len(p_hits) == 5, p_hits
 
-    print("SELF-TEST PASS: data-driven lint_text.py verified (audit_blacklist SSOT, 0 symbol false positives, Ed. 5 guard fixed, Tier-1 param hard errors).")
+    rep_units = [(f"P{i}:L1", "闭合电磁铁与功率损耗。") for i in range(1, 121)]
+    rep_clean = strip_internal_fields(scan_units(rep_units, "acb", "zh", rules))
+    rep_groups = _group_lint_findings([f for f in rep_clean if f["match"] == "闭合电磁铁"])
+    assert len(rep_groups) == 1 and rep_groups[0]["count"] == 120 and len(rep_groups[0]["sample_locations"]) == 5, rep_groups
+
+    print("SELF-TEST PASS: data-driven lint_text.py verified (audit_blacklist SSOT, 0 symbol false positives, Ed. 5 guard fixed, Tier-1 param hard errors, grouped summary).")
     return 0
 
 
@@ -530,6 +563,8 @@ def main() -> int:
     parser.add_argument("--dept", choices=["acb", "mccb", "all"], default="all")
     parser.add_argument("--mode", choices=["en", "zh"], default="en")
     parser.add_argument("--json", action="store_true", help="Output structured JSON")
+    parser.add_argument("--summary", action="store_true", help="Emit deduplicated grouped summary instead of per-occurrence findings")
+    parser.add_argument("--max-findings", type=int, default=50, help="Cap per-occurrence findings emitted (0 = unlimited)")
     parser.add_argument("--exit-zero", action="store_true", help="Exit 0 even when findings exist")
     parser.add_argument("--self-test", action="store_true", help="Run built-in verification suite")
     args = parser.parse_args()
@@ -547,24 +582,57 @@ def main() -> int:
 
         findings = scan_units(units, args.dept, args.mode, rules)
         clean_findings = strip_internal_fields(findings)
-        report = {
+        grouped = _group_lint_findings(clean_findings)
+        is_over_cap = (not args.summary) and args.max_findings > 0 and len(clean_findings) > args.max_findings
+        if args.summary:
+            shown_findings: list[dict] = []
+            truncated = bool(clean_findings)
+            omitted = len(clean_findings)
+        elif is_over_cap:
+            shown_findings = clean_findings[: args.max_findings]
+            truncated = True
+            omitted = len(clean_findings) - len(shown_findings)
+        else:
+            shown_findings = clean_findings
+            truncated = False
+            omitted = 0
+
+        report: dict[str, object] = {
             "source": loaded["source"],
             "dept": args.dept,
             "mode": args.mode,
             "total_units": loaded["total"],
             "scanned_units": loaded["scanned"],
             "finding_count": len(clean_findings),
+            "unique_issue_count": len(grouped),
             "high_count": sum(1 for f in clean_findings if f["severity"] == "HIGH"),
             "medium_count": sum(1 for f in clean_findings if f["severity"] != "HIGH"),
-            "findings": clean_findings,
+            "truncated": truncated,
+            "omitted_findings": omitted,
+            "findings": shown_findings,
         }
+        if args.summary or truncated:
+            report["grouped_summary"] = grouped
 
         if args.json:
             print(json.dumps(report, ensure_ascii=False, indent=2))
         else:
-            print(f"Scanned {report['scanned_units']}/{report['total_units']} units | findings={report['finding_count']} (HIGH={report['high_count']}, MEDIUM={report['medium_count']})")
-            for f in clean_findings:
-                print(f"[{f['location']}] ({f['severity']}/{f['category']}) '{f['match']}' -> {f['fix']}")
+            print(
+                f"Scanned {report['scanned_units']}/{report['total_units']} units | "
+                f"findings={report['finding_count']} (HIGH={report['high_count']}, MEDIUM={report['medium_count']}) "
+                f"unique={report['unique_issue_count']}"
+            )
+            if args.summary or is_over_cap:
+                for g in grouped:
+                    samples = ", ".join(g["sample_locations"])
+                    print(
+                        f"[{g['severity']}/{g['category']}] '{g['match']}' x{g['count']} -> {g['fix']} (samples: {samples})"
+                    )
+                if clean_findings:
+                    print("Hint: pass --max-findings 0 for the full per-line list.")
+            else:
+                for f in shown_findings:
+                    print(f"[{f['location']}] ({f['severity']}/{f['category']}) '{f['match']}' -> {f['fix']}")
         return 0 if args.exit_zero else (1 if clean_findings else 0)
     except Exception as exc:
         print(f"ERROR: {exc}", file=sys.stderr)

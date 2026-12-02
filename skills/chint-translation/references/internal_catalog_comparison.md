@@ -28,7 +28,6 @@
 | 抽屉式断路器 | withdrawable circuit-breaker | 抽屉式断路器 | draw-out circuit breakers | 英文用 draw-out circuit breakers / drawout type，标准拼写为 withdrawable circuit-breaker |
 | 壳架等级 | frame size | 壳架等级 | Frame Size | 样本亦混用“壳架电流”/ frame current，标准正名为壳架等级 / frame size |
 | 断路器 | circuit-breaker | 断路器 | Circuit Breaker | IEC 标准作带连字符小写 circuit-breaker |
-| 极限短路分断能力 / 相-中性线交流电压下的单极极限短路分断能力 (国标 2020 暂未收录，按 IEC 2024 译) / 运行短路分断能力 | ultimate short-circuit breaking capacity / individual pole ultimate short-circuit breaking capacity at phase-to-neutral AC voltage / service short-circuit breaking capacity | 额定极限短路分断能力 / — / 额定运行短路分断能力 | Rated Ultimate Short Circuit Breaking Capacity / — / Rated Service short Circuit Breaking Capacity | 样本含 Icu 与 Ics（漏连字符 short-circuit 且短 s 大小写混排）；Icu1 未收录 |
 | 断开时间 | opening time | 全分断时间 | Breaking Time | 样本参数表作“全分断时间 / Breaking Time”，标准为“断开时间 / opening time” |
 | 复位时间 | resetting time | 可返回时间 | Resettable Time | 样本特性表作“可返回时间 / Resettable Time”，亦作“返回时间 / Reset time” |
 | 额定瞬时短路电流整定值 | instantaneous short-circuit current setting | 瞬时动作的电流整定值 | Current setting values for instantaneous operation | 样本特性说明用描述性短语 |
@@ -123,4 +122,58 @@
 | 防护等级 (IP30/IP40/IP54) | Degree of Protection (IP30/IP40/IP54) | 防护等级 | Degree of Protection | 样本标为门框 IP20、正面 IP20 / 其余 IP00 |
 | 电流互感器变比 | ratio of the current transformer | 变比 | Transformation Ratio | 中性线互感器选型表中作“变比 / Transformation Ratio” |
 | 有效值互感器 | RMS sensing | 真有效值(RMS) | True RMS | 样本说明控制器测定真实有效值 / True RMS |
+| 隔离开关 | switch-disconnector | 隔离开关 | Switch-disconnector | 来自 V1 低压术语表；与 IEC 60947-3 / GB/T 14048.3 一致 |
+| 塑料外壳式断路器 | moulded-case circuit-breaker | 塑料外壳式断路器 | Moulded Case Circuit-breaker/MCCB | 来自 V1 低压术语表；IEC 标准英文带连字符小写 `moulded-case circuit-breaker` |
+| 可编程逻辑控制器 / 数字输入与输出 | programmable logic controller (PLC) / digital inputs and outputs | 可编程序(逻辑)控制器 / 可编程序控制器 | Programmable (Logic) Controller/PLC / Programmable Controller/PLC | 来自 V1 低压术语表；GB 2.22 作「可编程逻辑控制器」，IEC 3.18 作 `programmable logic controller (PLC)` |
+| 额定限制短路电流 | Rated conditional short-circuit current | 额定限制短路电流 | rated conditional short-circuit current | 来自 V1 低压术语表；与 IEC Annex L/M 用词一致 |
+| 具有剩余电流保护的断路器（CBR）：额定剩余动作电流 IΔn、额定剩余不动作电流 IΔno、额定剩余短路接通和分断能力 IΔm、极限不驱动时间 Δt、试验装置 T、动作功能（B.2.3）与电源电压无关或有关的 CBR（分类与试验亦作：功能上与电源电压无关或有关的 CBR，B.3.1、表 B.4） | Circuit-breakers incorporating residual current protection (CBRs); rated residual operating current (IΔn), rated residual non-operating current (IΔno), rated residual short-circuit making and breaking capacity (IΔm), limiting non-actuating time at 2 IΔn (Δt), test device (T), CBR functionally independent of or dependent on line voltage | 带剩余保护的塑壳断路器 / 漏电塑壳断路器 | Circuit-breaker Incorporating Residual Current Protection/CBR | 来自 V1 低压术语表；注意「漏电塑壳断路器」含红线禁词「漏电」，GB/T 法定名称为「具有剩余电流保护的断路器（CBR）」 |
+| 剩余电流装置模块（无内部电流分断装置）（MRCD）：端子型或穿线型、组合时间、极限不动作时间、准备状态、机械和电气寿命 | Modular residual current devices (without integral current breaking device) (MRCD; terminal / through-conductor, combination time, limiting non-operating time, ready condition, mechanical and electrical endurance) | 剩余电流装置模块 | Modular Residual Current Device/MRCD | 来自 V1 低压术语表；与 IEC Annex M / GB 附录 M 用词一致 |
+| 带自动重合闸功能的剩余电流保护断路器（CBAR）：对地泄漏监测型（M）、固定延时型（TD） | Circuit-breakers incorporating residual current protection with automatic reclosing functions (CBARs) (Type M IΔar / Type TD, mechanical endurance R.8.5) | 带自动重合闸功能的剩余电流保护断路器 | Circuit-breakers Incorporating Residual Current Protection with Auto-reclosing Functions/CBAR | 来自 V1 低压术语表；IEC R.1.2 连字符作 `auto-reclosing` 或 `automatic reclosing` |
+| 电磁兼容性 | Electromagnetic Compatibility (EMC) | 电磁兼容性EMC | electromagnetic compatibility | 来自 V1 低压术语表；与标准一致 |
+| 时间-电流特性曲线 | time-current characteristic | 时间-电流特性 | time-current characteristic | 来自 V1 低压术语表；GB 4.7.4 / IEC 5.7.4 一致 |
+| 剩余不动作电流 | residual non-operating current | 剩余不动作电流 | residual non-operating current | 来自 V1 低压术语表；与 IEC Annex B 一致 |
+| 额定剩余短路接通和分断能力 | rated residual short-circuit making and breaking capacity | 额定剩余接通和分断能力 | residual making and breaking capacity | 来自 V1 低压术语表；V1 省去「短路 / short-circuit」，完整标准名称见左列 |
+| 电流传感器（MRCD） | current-sensing means | 电流传感器 | Current Sensor | 来自 V1 低压术语表；IEC Annex M 术语为 `current-sensing means` |
+| MRCD 的动作时间 | operating time of an MRCD | 剩余电流动作时间 | operating time of an MRCD | 来自 V1 低压术语表；与 IEC M.2.2.2.1 一致 |
+| MRCD 的额定电源电压 | rated voltage of the voltage source of an MRCD | 额定电源电压 | rated supply voltage | 来自 V1 低压术语表；GB M.4.7.2 表 M.1 作「MRCD 的额定电源电压」 |
+| 重合闸时间 | reclosing time | 重合闸时间 | reclosing time | 来自 V1 低压术语表；与 IEC R.2.5 / GB R.2.5 一致 |
+| 额定电压 | rated voltage | 额定电压 | rated voltage | 来自 V1 低压术语表；标准对应 IEC 3.11.2, B.4.1 / GB 4.3.2；UL 489 Cl. 2.69 |
+| 额定工作电流 | rated operational current | 额定工作电流 | rated operational current | 来自 V1 低压术语表；与 GB 表 13 (4.4) / IEC Table 4 (4.4) 一致 |
+| 额定限制剩余短路电流 | rated conditional residual short-circuit current | 额定限制剩余短路电流 | rated conditional residual short-circuit current | 来自 V1 低压术语表；与 GB M.4.3.5 / IEC M.4.3.5 一致 |
+| 额定输出电压 | rated output voltage | 额定输出电压 | rated output voltage | 来自 V1 低压术语表；与 GB M.8.11 / IEC M.8.11 一致 |
+| 直流断路器 | DC circuit-breaker | 直流断路器 | DC circuit breaker | 来自 V1 低压术语表；IEC 标准带连字符 `DC circuit-breaker`，UL 489/1066 不带连字符 |
+| 电磁环境 | electromagnetic environment | 电磁环境 | electromagnetic environment | 来自 V1 低压术语表；与 GB J.1 / IEC J.1 一致 |
+| 过电压类别 | overvoltage category | 过电压类别 | over voltage、over-tension、overvoltage category | 来自 V1 低压术语表；V1 英文混入中文顿号及非标同义词，标准仅用 `overvoltage category`（GB P.4 / IEC P.4 / UL 489） |
+| 电压降 | voltage drop | 电压降 | voltage drop | 来自 V1 低压术语表；与 GB 附录 G / IEC G.4.2 / UL 489 Cl. 37.1.3 / UL 1066 Cl. 20.2 一致 |
+| 响应时间 | response time | 响应时间 | response time | 来自 V1 低压术语表；与 GB M.8.8.3.2 / IEC M.8.8.3.2 一致 |
+| 释放电压 | drop-out voltage | 释放电压 | release voltage | 来自 V1 低压术语表；GB 8.3.3.4.2.3 1) 称「释放电压」，IEC 9.3.4.4.2.3 i) 作 `drop-out voltage` |
+| 分断电流 | breaking current | 分断电流 | breaking current (of a switching device or a fuse) | 来自 V1 低压术语表；与 GB 2.1 / IEC 5.3.6.2.2 一致 |
+| 过载电流 | overload current | 过载电流 | overload current | 来自 V1 低压术语表；与 GB 2.21 / IEC 3.16 一致 |
+| 短路电流 | short-circuit current | 短路电流 | short-circuit current | 来自 V1 低压术语表；与 GB 2.15 / IEC 3.11 / UL 489 / UL 1066 一致 |
+| 瞬时脱扣电流 |  | 瞬时脱扣电流 | instantaneous tripping current | 来自 V1 低压术语表；GB A.5.2.2 收录「瞬时脱扣电流」，IEC 2024 移至 IEC 60947-1 Annex X |
+| 电涌保护器（UL 术语） |  | 电涌保护器 | Surge Protective Device | 来自 V1 低压术语表；UL 489 Cl. 2.13, Sec. 44 对应 `Surge Protective Device`（IEC 60947-2 未单列） |
+| 接地故障电流整定值 | Ground-fault current setting | 接地故障电流整定值及时间 | earth fault current | 来自 V1 低压术语表；G 段保护在 IEC 中用 `ground-fault`，`earth fault` 用于附录 B/M 剩余电流语境 |
+| 分励脱扣器 / 欠电压脱扣器 | Shunt release (SHT) / Undervoltage release (UVT) | 分励脱扣器 / 欠压脱扣器 | Shunt Release/SHT / Under Voltage Release | 来自 V1 低压术语表；中文「欠压」简写应规整为「欠电压脱扣器」，英文 `Undervoltage` 连写 |
+| 辅助触头 / 报警开关 | Auxiliary contact (AX) / Alarm switch (AL) | 辅助触头 / 报警触头 | Auxiliary Contact / Alarm Contact | 来自 V1 低压术语表；MCCB 报警附件标准译名为「报警开关 / Alarm switch (AL)」 |
+| 相间隔板 / 接线端子罩 / 扩展端子罩 | Interphase barrier / Terminal shield / Extended terminal shield | 端子罩 / 防护端子罩 | Terminal Cover / Protective terminal cover | 来自 V1 低压术语表；UL 489 Cl. 47.1.13 用 `Terminal Cover`，IEC 通用 `Terminal shield` |
+| 热式脱扣器 | thermal type release | 热脱扣器 | Thermal release | 来自 V1 低压术语表；GB/IEC 标准名称为「热式脱扣器 / thermal type release」 |
+| 失压脱扣器 | no-voltage release | 失压脱扣器 | Zero-voltage Release | 来自 V1 低压术语表；IEC Table 4 (4.2) 作 `no-voltage release` |
+| 脱扣器 | trip unit | 脱扣器 | Trip unit | 来自 V1 低压术语表；与 GB 4.7 / IEC 5.3.6.4 / UL 489 Cl. 2.28 一致 |
+| 剩余电流脱扣器 | residual current release | 剩余电流脱扣器 / 漏电脱扣器 | Residual current release / Leakage tripping unit | 来自 V1 低压术语表；GB R.7.2.2 / IEC R.7.2.2 作 `剩余电流脱扣器 / residual current release`；「漏电脱扣器」命中 GB/T 红线 |
+| 过电压脱扣器（UL 术语） |  | 过电压脱扣器 / 过压脱扣器 | Overvoltage Release / Overvoltage release | 来自 V1 低压术语表；UL 489 Sec. 84 对应 `Overvoltage-Trip Release Device` |
+| 操作机构 | operating mechanism | 操作机构 | Operating mechanism | 来自 V1 低压术语表；与 GB 3.4 / IEC 4.2 / UL 489 Cl. 6.5 / UL 1066 Cl. 11 一致 |
+| 联锁机构 | interlocks / withdrawal mechanism interlocks | 联锁机构 | Interlocking mechanism | 来自 V1 低压术语表；GB 8.3.3.4.5 作「联锁机构」，IEC 9.3.4.4.5 作 `interlocks` |
+| 脱扣机构（UL 术语） |  | 脱扣机构 | Tripping mechanism | 来自 V1 低压术语表；UL 489 Cl. 27.6.1 作 `tripping mechanism` |
+| 触头 | contact / contacts | 触头 / 触点 | Contact / Contacts | 来自 V1 低压术语表；GB 2.1 / IEC 3.1 主触头与开关触头称「触头」，UL 489/1066 作 `Contacts` |
+| 接线端子 | terminal | 接线端子 / 接线柱 | Terminal | 来自 V1 低压术语表；与 GB 7.1.8.4 / IEC M.8.10 / UL 489 Cl. 2.59 / UL 1066 Cl. 16.3 一致 |
+| 中性端子 | neutral terminal | 中性端子 | Neutral Terminal | 来自 V1 低压术语表；与 GB 图 B.4 / IEC Fig. B.4 / UL 489 Cl. 38.3.11 一致 |
+| 母排 | busbar | 母排 / 母线 | Busbar | 来自 V1 低压术语表；与 GB F.4.2 / IEC D.5.3 / UL 489 Table 26.1 一致 |
+| 壳体 | enclosure | 壳体 | Enclosure | 来自 V1 低压术语表；与 GB 3.8 / IEC 4.5 / UL 489 Cl. 1.4 / UL 1066 Cl. 1.9 一致 |
+| 熔断体 | fuse / fuses | 熔断体 / 保险丝 / 熔断器 | Fuse / Fuses | 来自 V1 低压术语表；GB 7.2.8 法定用「熔断体 / 熔断器」，IEC 3.2 / UL 489 / UL 1066 作 `fuse(s)` |
+| 电流互感器 | current transformer | 电流互感器 | Current Transformer | 来自 V1 低压术语表；与 GB 4.7.3 / IEC 5.7.3 / UL 489 C2.3 一致 |
 <!-- AUTO:END catalog/chint_internal -->
+
+## 3. 全量正泰低压电器术语说明（已直入 `01` / `02` 主表）
+
+- **收录范围**：已将正泰《低压电器中英术语对照表 V1》（原始 1,169 条，去重合并后 **1,167 条**）全量合并至 `assets/翻译术语对照表.xlsx` 的 **`01_标准基础与性能环境`**（电气参数/整机/试验类）与 **`02_脱扣器附件与安装`**（脱扣器/附件/机械结构/安装类），保持原有 4 个工作表与 10 列结构不变。
+- **事实红线与隔离原则**：非 `GB/T 14048.2` 断路器标准词条的「GB/T 中文术语」列保持留空；已核查的四部标准（`GB/T 14048.2—2020`、`IEC 60947-2:2024`、`UL 489 14th`、`UL 1066 5th`）对应词与条款写入对应标准列。国标列留空的词条不同步进入本文档对照表，保持上文 148 行核心断路器标准对照表精炼可用。

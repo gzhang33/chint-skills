@@ -23,7 +23,6 @@
 | 隔离开关 | switch-disconnector | Switch-disconnector | — |
 | 壳架等级 | frame size | Frame size | — |
 | 断路器 | circuit-breaker | Circuit breaker / Circuit-breaker | — |
-| 极限短路分断能力 / 相-中性线交流电压下的单极极限短路分断能力 (国标 2020 暂未收录，按 IEC 2024 译) / 运行短路分断能力 | ultimate short-circuit breaking capacity / individual pole ultimate short-circuit breaking capacity at phase-to-neutral AC voltage / service short-circuit breaking capacity | Ultimate breaking capacity (Icu) / — / Rated service breaking capacity (Ics) | 不含 Icu1 |
 | 断开时间 | opening time | Breaking time | 脱扣指令至灭弧 |
 | 复位时间 | resetting time | Max resettable time | — |
 | 额定瞬时短路电流整定值 | instantaneous short-circuit current setting | Instantaneous pick-up (Ii) | 参数表作 Instantaneous Pick-up (A) Ii = In x …，或 Instantaneous pick-up |

@@ -98,9 +98,11 @@ def sanitize_rule_record(rec: dict[str, object]) -> dict[str, str]:
     }
 
 
-def make_term_key(sheet: str, loc: str, zh: str) -> str:
+def make_term_key(sheet: str, loc: str, zh: str, chint_zh: str = "") -> str:
     scope = loc or f"sheet:{sheet}"
-    return f"{scope}::{zh}"
+    if zh:
+        return f"{scope}::{zh}"
+    return f"{scope}::chint:{chint_zh}"
 
 
 def make_rule_key(loc: str, pat: str) -> str:
@@ -250,7 +252,8 @@ def read_term_bank(
             loc_col = _common.col_letter(loc_idx + 1) if loc_idx is not None else ""
             for r_idx, row in enumerate(matrix[1:], 2):
                 zh = _cell_val(row, zh_idx)
-                if not zh:
+                chint_zh = _cell_val(row, cmap.get("正泰中文术语"))
+                if not zh and not chint_zh:
                     continue
                 rec = {
                     "所属分表": sheet_name,
@@ -261,7 +264,7 @@ def read_term_bank(
                     "缩写/符号": _cell_val(row, cmap.get("缩写/符号")),
                     "UL 英文术语": _cell_val(row, cmap.get("UL 英文术语")),
                     "依据条款": _cell_val(row, cmap.get("依据条款")),
-                    "正泰中文术语": _cell_val(row, cmap.get("正泰中文术语")),
+                    "正泰中文术语": chint_zh,
                     "正泰英文术语": _cell_val(row, cmap.get("正泰英文术语")),
                     "施耐德英文术语": _cell_val(row, cmap.get("施耐德英文术语")),
                 }
@@ -314,7 +317,7 @@ def extract_datasets(
 
     for row in core_rows:
         rec = {k: row[k] for k in TERM_FIELDS}
-        key = make_term_key(rec["所属分表"], rec["目标位置"], rec["GB/T 中文术语"])
+        key = make_term_key(rec["所属分表"], rec["目标位置"], rec["GB/T 中文术语"], rec["正泰中文术语"])
         terms[key] = rec
 
     for row in bl_rows:
@@ -381,17 +384,19 @@ def write_datasets(
         if kind == "core":
             cmap = _common.map_headers(hdr_vals, CORE_HEADER_ALIASES)
             zh_col = cmap.get("GB/T 中文术语", 0) + 1
+            chint_col = cmap.get("正泰中文术语", 6) + 1
             loc_col = cmap.get("目标位置", 9) + 1
             existing_order = []
             for r in range(2, ws.max_row + 1):
                 zh = _common.norm_text(ws.cell(r, zh_col).value)
+                chint_zh = _common.norm_text(ws.cell(r, chint_col).value)
                 loc = _common.norm_text(ws.cell(r, loc_col).value)
-                if zh:
-                    existing_order.append(make_term_key(s_name, loc, zh))
+                if zh or chint_zh:
+                    existing_order.append(make_term_key(s_name, loc, zh, chint_zh))
             rank = {k: i for i, k in enumerate(existing_order)}
             rows = sorted(
                 by_sheet.get(s_name, []),
-                key=lambda x: rank.get(make_term_key(s_name, x["目标位置"], x["GB/T 中文术语"]), len(rank)),
+                key=lambda x: rank.get(make_term_key(s_name, x["目标位置"], x["GB/T 中文术语"], x["正泰中文术语"]), len(rank)),
             )
             for c, h in enumerate(core_headers, 1):
                 ws.cell(1, c).value = h
@@ -400,7 +405,7 @@ def write_datasets(
                     ws.cell(r, c).value = None
             for idx, rec in enumerate(rows, 2):
                 vals = [
-                    rec["GB/T 中文术语"], rec["中文别名"] or None, rec["IEC 英文术语"],
+                    rec["GB/T 中文术语"] or None, rec["中文别名"] or None, rec["IEC 英文术语"] or None,
                     rec["缩写/符号"] or None, rec["UL 英文术语"] or None,
                     rec["依据条款"] or None, rec["正泰中文术语"] or None,
                     rec["正泰英文术语"] or None, rec.get("施耐德英文术语") or None,

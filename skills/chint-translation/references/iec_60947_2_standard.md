@@ -25,7 +25,6 @@
 | IEC 3.8 / GB 2.12 | 短延时短路脱扣器 | short-time delay short-circuit release | Operates after intentional short-time delay ($t_{sd}$). |
 | IEC 3.9 / GB 2.13 | 报警开关 | alarm switch | Operates **only** upon circuit-breaker tripping. |
 | IEC 3.10 / GB 2.14 | 带防止闭合的闭锁装置的断路器 | circuit-breaker with lock-out device preventing closing | `lock-out` always hyphenated. |
-| IEC 3.11.1–3.11.3 / GB 2.15.1–2.15.2 | 极限短路分断能力 / 相-中性线交流电压下的单极极限短路分断能力 (国标 2020 暂未收录，按 IEC 2024 译) / 运行短路分断能力 | ultimate short-circuit breaking capacity / individual pole ultimate short-circuit breaking capacity at phase-to-neutral AC voltage / service short-circuit breaking capacity | Corresponds to $I_{cu}$, $I_{cu1}$ (`IEC 5.3.6.2.3`), and $I_{cs}$. |
 | IEC 3.12 / GB 2.16 | 断开时间 | opening time | `tripping time` noted in Note 2. |
 | IEC 3.13 / GB 2.18; UL 489 Cl. 46.6 | 断路器的 I²t 特性 | I²t characteristic of a circuit-breaker | Curve vs prospective RMS current (`Fig. K.4–K.5`). |
 | IEC 3.14 / GB 2.19 | 复位时间 | resetting time | Time after tripping until reclosing capability resumes. |
@@ -83,9 +82,6 @@
 | IEC 9.1.2, 9.3 / GB 8.1.2, 8.3 | 型式试验 | type tests |  |
 | IEC 9.1.3, 9.4 / GB 8.1.3, 8.4 | 常规试验 | routine tests |  |
 | IEC 9.1.4, 9.5 / GB 8.1, 8.5 | 特殊试验 | special tests |  |
-| IEC Table 4 (3.16) | 接地故障检测功能类型（国标 2020 暂未收录，按 IEC 2024 译） | type of ground-fault detection function |  |
-| IEC Table 4 (3.15) | 直流断路器极串联方法及接线图（国标 2020 暂未收录，按 IEC 2024 译） | method and diagram of series connection of poles |  |
-| IEC 1 Note 3 | 网络安全要求（国标 2020 暂未收录，按 IEC 2024 译） | cybersecurity requirements |  |
 <!-- AUTO:END standard/§1 -->
 
 ---
@@ -113,7 +109,6 @@
 | fn / Duty | 额定频率 / 额定工作制 | Rated frequency / Rated duty (eight-hour duty / uninterrupted duty) | `IEC 5.3.4–5.3.5` / `GB 4.3.4–4.3.5` (*$f_n$ is Industry; 5.3.4 defines no symbol*) | `{{fn: Hz}}` (`八小时工作制` / `不间断工作制`) |
 | Icm | 额定短路接通能力 | Rated short-circuit making capacity | `IEC 5.3.6.1, 5.3.6.3` / `GB 4.3.6.1, 4.3.6.3` | `{{Icm: kA peak}}` ($\ge n \times I_{cu}$ AC; $\ge I_{cu}$ DC) |
 | Icu | 额定极限短路分断能力 | Rated ultimate short-circuit breaking capacity | `IEC 5.3.6.2.2` / `GB 4.3.6.2.2` | `{{Icu: kA}}` |
-| Icu1 | 相-中性线交流电压下的额定单极极限短路分断能力 (国标 2020 暂未收录，按 IEC 2024 译) | Rated individual pole ultimate short-circuit breaking capacity at phase-to-neutral AC voltage | `IEC 5.3.6.2.3, 9.3.11` / *—* | `{{Icu1: kA}}` |
 | Ics | 额定运行短路分断能力 | Rated service short-circuit breaking capacity | `IEC 5.3.6.2.4` / `GB 4.3.6.2.3` ($\ge 25\%\,I_{cu}$) | `{{Ics: kA}}` (`{{Ics_ratio: % of Icu}}`) |
 | Icw | 额定短时耐受电流 | Rated short-time withstand current | `IEC 5.3.6.4, Table 2` / `GB 4.3.6.4, 表 3` | `{{Icw: kA}}` for `{{Icw_duration: s}}` |
 | Us / Uc | 额定控制电路电源电压 (Us) / 额定控制电路电压 (Uc) | Rated control circuit supply voltage / Rated control circuit voltage | `IEC 5.5.1, Table 3, 5.7.2` (`U_s` via `IEC 60947-1:2020 Cl. 5.5.1`; `Table K.1` lists `U_c`) / `GB 4.5.1, 表 5, 4.7.2` | `{{Us: V}}` (discrete preferred: DC `24 – 48 – 110 – 125 – 220 – 250 V`; 1~ AC `24 – 48 – 110 – 127 – 220 – 230 V`) |

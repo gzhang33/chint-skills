@@ -168,6 +168,8 @@ def load_rows(path: Path) -> dict[str, list[dict]]:
     seen_chint: set[str] = set()
 
     for r in core_rows:
+        if not r["GB/T 中文术语"]:
+            continue
         sch_en = r.get("施耐德英文术语", "")
         if sch_en and r["GB/T 中文术语"] not in seen_schneider:
             seen_schneider.add(r["GB/T 中文术语"])

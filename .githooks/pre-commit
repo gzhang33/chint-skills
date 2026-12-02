@@ -3,7 +3,7 @@ set -eu
 
 XLSX="skills/chint-translation/assets/翻译术语对照表.xlsx"
 if git diff --cached --name-only | grep -Fxq "$XLSX"; then
-  python3 skills/chint-translation/scripts/feishu_sync.py auto-sync --push-only --quiet || true
+  python3 skills/chint-translation/scripts/feishu_sync.py auto-sync --quiet || true
   python3 skills/chint-translation/scripts/sync_terms.py --auto-silent
   git add skills/chint-translation/references/iec_60947_2_standard.md \
           skills/chint-translation/references/iec_annexes.md \

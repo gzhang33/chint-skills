@@ -193,14 +193,14 @@ def gate_4_glossary_contract() -> None:
     for tok in ("ETU", "MCR", "ZSI", "ACB"):
         res = gl.lookup_terms([("L1", tok)], acb_e, "en2zh")
         assert res["match_count"] == 1, (tok, res)
-    for tok in ("MCCB", "TM-D", "Icu1", "CBI"):
+    for tok in ("MCCB", "TM-D", "CBI"):
         res = gl.lookup_terms([("L1", tok)], mccb_e, "en2zh")
         assert res["match_count"] == 1, (tok, res)
-    for e in acb_e + mccb_e:
+    all_e = acb_e + mccb_e
+    assert not any("单极极限" in e["zh"] for e in all_e), "GB-gap descriptive entries must stay removed"
+    for e in all_e:
         assert not re.search(r"Cl\.|Industry|\{\{|[\u4e00-\u9fff]", e["en"]), f"Polluted EN target: {e}"
-        if "单极极限" in e["zh"]:
-            assert e["gb_missing"] is True, e
-        elif any(k in e["zh"] for k in ("无过电流保护要求", "基本配电型脱扣器", "热记忆", "区域选择性联锁")):
+        if any(k in e["zh"] for k in ("无过电流保护要求", "基本配电型脱扣器", "热记忆", "区域选择性联锁")):
             assert e["gb_missing"] is False, e
     mccb_us = gl.build_glossary("mccb", str(TRN_DIR / "references" / "regions" / "us.md"))
     for e in mccb_us:
@@ -328,8 +328,7 @@ def gate_6_eval_smoke() -> None:
     e2_en = _prompt_quote(trn_evals[2]["prompt"])
     r2 = gl.lookup_terms([("P1:L1", ln) for ln in e2_en.splitlines()], mccb_e, "en2zh")
     assert any(m["target"] == "塑料外壳式断路器" for m in r2["matches"])
-    icu1_m = next(m for m in r2["matches"] if "单极极限" in m["target"])
-    assert icu1_m["gb_missing"] is True and "暂未收录" not in icu1_m["target"]
+    assert not any("单极极限" in m["target"] for m in r2["matches"]), r2["matches"]
     assert any(f["category"] == "TECH_HARD_ERROR" for f in cat.scan_units([("P1:L1", e2_en)], profile="L1", mode="en", dept="mccb", ssot=ssot_live))
 
     e3_zh = _prompt_quote(trn_evals[3]["prompt"])
