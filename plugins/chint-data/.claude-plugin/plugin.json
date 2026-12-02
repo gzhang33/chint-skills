@@ -1,8 +1,8 @@
 {
   "name": "chint-data",
-  "description": "CHINT 数据：市场数据口径核对与溯源审查",
+  "description": "CHINT 数据：主配电销售多维数据分析与报表生成",
   "skills": [
-    "./skills/chint-data-review"
+    "./skills/chint-data-analysis"
   ],
   "author": {
     "name": "gianni"

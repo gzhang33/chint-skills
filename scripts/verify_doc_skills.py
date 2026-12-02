@@ -263,7 +263,6 @@ def gate_5_links_and_versions() -> None:
         "Exclude",
         "chint-translation",
         "chint-data-analysis",
-        "chint-data-review",
         "chint-pm-copywriter",
         "chint-brand-design",
     ):
@@ -281,7 +280,7 @@ def gate_5_links_and_versions() -> None:
     cpy_desc = cpy_dm.group(1).strip() if cpy_dm else ""
     assert cpy_name == "chint-pm-copywriter", cpy_name
     assert isinstance(cpy_desc, str) and 0 < len(cpy_desc) <= 1024 and "<" not in cpy_desc and ">" not in cpy_desc, (len(cpy_desc), cpy_desc)
-    for banned_sib in ("chint-office-suite", "chint-data-analysis", "chint-data-review", "chint-translation", "chint-brand-design"):
+    for banned_sib in ("chint-office-suite", "chint-data-analysis", "chint-translation", "chint-brand-design"):
         assert banned_sib not in cpy_desc, f"chint-pm-copywriter description must stay positive-only (no {banned_sib!r})"
     for cpy_file in CPY_DIR.rglob("*"):
         if cpy_file.is_file() and cpy_file.suffix.lower() in {".md", ".yaml", ".json"}:

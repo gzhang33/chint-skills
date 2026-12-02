@@ -15,7 +15,6 @@
 | **`chint-pm-copywriter`** | `skills/chint-pm-copywriter/` | **正泰工业品 PM 写作专项工作台（v2.0.0 · 渐进式披露 · 纯内容方法论集成）**<br>集成原独立文案规范、FABE 卖点润色与 RAT 立项整理三大能力，专注 B2B 低压配电 PM 纯内容写作（不管排版、不算数、不翻译），按需加载四大工作流：<br>1) **行业表达与高管汇报**（QBR 复盘、大盘/竞品动向、异动归因、降本五步法与行业渠道词典）；<br>2) **FABE 产品卖点润色**（价值主张卡片式 + 一句式卖点，只润色不审查）；<br>3) **RAT 立项内容整理**（PM 范围 12 栏目、10 项行业口径唯一枚举、非 PM 区留白与六问自检）；<br>4) **产品上市通知 / 告客户书**（极简一页纯文本信函，默认无附表）。 | 正泰高管汇报规范<br>FABE 价值主张最佳实践<br>配电产品线《立项资料编写经验分享》方法论 |
 | **`chint-brand-design`** | `skills/chint-brand-design/` | **正泰品牌资产与视觉规范系统**<br>为 PPTX、Web 前端、数据图表、HTML/PDF 报告提供自包含的品牌资产治理。内置正泰拓新体全套字体、2026 VI 配色矩阵与 Token 导出工具。具体 PPTX 生成请走 `chint-office-suite`（PPTX 分支）。 | CHINT 官方 2026 VI |
 | **`chint-data-analysis`** | `skills/chint-data-analysis/` | **主配电销售数据分析**<br>销售透视、漏斗分析、产品线增长与自动化汇报生成，内置 DuckDB 本地数据仓库。 | 主配电产品线营销数据 |
-| **`chint-data-review`** | `skills/chint-data-review/` | **市场数据稽核**<br>跨 Excel、白皮书与竞品数据集核对低压配电 / ACB 市场数字，每个引用数字须可回溯到源页。 | 带源页可追溯性的稽核清单 |
 
 ---
 
