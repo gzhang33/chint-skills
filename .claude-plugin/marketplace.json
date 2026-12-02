@@ -16,11 +16,6 @@
       "description": "CHINT 文案与翻译：PM 写作专项工作台（汇报/FABE/RAT/上市通知）与中英技术翻译"
     },
     {
-      "name": "chint-data",
-      "source": "./plugins/chint-data",
-      "description": "CHINT 数据：主配电销售多维数据分析与报表生成"
-    },
-    {
       "name": "chint-ops",
       "source": "./plugins/chint-ops",
       "description": "CHINT 运维：飞书云盘同步、git-lfs 同步、品牌 VI 规范"

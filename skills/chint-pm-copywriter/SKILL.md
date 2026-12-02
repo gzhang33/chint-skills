@@ -30,5 +30,5 @@ description: "CHINT B2B industrial Product Manager (PM) specialized pure-content
 ## 严格能力边界（纯内容，不越界）
 
 - **文档排版与文件读写**：Word/Excel/MD 生成（含调用官方母版输出正式上市通知 `.docx`）、2026 VI PPTX 制作改版、全册勘误与 PDF 批注 → 交 `chint-office-suite`。
-- **销售取数与财务口径核定**：原始数据透视、指标计算、大区与未税口径核对 → 交 `chint-data-analysis`。
+- **销售取数与财务口径核定**：原始数据透视、明细查数与脱敏口径核对 → 在 DAP 桌面分析工具完成，仅带汇总结果进入写作。
 - **双标技术翻译**：IEC 60947-2 / GB/T 14048.2 / UL 489/1066 翻译与附件解码 → 交 `chint-translation`。
