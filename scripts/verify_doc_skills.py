@@ -40,6 +40,7 @@ def gate_1_self_tests() -> None:
         OFF_DIR / "scripts" / "extract_doc.py",
         OFF_DIR / "scripts" / "annotate_pdf.py",
         OFF_DIR / "scripts" / "brand_office.py",
+        OFF_DIR / "scripts" / "spellcheck_layer.py",
     ]
     for sp in scripts:
         res = subprocess.run([sys.executable, str(sp), "--self-test"], capture_output=True, text=True)
@@ -65,7 +66,7 @@ def gate_1_self_tests() -> None:
         pptx_gate_msg = "pptx doc/token gates passed"
     else:
         pptx_gate_msg = "pptx doc/token gates skipped (no Python 3.11+ found)"
-    print(f"[PASS] Gate 1: All 8 script --self-test suites + sync_terms --check passed ({pptx_gate_msg}).")
+    print(f"[PASS] Gate 1: All {len(scripts)} script --self-test suites + sync_terms --check passed ({pptx_gate_msg}).")
 
 
 def gate_2_ssot_parity() -> None:

@@ -1,0 +1,11 @@
+# Optional offline Layer 2 spellcheck dependencies for chint-office-suite.
+# Core proofreading (Layer 1 deterministic rules + Layer 3 semantic pack) works without these packages.
+#
+# English spellcheck (lightweight, pure Python / ~5 MB):
+pyspellchecker>=0.8.1
+codespell>=2.2.6
+#
+# Chinese open-vocabulary spellcheck (optional, first run downloads ~70-400 MB KenLM/MacBERT model):
+# Uncomment or install separately when needed:
+#   python3 -m pip install --user -r requirements-spellcheck.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+# pycorrector>=1.1.0

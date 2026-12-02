@@ -101,6 +101,23 @@ def _load_office_module(office_dir: Path | None, script_name: str, mod_name: str
     return mod, engine_tag
 
 
+def _load_spellcheck_module(office_dir: Path | None = None):
+    """Lazily load sibling `spellcheck_layer.py` when present."""
+    local_script = (Path(__file__).resolve().parent / "spellcheck_layer.py").resolve()
+    if office_dir is not None and (office_dir / "scripts" / "spellcheck_layer.py").is_file():
+        script_path = (office_dir / "scripts" / "spellcheck_layer.py").resolve()
+    elif local_script.is_file():
+        script_path = local_script
+    else:
+        return None
+    spec = importlib.util.spec_from_file_location("_spellcheck_layer", str(script_path))
+    if spec is None or spec.loader is None:
+        return None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def check_env(office_dir: str | None = None, translation_dir: str | None = None) -> dict[str, object]:
     deps = {
         "pymupdf": _probe_module("fitz", "pymupdf"),
@@ -108,6 +125,14 @@ def check_env(office_dir: str | None = None, translation_dir: str | None = None)
     }
     off = resolve_office_skill(office_dir)
     trn = resolve_translation_skill(translation_dir)
+    sc_mod = _load_spellcheck_module(off)
+    if sc_mod is not None and hasattr(sc_mod, "probe_spellcheck_backends"):
+        opt_spellcheck = sc_mod.probe_spellcheck_backends()
+    else:
+        opt_spellcheck = {
+            "zh": {"available": False, "backend": None},
+            "en": {"available": False, "backend": None},
+        }
     ready_by_fmt = {
         "pdf": bool(deps["pymupdf"]["available"]),
         "xlsx": bool(deps["openpyxl"]["available"]),
@@ -128,6 +153,7 @@ def check_env(office_dir: str | None = None, translation_dir: str | None = None)
         "standalone_ready_for_pdf_and_xlsx": all(bool(v["available"]) for v in deps.values()),
         "ready_by_format": ready_by_fmt,
         "dependencies": deps,
+        "optional_spellcheck": opt_spellcheck,
         "siblings": {
             "chint-office-suite": str(off) if off else None,
             "chint-translation": str(trn) if trn else None,
@@ -1251,7 +1277,9 @@ def _load_and_validate_batch_annotations(spec: str, pdf_path: Path, default_auth
 # ---------------------------------------------------------------------------
 
 CATALOG_RULES_PATH = Path(__file__).resolve().parent.parent / "references" / "catalog_rules.json"
+ZH_TYPO_RULES_PATH = Path(__file__).resolve().parent.parent / "references" / "zh_typo_rules.json"
 _catalog_rules_cache: dict | None = None
+_zh_typo_rules_cache: dict | None = None
 
 
 def load_catalog_rules(path: Path | None = None) -> dict:
@@ -1274,6 +1302,20 @@ def load_catalog_rules(path: Path | None = None) -> dict:
         raise RuntimeError(f"Rule data file {rules_path} missing keys: {missing}")
     if path is None:
         _catalog_rules_cache = data
+    return data
+
+
+def load_zh_typo_rules(path: Path | None = None) -> dict:
+    """Load expanded Layer 1 Chinese typo bank, L2 context warnings, and Layer 2 whitelists."""
+    global _zh_typo_rules_cache
+    if path is None and _zh_typo_rules_cache is not None:
+        return _zh_typo_rules_cache
+    rules_path = path or ZH_TYPO_RULES_PATH
+    if not rules_path.is_file():
+        return {"zh_typos": [], "zh_context_warnings": [], "spellcheck_whitelist": {"zh": [], "en": []}}
+    data = json.loads(rules_path.read_text(encoding="utf-8"))
+    if path is None:
+        _zh_typo_rules_cache = data
     return data
 
 
@@ -1303,8 +1345,8 @@ CLOCK_RANGE_RE = re.compile(r"\d{1,2}:\d{2}\s*[~～至-]\s*\d{1,2}:\d{2}")
 HEX_RANGE_RE = re.compile(r"0[xX][0-9A-Fa-f]+\s*[~～至\-–—]\s*0[xX][0-9A-Fa-f]+")
 DUP_WORD_ZH_RE = re.compile(r"([一-鿿]{2,6})\1")
 DUP_WORD_EN_RE = re.compile(r"\b([A-Za-z]{3,})\s+\1(?![-\w])", re.IGNORECASE)
-ICS_RE = re.compile(r"\bIcs\b\s*(?:=|:|：|≤|≥|>=|>)?\s*(\d+(?:\.\d+)?)\s*(kA|A)?", re.IGNORECASE)
-ICU_RE = re.compile(r"\bIcu\b\s*(?:=|:|：|≤|≥|>=|>)?\s*(\d+(?:\.\d+)?)\s*(kA|A)?", re.IGNORECASE)
+ICS_RE = re.compile(r"\bIcs\b\s*(?:=|:|：|≤|≥|>=|>)?\s*(\d+(?:\.\d+)?)(?!\s*[%％])\s*(kA|A)?", re.IGNORECASE)
+ICU_RE = re.compile(r"\bIcu\b\s*(?:=|:|：|≤|≥|>=|>)?\s*(\d+(?:\.\d+)?)(?!\s*[%％])\s*(kA|A)?", re.IGNORECASE)
 # Order-aware pair: catalogues write both `Icu/Ics 65/50` and `Ics/Icu 65/50`; the symbol
 # order decides which number is the limiting rating. Hard-coding Icu/Ics first silently
 # skipped the inversion check on the equally common reverse form.
@@ -1554,11 +1596,45 @@ def scan_units(
     run_iec_concept = is_electrical and (with_iec or profile == "L3")
     run_iec_statutory = is_electrical and (with_iec or profile == "L3")
 
-    active_zh_typos = [
-        (re.compile(r["pattern"]), r["fix"])
-        for r in rules["zh_typos"]
-        if r.get("domain", "electrical") == "generic" or is_electrical
-    ]
+    zh_extra = load_zh_typo_rules()
+    raw_zh_typos: list[dict] = []
+    seen_typo_keys: set[tuple[str, str]] = set()
+    for r in list(rules["zh_typos"]) + list(zh_extra.get("zh_typos", [])):
+        if r.get("enabled") is False:
+            continue
+        dom = r.get("domain", "electrical")
+        pat = r.get("pattern", "")
+        if not pat or (dom != "generic" and not is_electrical):
+            continue
+        k = (dom, pat)
+        if k in seen_typo_keys:
+            continue
+        seen_typo_keys.add(k)
+        raw_zh_typos.append(r)
+
+    lit_typo_map: dict[str, str] = {}
+    regex_zh_typos: list[tuple[re.Pattern[str], str]] = []
+    for r in raw_zh_typos:
+        pat, fix = r["pattern"], r["fix"]
+        if re.fullmatch(r"[\u4e00-\u9fffA-Za-z0-9_]+", pat):
+            lit_typo_map.setdefault(pat, fix)
+        else:
+            regex_zh_typos.append((re.compile(pat), fix))
+    lit_typo_re = (
+        re.compile("|".join(re.escape(p) for p in sorted(lit_typo_map, key=len, reverse=True)))
+        if lit_typo_map
+        else None
+    )
+
+    active_zh_context = (
+        [
+            (re.compile(r["pattern"]), r["fix"])
+            for r in zh_extra.get("zh_context_warnings", [])
+            if r.get("enabled", True) is not False and (r.get("domain", "generic") == "generic" or is_electrical)
+        ]
+        if run_l2
+        else []
+    )
     active_same_page = [
         (g["desc"], [(re.compile(v["pattern"]), v["label"]) for v in g["variants"]])
         for g in rules["same_page_conflicts"]
@@ -1642,9 +1718,17 @@ def scan_units(
         blocks.setdefault(_block_key(loc), []).append((loc, line))
 
     for loc, line in units:
-        for pat_re, fix in active_zh_typos:
+        if lit_typo_re is not None:
+            for m in lit_typo_re.finditer(line):
+                matched = m.group(0)
+                add(loc, "TYPO_GRAMMAR_ZH", matched, lit_typo_map[matched], line)
+        for pat_re, fix in regex_zh_typos:
             for m in pat_re.finditer(line):
                 add(loc, "TYPO_GRAMMAR_ZH", m.group(0), fix, line)
+        if run_l2:
+            for pat_re, fix in active_zh_context:
+                for m in pat_re.finditer(line):
+                    add(loc, "ZH_CONTEXT_WARN", m.group(0), fix, line)
 
         for m in quote_left_dup_re.finditer(line):
             add(loc, "QUOTE_UNBALANCED", m.group(0), "引号成对使用「“…”」（前后同为左引号）", line)
@@ -1919,6 +2003,203 @@ def build_chunks(units: list[tuple[str, str]], chunk_size: int) -> list[list[tup
     if chunk_size <= 0 or not units:
         return [units] if units else []
     return [units[i:i + chunk_size] for i in range(0, len(units), chunk_size)]
+
+
+def build_container_chunks(units: list[tuple[str, str]], max_units: int = 60) -> list[list[tuple[str, str]]]:
+    """Group units into chunks aligned on container boundaries (_block_key)."""
+    if not units:
+        return []
+    if max_units <= 0:
+        max_units = 60
+    container_groups: list[list[tuple[str, str]]] = []
+    cur_key: str | None = None
+    for item in units:
+        bk = _block_key(item[0])
+        if bk != cur_key:
+            container_groups.append([item])
+            cur_key = bk
+        else:
+            container_groups[-1].append(item)
+
+    chunks: list[list[tuple[str, str]]] = []
+    buf: list[tuple[str, str]] = []
+    for grp in container_groups:
+        if len(grp) > max_units:
+            if buf:
+                chunks.append(buf)
+                buf = []
+            for i in range(0, len(grp), max_units):
+                chunks.append(grp[i:i + max_units])
+        elif buf and len(buf) + len(grp) > max_units:
+            chunks.append(buf)
+            buf = list(grp)
+        else:
+            buf.extend(grp)
+    if buf:
+        chunks.append(buf)
+    return chunks
+
+
+_STATED_COUNT_RE = re.compile(
+    r"(?:共|以下|如下|包括|分为|提出|确定|聚焦|核心|关键)?\s*(?:[一二三四五六七八九十两]|\d{1,2})\s*"
+    r"(?:项|条|个|类|大|步|种|点|方面|原则|措施|要求|目标|优势|特点|维度|阶段)"
+)
+_HEADING_CAND_RE = re.compile(
+    r"^(?:#{1,4}\s+\S+|第[一二三四五六七八九十\d]+[章节部分]|(?:\d+\.)+\d*\s+\S+|[一二三四五六七八九十]+、\S+)"
+)
+_CLAIM_SYM_RE = re.compile(r"\b(Ui|Uimp|Icu|Ics|Icw|Inm)\s*[:：=＝]\s*(\d+(?:\.\d+)?\s*(?:k?[VvAa]))\b")
+_CLAIM_LABEL_RE = re.compile(
+    r"(额定绝缘电压|额定工作电压|额定冲击耐受电压|额定极限短路分断能力|总营收|同比增长|环比增长|"
+    r"市场容量|预计投资|交付日期|上市日期|发布日期|计划完成|目标成本|目标售价)\s*"
+    r"(?:调整为|变更为|预计为|定为|[:：为是约达])?\s*"
+    r"(\d+(?:\.\d+)?\s*(?:k?[VvAaWw]|亿元|万元|元|%|％)|20\d{2}年\d{1,2}月(?:\d{1,2}日)?)"
+)
+
+
+MAX_SEMANTIC_CHUNKS = 40
+
+
+def build_semantic_pack(
+    units: list[tuple[str, str]],
+    findings: list[dict],
+    chunk_size: int = 60,
+    doc_format: str = "",
+) -> dict[str, object]:
+    """Build deterministic Layer 3 semantic-verification anchors and container chunk manifest."""
+    chunks = build_container_chunks(units, chunk_size)
+    findings_by_loc: dict[str, list[dict]] = {}
+    by_cat: dict[str, int] = {}
+    for f in findings:
+        findings_by_loc.setdefault(str(f.get("location", "")), []).append(f)
+        cat = str(f.get("category", ""))
+        by_cat[cat] = by_cat.get(cat, 0) + 1
+
+    chunk_rows: list[dict[str, object]] = []
+    for idx, ch in enumerate(chunks, 1):
+        containers = list(dict.fromkeys(_block_key(loc) for loc, _ in ch))
+        ch_locs = {loc for loc, _ in ch}
+        cf = [f for loc in ch_locs for f in findings_by_loc.get(loc, [])]
+        chunk_rows.append({
+            "index": idx,
+            "containers": containers,
+            "start_location": ch[0][0],
+            "end_location": ch[-1][0],
+            "unit_count": len(ch),
+            "layer12_high": sum(1 for f in cf if f.get("severity") == "HIGH"),
+            "layer12_medium": sum(1 for f in cf if f.get("severity") != "HIGH"),
+        })
+
+    headings_outline: list[dict[str, str]] = []
+    headings_per_container: dict[str, int] = {}
+    first_line_seen: set[str] = set()
+    stated_counts: list[dict[str, str]] = []
+    claim_occurrences: list[dict[str, str]] = []
+
+    for loc, txt in units:
+        s = txt.strip()
+        if not s:
+            continue
+        bk = _block_key(loc)
+        cnt = headings_per_container.get(bk, 0)
+        is_first = bk not in first_line_seen
+        first_line_seen.add(bk)
+        if cnt < 2 and (
+            _HEADING_CAND_RE.match(s)
+            or _caption_key(s) is not None
+            or (is_first and len(s) <= 48 and not s.endswith(("。", ".", ";", "；")))
+        ):
+            headings_outline.append({"container": bk, "location": loc, "text": s[:80]})
+            headings_per_container[bk] = cnt + 1
+
+        if len(stated_counts) < 80 and _STATED_COUNT_RE.search(s):
+            stated_counts.append({"container": bk, "location": loc, "text": s[:120]})
+
+        for pat in (_CLAIM_SYM_RE, _CLAIM_LABEL_RE):
+            for m in pat.finditer(s):
+                key = m.group(1).strip()
+                val = m.group(2).strip()
+                norm = re.sub(r"\s+", "", val)
+                claim_occurrences.append({
+                    "key": key,
+                    "value": val,
+                    "normalized": norm,
+                    "location": loc,
+                    "container": bk,
+                })
+
+    by_key: dict[str, list[dict[str, str]]] = {}
+    for occ in claim_occurrences:
+        by_key.setdefault(occ["key"], []).append(occ)
+
+    variants: list[dict[str, object]] = []
+    for key, occs in by_key.items():
+        distinct_vals = list(dict.fromkeys(o["normalized"] for o in occs))
+        distinct_containers = list(dict.fromkeys(o["container"] for o in occs))
+        if len(distinct_vals) >= 2 and len(distinct_containers) >= 2:
+            variants.append({
+                "key": key,
+                "values": distinct_vals,
+                "occurrences": [{"location": o["location"], "value": o["value"]} for o in occs[:12]],
+            })
+
+    is_large_table = (doc_format in {"xlsx", "xlsm", "xls"} and len(units) > 2000) or len(chunk_rows) > MAX_SEMANTIC_CHUNKS
+    advisory = (
+        f"检测到超大型表格或长文档（共 {len(units)} 个单元 / {len(chunk_rows)} 个分块，仅展示前 {MAX_SEMANTIC_CHUNKS} 块）："
+        "建议优先核查汇总页、表头定义及未缓存公式，不对明细行逐行进行 AI 语义复核。"
+        if is_large_table
+        else ""
+    )
+
+    return {
+        "chunk_mode": "container",
+        "chunk_size": chunk_size if chunk_size > 0 else 60,
+        "total_chunks": len(chunk_rows),
+        "chunks_truncated": len(chunk_rows) > MAX_SEMANTIC_CHUNKS,
+        "advisory": advisory,
+        "chunks": chunk_rows[:MAX_SEMANTIC_CHUNKS],
+        "headings_outline": headings_outline[:120],
+        "stated_counts": stated_counts,
+        "numeric_claims": {
+            "total_extracted": len(claim_occurrences),
+            "cross_container_variants": variants,
+        },
+        "layer12_summary": {
+            "total": len(findings),
+            "high": sum(1 for f in findings if f.get("severity") == "HIGH"),
+            "medium": sum(1 for f in findings if f.get("severity") != "HIGH"),
+            "by_category": by_cat,
+        },
+    }
+
+
+def format_semantic_pack_md(pack: dict[str, object]) -> str:
+    trunc_note = f", showing first {len(pack.get('chunks', []))} of {pack['total_chunks']}" if pack.get("chunks_truncated") else ""
+    lines = [
+        "",
+        "### Layer 3 Semantic Verification Pack",
+        f"- Container chunks: {pack['total_chunks']} (max_units={pack['chunk_size']}{trunc_note})",
+    ]
+    if pack.get("advisory"):
+        lines.append(f"- Advisory: {pack['advisory']}")
+    for c in pack.get("chunks", []):
+        ctag = ",".join(str(x) for x in c["containers"][:4])
+        if len(c["containers"]) > 4:
+            ctag += ",…"
+        lines.append(
+            f"  - Chunk {c['index']}: `{c['start_location']}..{c['end_location']}` ({c['unit_count']} units, containers={ctag}) | L1/L2 HIGH={c['layer12_high']} MEDIUM={c['layer12_medium']}"
+        )
+    variants = pack.get("numeric_claims", {}).get("cross_container_variants", [])
+    if variants:
+        lines.append("- Cross-container numeric/date variants (verify consistency):")
+        for v in variants[:20]:
+            locs = ", ".join(f"{o['location']}={o['value']}" for o in v["occurrences"][:6])
+            lines.append(f"  - `{v['key']}`: {locs}")
+    sc = pack.get("stated_counts", [])
+    if sc:
+        lines.append(f"- Stated-count anchors ({len(sc)}):")
+        for row in sc[:20]:
+            lines.append(f"  - `{row['location']}`: {row['text']}")
+    return "\n".join(lines)
 
 
 def build_summary(loaded: dict, batch_size: int = 20) -> dict:
@@ -2353,6 +2634,7 @@ def run_self_test() -> int:
     # 10. Regression guards for the defects found in the 2026-11 audit
     assert scan_units([("P1:L1", "In 800 A ratings, Inm = 630 A.")], profile="L1", mode="en", ssot=ssot_solo) == [], "EN preposition"
     assert scan_units([("P1:L1", "IEC 60947-2 applies.")], profile="L1", mode="en", ssot=ssot_solo, total_pages=50) == [], "std number"
+    assert scan_units([("P1:L2", "Icu：42/65/95/kA\nIcs = 100% Icu")], profile="L1", mode="zh", subject="electrical", ssot=ssot_solo) == [], "Ics % Icu"
     assert scan_units([("P1:L1", "G NXA16S12-AF3-AC220/230/240-3P+N (RF)")], profile="L1", mode="zh", ssot=ssot_solo) == [], "model code"
     assert any(f["category"] == "NUMERIC_RANGE" for f in scan_units([("P1:L1", "额定电流 100-63A")], profile="L1", mode="zh", ssot=ssot_solo)), "hyphen inversion"
     assert any(f["category"] == "NUMERIC_RANGE" for f in scan_units([("P1:L1", "6300~250A")], profile="L1", mode="zh", ssot=ssot_solo)), "wide inversion"
@@ -2647,7 +2929,78 @@ def run_self_test() -> int:
         assert len(c2_obj["units"]) == 2 and [u["location"] for u in c2_obj["units"]] == ["M3", "M4"], c2_obj
         assert c2_obj["high_count"] == ci_obj["chunks"][1]["high_hits"] and c2_obj["medium_count"] == ci_obj["chunks"][1]["medium_hits"], (c2_obj, ci_obj)
 
-    print("SELF-TEST PASS: 14/14 suites passed (anti-drift/solo-PDF-write/solo-DOCX/L1-strict/L2-drift/L1+IEC/generic-layer/standard-relations/table-checks/defect-guards/pptx/markdown/legacy-ole2/subject-container-batch).")
+        # 15. Layer 1 expanded zh_typo_rules.json: positive L1 hits, zero false-positive guards, & L2 ZH_CONTEXT_WARN
+        zh_rules = load_zh_typo_rules()
+        assert len(zh_rules.get("zh_typos", [])) >= 250 and len(zh_rules.get("zh_context_warnings", [])) >= 20, "Expanded rules too small"
+        seen_r: set[tuple[str, str]] = set()
+        for entry in zh_rules["zh_typos"] + zh_rules["zh_context_warnings"]:
+            re.compile(entry["pattern"])
+            rk = (entry.get("domain", "generic"), entry["pattern"])
+            assert rk not in seen_r, f"Duplicate rule: {rk}"
+            seen_r.add(rk)
+
+        l1_pos = scan_units([
+            ("P1:L1", "阀值设置与布署完成，反回数据回朔，做为参考。"),
+            ("P1:L2", "截止2026年3月登陆系统后配制参数，按装在配电室，即然以经确认就签暑。"),
+            ("P1:L3", "正太电器昆论系列断陆器壳价等级 1600A，分段能力 65kA。"),
+        ], profile="L1", mode="zh", subject="electrical", ssot=ssot_solo)
+        l1_pos_matches = {f["match"] for f in l1_pos}
+        for expected in ("阀值", "布署", "反回", "回朔", "做为", "截止", "登陆", "配制", "按装", "即然", "以经", "签暑", "正太", "昆论", "断陆器", "壳价", "分段"):
+            assert expected in l1_pos_matches, (expected, l1_pos_matches)
+
+        l1_neg = scan_units([
+            ("P2:L1", "上海正泰电气股份有限公司按装机容量统计：截止日期为 2026 年 12 月 31 日。"),
+            ("P2:L2", "截至2026年11月台风登陆海岸，可以经常经过核实后配置参数，配制溶液，其他一部分订做 50KA Sb1 2000m -5℃。"),
+        ], profile="L1", mode="zh", subject="electrical", ssot=ssot_solo)
+        assert not l1_neg, f"Unexpected L1 false positives: {l1_neg}"
+
+        ctx_pos_units = [("P3:L1", "帐号与模版必需进行确认，这是必须品；即时通信反应问题。")]
+        ctx_l1 = scan_units(ctx_pos_units, profile="L1", mode="zh", ssot=ssot_solo)
+        assert not ctx_l1, f"L2 context warnings leaked into L1: {ctx_l1}"
+        ctx_l2 = scan_units(ctx_pos_units, profile="L2", mode="zh", ssot=ssot_solo)
+        ctx_matches = {f["match"] for f in ctx_l2 if f["category"] == "ZH_CONTEXT_WARN"}
+        assert {"帐号", "模版", "必需", "必须", "即时", "反应"} <= ctx_matches, ctx_l2
+        assert all(f["severity"] == "MEDIUM" for f in ctx_l2 if f["category"] == "ZH_CONTEXT_WARN")
+        ctx_neg = scan_units([("P3:L2", "账号与模板必须进行确认，这是必需品；实时通信反映问题，反应速度很快；正泰股份内销、省份内、月份内；型号 NA1-2000X、NA17-1600A、NM8N-250S。")], profile="L2", mode="zh", ssot=ssot_solo)
+        assert not ctx_neg, f"Unexpected L2 context/model-code false positives: {ctx_neg}"
+        notation_pos = scan_units([("P3:L3", "额定电流 16-63A；分内工作与份内之事。")], profile="L2", mode="zh", ssot=ssot_solo)
+        assert any("16-63A" in f["match"] for f in notation_pos if f["category"] == "SYMBOL_CASE_NOTATION"), notation_pos
+        assert any("份内" in f["match"] for f in notation_pos if f["category"] == "ZH_CONTEXT_WARN"), notation_pos
+
+        # 16. Layer 2 spellcheck integration (--check-env optional_spellcheck, graceful auto degrade, module self-test)
+        env_info = check_env(office_dir=None, translation_dir=None)
+        assert "optional_spellcheck" in env_info and env_info["ready_by_format"]["md"] is True, env_info
+        sc_mod = _load_spellcheck_module(None)
+        assert sc_mod is not None and sc_mod.run_self_test() == 0, "spellcheck_layer self-test failed"
+        sc_auto_cmd = subprocess.run(
+            [sys.executable, "-B", str(Path(__file__).resolve()), str(chunk_md), "--spellcheck", "auto", "--json", "--exit-zero"],
+            capture_output=True, text=True, check=True,
+        )
+        sc_auto_obj = json.loads(sc_auto_cmd.stdout)
+        assert sc_auto_obj["spellcheck"]["requested"] == "auto" and sc_auto_obj["finding_count"] >= 2, sc_auto_obj
+
+        # 17. Layer 3 container-aware chunking & semantic verification pack
+        l3_units = [
+            ("P1:L1", "# 一、总体目标"),
+            ("P1:L2", "本季度共提出 3 项核心措施：一是降本，二是增效。"),
+            ("P1:L3", "2026年同比增长 15.2%，预计上市日期为 2026年5月。"),
+            ("P2:L1", "# 二、执行进度"),
+            ("P2:L2", "复核数据显示同比增长 18.0%，计划上市日期调整为 2026年6月。"),
+            ("P2:L3", "第 2 页发现阀值配置错误。"),
+        ]
+        c_chunks = build_container_chunks(l3_units, max_units=4)
+        assert len(c_chunks) == 2 and all(u[0].startswith("P1:") for u in c_chunks[0]) and all(u[0].startswith("P2:") for u in c_chunks[1]), c_chunks
+        l3_findings = scan_units(l3_units, profile="L2", mode="zh", ssot=ssot_solo)
+        sem_pack = build_semantic_pack(l3_units, l3_findings, chunk_size=4)
+        assert sem_pack["total_chunks"] == 2 and len(sem_pack["headings_outline"]) == 2, sem_pack
+        assert len(sem_pack["stated_counts"]) == 1 and "3 项" in sem_pack["stated_counts"][0]["text"], sem_pack
+        var_keys = {v["key"] for v in sem_pack["numeric_claims"]["cross_container_variants"]}
+        assert {"同比增长", "上市日期"} <= var_keys, sem_pack
+        big_xl_units = [(f"Sheet1!A{i}", f"SKU-{i}") for i in range(1, 2501)]
+        big_pack = build_semantic_pack(big_xl_units, [], chunk_size=60, doc_format="xlsx")
+        assert len(big_pack["chunks"]) == MAX_SEMANTIC_CHUNKS and big_pack["chunks_truncated"] is True and big_pack["advisory"], big_pack
+
+    print("SELF-TEST PASS: 17/17 suites passed (anti-drift/solo-PDF-write/solo-DOCX/L1-strict/L2-drift/L1+IEC/generic-layer/standard-relations/table-checks/defect-guards/pptx/markdown/legacy-ole2/subject-container-batch/L1-expanded-zh/L2-spellcheck-hook/L3-semantic-pack).")
     return 0
 
 
@@ -2678,7 +3031,10 @@ def main() -> int:
     parser.add_argument("--author", default="CHINT Catalog Edit", help="Annotation author")
     parser.add_argument("--chunk-size", type=int, default=0, help="Split units into chunks of N non-empty lines")
     parser.add_argument("--chunk-index", type=int, default=0, help="Inspect 1-based chunk K only")
+    parser.add_argument("--chunk-by", choices=["lines", "container"], default="lines", help="Chunking strategy for --chunks-info / --chunk-index (default: lines)")
     parser.add_argument("--chunks-info", action="store_true", help="Print chunk manifest with per-chunk hit counts")
+    parser.add_argument("--spellcheck", choices=["off", "auto", "zh", "en", "both"], default="off", help="Optional Layer 2 offline ZH/EN spellcheck engine (default: off)")
+    parser.add_argument("--semantic-pack", action="store_true", help="Emit Layer 3 container chunks and semantic consistency anchors")
     parser.add_argument("--exit-zero", action="store_true", help="Exit 0 even when findings exist")
     parser.add_argument("--self-test", action="store_true", help="Run built-in verification suite")
     args = parser.parse_args()
@@ -2727,8 +3083,8 @@ def main() -> int:
         total_pages_arg = loaded["total"] if loaded["format"] in {"pdf", "extract-json"} else None
 
         if args.chunks_info:
-            csize = args.chunk_size if args.chunk_size > 0 else 50
-            chunks = build_chunks(units, csize)
+            csize = args.chunk_size if args.chunk_size > 0 else (60 if args.chunk_by == "container" else 50)
+            chunks = build_container_chunks(units, csize) if args.chunk_by == "container" else build_chunks(units, csize)
             all_findings = scan_units(
                 units, profile=args.profile, mode=eff_mode, with_iec=eff_with_iec, dept=args.dept,
                 ssot=ssot, total_pages=total_pages_arg, tables=loaded.get("tables"),
@@ -2740,6 +3096,7 @@ def main() -> int:
                 cf = [f for f in all_findings if f["location"] in ch_locs]
                 manifest_chunks.append({
                     "index": idx,
+                    "containers": list(dict.fromkeys(_block_key(loc) for loc, _ in ch)),
                     "start_location": ch[0][0],
                     "end_location": ch[-1][0],
                     "unit_count": len(ch),
@@ -2758,6 +3115,7 @@ def main() -> int:
                 "ssot_path": ssot_path,
                 "rules_path": str(CATALOG_RULES_PATH),
                 "total_units": len(units),
+                "chunk_by": args.chunk_by,
                 "chunk_size": csize,
                 "total_chunks": len(chunks),
                 "low_text_pages": loaded["low_text_pages"],
@@ -2766,7 +3124,7 @@ def main() -> int:
             if args.json:
                 print(json.dumps(manifest, ensure_ascii=False, indent=2))
             else:
-                print(f"Total units: {manifest['total_units']} | Chunks: {manifest['total_chunks']} (size={csize}) | profile={args.profile} | subject={eff_subject} | ssot={ssot_source} | office={loaded['office_engine']} | low_text_pages={manifest['low_text_pages']}")
+                print(f"Total units: {manifest['total_units']} | Chunks: {manifest['total_chunks']} (by={args.chunk_by}, size={csize}) | profile={args.profile} | subject={eff_subject} | ssot={ssot_source} | office={loaded['office_engine']} | low_text_pages={manifest['low_text_pages']}")
                 for c in manifest_chunks:
                     print(f"  Chunk {c['index']}: {c['start_location']}..{c['end_location']} ({c['unit_count']} units) | HIGH={c['high_hits']} MEDIUM={c['medium_hits']}")
             return 0
@@ -2783,15 +3141,15 @@ def main() -> int:
             not units and loaded.get("format") in {"docx", "xlsx", "xlsm"}
         )
         if args.chunk_index > 0:
-            csize = args.chunk_size if args.chunk_size > 0 else 50
-            chunks = build_chunks(units, csize)
+            csize = args.chunk_size if args.chunk_size > 0 else (60 if args.chunk_by == "container" else 50)
+            chunks = build_container_chunks(units, csize) if args.chunk_by == "container" else build_chunks(units, csize)
             if args.chunk_index > len(chunks):
                 raise ValueError(f"--chunk-index {args.chunk_index} out of range 1..{len(chunks)}")
-            start = (args.chunk_index - 1) * csize
+            start = sum(len(chunks[i]) for i in range(args.chunk_index - 1))
             chunk_len = len(chunks[args.chunk_index - 1])
             chunk_range = (start, start + chunk_len)
             active_units = units[chunk_range[0]:chunk_range[1]]
-            chunk_meta = {"index": args.chunk_index, "total_chunks": len(chunks), "unit_count": chunk_len}
+            chunk_meta = {"index": args.chunk_index, "total_chunks": len(chunks), "unit_count": chunk_len, "chunk_by": args.chunk_by}
             print(
                 f"NOTE: chunk {args.chunk_index}/{len(chunks)} — the full document is scanned so "
                 f"cross-page detectors stay correct; only findings inside this chunk are printed.",
@@ -2806,6 +3164,33 @@ def main() -> int:
             ssot=ssot, total_pages=total_pages_arg, tables=loaded.get("tables"),
             external_reference=args.external_reference, subject=eff_subject,
         )
+        spellcheck_meta: dict[str, object] | None = None
+        if args.spellcheck != "off":
+            sc_mod = _load_spellcheck_module(off_dir)
+            if sc_mod is None:
+                if args.spellcheck == "auto":
+                    spellcheck_meta = {"requested": "auto", "status": "unavailable", "langs": [], "backends": {}, "missing": ["module"]}
+                    print("NOTE: spellcheck_layer.py not found; continuing with Layer 1 results.", file=sys.stderr)
+                else:
+                    print("ERROR: spellcheck_layer.py module not found for Layer 2 spellcheck.", file=sys.stderr)
+                    return 2
+            else:
+                sc_wl = load_zh_typo_rules().get("spellcheck_whitelist", {"zh": [], "en": []})
+                sc_units = active_units if chunk_range is not None else units
+                sc_findings, spellcheck_meta = sc_mod.run_spellcheck_layer(
+                    sc_units, mode=eff_mode, spellcheck_opt=args.spellcheck, whitelist=sc_wl, existing_findings=findings,
+                )
+                if spellcheck_meta.get("status") == "unavailable":
+                    hint = spellcheck_meta.get("install_hint", "")
+                    if args.spellcheck == "auto":
+                        print(f"NOTE: Layer 2 offline spellcheck unavailable ({spellcheck_meta.get('missing')}); continuing with Layer 1. {hint}", file=sys.stderr)
+                    else:
+                        print(f"ERROR: Requested Layer 2 spellcheck backend unavailable ({spellcheck_meta.get('missing')}). {hint}", file=sys.stderr)
+                        return 2
+                else:
+                    findings.extend(sc_findings)
+
+        full_clean_findings = strip_internal_fields(findings)
         if chunk_range is not None:
             lo_i, hi_i = chunk_range
             in_chunk = {loc for loc, _ in units[lo_i:hi_i]}
@@ -2866,19 +3251,38 @@ def main() -> int:
         if chunk_meta:
             report["chunk"] = chunk_meta
             report["units"] = [{"location": loc, "text": txt} for loc, txt in active_units]
+        if spellcheck_meta is not None:
+            report["spellcheck"] = spellcheck_meta
+        semantic_pack = (
+            build_semantic_pack(
+                units,
+                full_clean_findings,
+                chunk_size=args.chunk_size if args.chunk_size > 0 else 60,
+                doc_format=str(loaded.get("format", "")),
+            )
+            if args.semantic_pack
+            else None
+        )
+        if semantic_pack is not None:
+            report["semantic_pack"] = semantic_pack
 
         if args.json:
             print(json.dumps(report, ensure_ascii=False, indent=2))
         elif args.report_md:
             print(format_report_md(loaded, clean_findings, args.profile, eff_with_iec, ssot_source=ssot_source, subject=eff_subject))
+            if semantic_pack is not None:
+                print(format_semantic_pack_md(semantic_pack))
         else:
-            print(f"[{args.profile}{'+IEC' if eff_with_iec else ''}] Scanned {report['scanned_units']}/{report['total_units']} containers, {len(units)} text units | doc_type={report['doc_type']} | subject={eff_subject} | office={report['office_engine']} | ssot={ssot_source} | low_text_pages={report['low_text_pages']} | findings={report['finding_count']} (HIGH={report['high_count']}, MEDIUM={report['medium_count']})")
+            sc_tag = f" | spellcheck={spellcheck_meta['status']}" if spellcheck_meta is not None else ""
+            print(f"[{args.profile}{'+IEC' if eff_with_iec else ''}] Scanned {report['scanned_units']}/{report['total_units']} containers, {len(units)} text units | doc_type={report['doc_type']} | subject={eff_subject} | office={report['office_engine']} | ssot={ssot_source} | low_text_pages={report['low_text_pages']} | findings={report['finding_count']} (HIGH={report['high_count']}, MEDIUM={report['medium_count']}){sc_tag}")
         if chunk_meta and not (args.json or args.report_md):
             print(f"--- Chunk {chunk_meta['index']}/{chunk_meta['total_chunks']} ({chunk_meta['unit_count']} units) ---")
             print("--- Findings ---")
         if not (args.json or args.report_md):
             for f in clean_findings:
                 print(f"[{f['location']}] ({f['severity']}/{f['category']}) '{f['match']}' -> {f['fix']}")
+            if semantic_pack is not None:
+                print(format_semantic_pack_md(semantic_pack))
         if audit_blind:
             if _low:
                 why = (

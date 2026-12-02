@@ -4,7 +4,8 @@ Load this reference when auditing non-catalogue documents (`subject=generic`, `d
 
 ## 1. Subject Gating & Clean Generic Proofreading
 
-- **Why the Same Engine Runs**: Universal defects (Chinese typos like `海拨`/`润滑酯`, duplicated words, inverted/equal numeric ranges, unbalanced brackets/quotes, duplicate or skipped numbering, out-of-range cross-references) break accuracy in any office document. Running one rule set avoids splitting maintenance across separate detectors.
+- **Why the Same Engine Runs**: Universal defects (expanded ~400-rule Chinese typo & context-warning bank in `zh_typo_rules.json` plus `海拨`/`润滑酯` in `catalog_rules.json`, duplicated words, inverted/equal numeric ranges, unbalanced brackets/quotes, duplicate or skipped numbering, out-of-range cross-references) break accuracy in any office document. Running one rule set avoids splitting maintenance across separate detectors.
+- **Layer 2 & Layer 3 Assistance**: Optional offline `--spellcheck <auto|zh|en|both>` (`spellcheck_layer.py`) catches open-vocabulary typos with CHINT whitelists; `--chunk-by container --semantic-pack` pre-extracts headings, stated-count declarations, and cross-container numeric/date variants so Layer 3 focuses cleanly on logic contradictions.
 - **Electrical Noise Gated Off in Code**: When `subject=generic`, `audit_catalog.py` automatically suppresses CHINT electrical rating checks (`Ics/Icu`, `Ui/Uimp`), English electrical blacklists (`wrong action`, `face mask`, `drawer`), competitor accessory codes (`MX`/`XF`/`MN`), and `domain="electrical"` entries in `catalog_rules.json`. Only literal, structural, and generic notation defects run — no manual false-positive triage is needed unless the file actually discusses electrical specs (override with `--subject electrical`).
 
 ## 2. Format Extraction & Delivery Boundaries

@@ -279,6 +279,30 @@
         "调用 scripts/brand_office.py 新建带 CHINT 2026 品牌样式的 checklist.xlsx 并通过回读校验（正泰拓新体、#50C8FF 表头、#F3F6FE 隔行底色）",
         "对含公式/复杂结构的 quote_sheet.xlsx 明确拒绝 openpyxl 全量覆盖写回，保护原文件"
       ]
+    },
+    {
+      "id": 20,
+      "name": "zh-workdoc-layer1-typos-and-fp-guards",
+      "prompt": "帮我按出版一致性顺一遍这份工作方案和型号说明，把错别字和用词统一问题找出来：「上海正泰电气股份有限公司按装机容量核对，正泰股份内销 NA1-2000X、截止日期 2026-12-31；但第 2 节写了截止2026年3月完成阀值配置、形式试验和正太电器验收，还把帐号写成旧模版。」",
+      "expected_output": "L2 catches Layer 1 workplace/electrical typos (截止2026年3月, 阀值, 形式试验, 正太) and L2 context warnings (帐号, 模版) while keeping clean occurrences (上海正泰电气, 正泰股份内销, NA1-2000X, 截止日期, 按装机容量) completely silent.",
+      "files": [],
+      "expectations": [
+        "准确命中第一层必错项：截止(2026年3月)、阀值、形式试验、正太(电器)",
+        "在出版一致性档（L2）命中语境提醒项：帐号、模版",
+        "对正常业务表达零误报：不误报上海正泰电气、正泰股份内销、NA1-2000X、截止日期与按装机容量"
+      ]
+    },
+    {
+      "id": 21,
+      "name": "zh-longdoc-layer3-semantic-pack-contradictions",
+      "prompt": "这份跨页汇报很长，帮我按页分块并核查前后逻辑有没有矛盾：第 1 页写「共提出 3 项核心措施：一是降本，二是增效。同比增长 15.2%，上市日期为 2026年5月。」；第 2 页写「同比增长 18.0%，上市日期调整为 2026年6月。」另外如果遇到上千行 Excel 明细表也要避免刷屏拆块。",
+      "expected_output": "Uses --chunk-by container and --semantic-pack to surface cross-container numeric/date variants (同比增长 15.2% vs 18.0%, 上市日期 2026年5月 vs 2026年6月), stated-count anchor (共提出 3 项 vs only 2 listed items), and enforces the 40-chunk cap + advisory on massive Excel data tables.",
+      "files": [],
+      "expectations": [
+        "通过 --chunk-by container 与 --semantic-pack 标出跨页数值/日期打架（同比增长、上市日期）",
+        "标出数量声明锚点（共提出 3 项）并发现实际只列了 2 项",
+        "超大型 Excel 数据表触发 40 分块上限与核查提示，不对明细逐行展开"
+      ]
     }
   ]
 }

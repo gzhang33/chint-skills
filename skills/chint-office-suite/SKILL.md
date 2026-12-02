@@ -1,6 +1,6 @@
 ---
 name: chint-office-suite
-description: "CHINT Office/PPTX/PDF workbench. Use when building, editing, or re-shelling CHINT 2026 VI PPT decks (产品PPT/改版/套模板), extracting PDF/Office text or authoring branded .docx/.xlsx/.md/.txt docs, proofreading/GB-IEC auditing catalogues or office files (勘误/校对/查错/合规), or writing PDF annotations (批注/高亮/框选)."
+description: "CHINT Office/PPTX/PDF workbench. Use when building, editing, or re-shelling CHINT 2026 VI PPT decks (产品PPT/改版/套模板), extracting PDF/Office text or authoring branded .docx/.xlsx/.md/.txt docs, proofreading/GB-IEC auditing catalogues or daily work files (勘误/校对/查错字/顺稿/周报方案检查/逻辑前后矛盾/合规), or writing PDF annotations (批注/高亮/框选)."
 ---
 
 # CHINT Unified Document Workbench (`chint-office-suite`)
