@@ -49,7 +49,7 @@ For supported local edits, use `scripts/inspect_pptx.py <source.pptx> --edit-tar
 
 ## 5. What the Engine Cannot Do
 
-`scripts/chint_pptx_engine.py` renders text, native tables, and native charts; it has no payload path for inserting pictures, SVG icons, or maps (`--edit-config` rejects image objects). Icon and map files under `assets/` are supplied for manual insertion after generation — generate the page and tell the user which asset to place, or report the gap, without claiming the deck already contains it.
+`scripts/chint_pptx_engine.py` renders text, native tables, and native charts; it has no payload path for inserting pictures, SVG icons, or maps (`--edit-config` rejects image objects). Icon and map files live in sibling skill `chint-brand-design/assets/` (`icons/` and `maps/`) for manual insertion after generation — generate the page and tell the user which asset to place, or report the gap, without claiming the deck already contains it.
 
 ## 6. Deep References & Support Dirs
 

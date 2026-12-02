@@ -20,7 +20,7 @@ Load this workflow when auditing or proofreading `.pdf`, `.docx`/`.doc`, `.xlsx`
    | `.pptx` | built-in stdlib (`audit_catalog.py`) | `S<slide>:T<shape>:P<para>` (e.g. `S7:T2:P3`) |
    | `.md` | built-in (`audit_catalog.py`, code skipped) | `M<line>` (source line number) |
    | `.txt` | built-in (`audit_catalog.py`) | `Line <n>` |
-   | `.doc` / `.xls` | built-in OLE2 (audit-only best-effort) | `D<para>` / `X<sheet>:R<row>` |
+   | `.doc` / `.xls` | LibreOffice temp convert → local `extract_doc.py` | `<part>:P<para>` / `<sheet>!<col><row>` |
    | `chint-office-extract/v1` JSON | read as-is | as supplied |
 
    - **PDF-only annotation flags**: `--write-pdf`, `--emit-annotate`, and `--batch-annotate` apply only to `.pdf`; non-PDF audits conclude at Step 3.

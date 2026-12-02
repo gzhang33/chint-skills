@@ -50,6 +50,7 @@ def check_env() -> dict[str, object]:
             "zh": {"available": False, "backend": None},
             "en": {"available": False, "backend": None},
         }
+    soffice_path = _find_soffice()
     ready_by_fmt = {
         "pdf": bool(deps["pymupdf"]["available"]),
         "xlsx": bool(deps["openpyxl"]["available"]),
@@ -58,8 +59,8 @@ def check_env() -> dict[str, object]:
         "pptx": True,
         "md": True,
         "txt": True,
-        "doc": True,
-        "xls": True,
+        "doc": bool(soffice_path),
+        "xls": bool(soffice_path and deps["openpyxl"]["available"]),
     }
     return {
         "python_version": platform.python_version(),
@@ -70,6 +71,7 @@ def check_env() -> dict[str, object]:
         "standalone_ready_for_pdf_and_xlsx": all(bool(v["available"]) for v in deps.values()),
         "ready_by_format": ready_by_fmt,
         "dependencies": deps,
+        "libreoffice": {"available": bool(soffice_path), "path": soffice_path},
         "optional_spellcheck": opt_spellcheck,
         "siblings": {
             "chint-office-suite": str(Path(__file__).resolve().parent.parent),

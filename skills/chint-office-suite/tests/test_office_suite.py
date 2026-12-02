@@ -631,6 +631,10 @@ def test_audit_catalog() -> int:
         orig_find_soffice = ac._find_soffice
         try:
             ac._find_soffice = lambda: None
+            env_no_lo = ac.check_env()
+            assert env_no_lo["libreoffice"]["available"] is False, env_no_lo
+            assert env_no_lo["ready_by_format"]["doc"] is False, env_no_lo
+            assert env_no_lo["ready_by_format"]["xls"] is False, env_no_lo
             try:
                 ac.load_units(str(fake_ole2))
                 raise AssertionError("missing LibreOffice must raise clear ValueError")
