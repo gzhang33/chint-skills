@@ -42,7 +42,7 @@
 | IEC 8.2.1.2.1 / GB 7.2.1.2.1 | 自由脱扣 | trip-free | Operating mechanism trips regardless of manual closing force (`Cl. 8.2.1.2.1`). |
 | IEC 8.2.3.8 / — | 保护分隔电路 | circuits with protective separation | Ed. 6.0 addition; references `IEC 60947-1:2020 Annex N`. |
 | IEC 8.1.4 / GB 7.1.4 | 电气间隙与爬电距离 | clearances and creepage distances | Minimum insulation clearances per `Table 4` / `IEC 60947-1:2020`. |
-| IEC 5.3.3.4, 8.1.7, Table 4 (2.20) / GB 4.3.3.4, 7.1.7, 表 13 (2.17) | 中性极 | neutral pole | Includes unprotected neutral & identified neutral (`1.2×` overload test). |
+| IEC 8.1.7, Table 4 (2.20) / GB 7.1.7, 表 13 (2.17) | 中性极 | neutral pole | Includes unprotected neutral & identified neutral (`1.2×` overload test). |
 | IEC Table 4 (2.6), H.5 / GB 表 13 (2.6), H.5 | 不适用于 IT 系统 | not suitable for use in IT systems | Marking required when IT suitability fails (`H.5`). |
 | IEC 8.2.1.2.4 a), 9.3.6.1 Note / GB 7.2.1.2.4 a), 8.3.5.1 注 | 瞬时超越脱扣器 | instantaneous override | Non-adjustable self-protection trip overriding intentional short-time delay. |
 | IEC 8.2.1.2.4, Table 5 / GB 7.2.1.2.4, 表 6 | 约定不脱扣电流 / 约定脱扣电流 | conventional non-tripping current / conventional tripping current | `1.05` / `1.30` × setting (`2 h`, or `1 h` for $I_n \le 63\text{ A}$). |

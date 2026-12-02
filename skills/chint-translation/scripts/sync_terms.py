@@ -109,6 +109,16 @@ SPEC: dict[str, dict] = {
         file="references/audit_blacklist.md",
         cols=("pat", "meta", "fix"), total=3,
     ),
+    "competitor/schneider": dict(
+        kind="competitor",
+        file="references/competitors/schneider.md",
+        cols=("zh", "en", "schneider_en"), total=4,
+    ),
+    "catalog/chint_nxa": dict(
+        kind="catalog",
+        file="references/chint_nxa_catalog.md",
+        cols=("zh", "en", "chint_zh", "chint_en"), total=5,
+    ),
 }
 
 WORKBOOK: Path = Path()
@@ -154,8 +164,34 @@ def load_rows(path: Path) -> dict[str, list[dict]]:
     groups: dict[str, list[dict]] = {k: [] for k in SPEC}
     allowed_core = ", ".join(k for k, v in SPEC.items() if v["kind"] == "core")
     allowed_bl = ", ".join(k for k, v in SPEC.items() if v["kind"] == "blacklist")
+    seen_schneider: set[str] = set()
+    seen_chint: set[str] = set()
 
     for r in core_rows:
+        sch_en = r.get("施耐德英文术语", "")
+        if sch_en and r["GB/T 中文术语"] not in seen_schneider:
+            seen_schneider.add(r["GB/T 中文术语"])
+            groups["competitor/schneider"].append({
+                "zh": r["GB/T 中文术语"],
+                "en": r["IEC 英文术语"],
+                "schneider_en": sch_en,
+                "loc": "competitor/schneider",
+                "_key": r["GB/T 中文术语"],
+                "_where": f"{r['_sheet']}!{r['_row']}",
+            })
+        ch_zh = r.get("正泰中文术语", "")
+        ch_en = r.get("正泰英文术语", "")
+        if (ch_zh or ch_en) and r["GB/T 中文术语"] not in seen_chint:
+            seen_chint.add(r["GB/T 中文术语"])
+            groups["catalog/chint_nxa"].append({
+                "zh": r["GB/T 中文术语"],
+                "en": r["IEC 英文术语"],
+                "chint_zh": ch_zh,
+                "chint_en": ch_en,
+                "loc": "catalog/chint_nxa",
+                "_key": r["GB/T 中文术语"],
+                "_where": f"{r['_sheet']}!{r['_row']}",
+            })
         loc = r["目标位置"]
         if not loc:
             continue
@@ -174,6 +210,7 @@ def load_rows(path: Path) -> dict[str, list[dict]]:
             "clause": r["依据条款"],
             "chint_zh": r["正泰中文术语"],
             "chint_en": r["正泰英文术语"],
+            "schneider_en": sch_en,
             "loc": loc,
             "_key": r["GB/T 中文术语"],
             "_where": f"{r['_sheet']}!{r['_row']}",
@@ -222,10 +259,11 @@ def render(loc: str, rows: list[dict], tail: dict[str, list[str]], header: list[
         if spec["kind"] == "blacklist":
             out.append("| " + " | ".join(first) + " |")
         else:
+            n_cols = len(cols)
             rest = tail.get(row["_key"])
             if rest is None:
-                rest = tail.get(_common.clean_md_latex(row["_key"]), [""] * (spec["total"] - 3))
-            rest = (rest + [""] * (spec["total"] - 3))[: spec["total"] - 3]
+                rest = tail.get(_common.clean_md_latex(row["_key"]), [""] * (spec["total"] - n_cols))
+            rest = (rest + [""] * (spec["total"] - n_cols))[: spec["total"] - n_cols]
             out.append("| " + " | ".join(first + [_cell(x) for x in rest]) + " |")
     out.append(f"<!-- AUTO:END {loc} -->")
     return "\n".join(out)
@@ -259,14 +297,15 @@ def existing_tail(path: Path, loc: str) -> dict[str, list[str]]:
                     tail.setdefault(norm_k, [])
         return tail
 
+    n_cols = len(spec["cols"])
     zh_idx = 0 if spec["cols"][0] == "zh" else 1
     for cells in rows:
-        if len(cells) < 4 or zh_idx >= len(cells):
+        if len(cells) < n_cols + 1 or zh_idx >= len(cells):
             continue
-        tail[cells[zh_idx]] = cells[3:]
+        tail[cells[zh_idx]] = cells[n_cols:]
         norm_k = _common.clean_md_latex(cells[zh_idx])
         if norm_k:
-            tail.setdefault(norm_k, cells[3:])
+            tail.setdefault(norm_k, cells[n_cols:])
     return tail
 
 

@@ -911,6 +911,10 @@ def run_self_test() -> int:
     terms, rules = extract_datasets_from_xlsx(DEFAULT_XLSX)
     assert len(terms) >= 110, len(terms)
     assert len(rules) >= 60, len(rules)
+    assert "施耐德英文术语" in TERM_FIELDS
+    assert sum(1 for rec in terms.values() if rec.get("施耐德英文术语")) >= 100, "Expected >=100 Schneider terms"
+    assert sum(1 for rec in terms.values() if rec.get("正泰中文术语")) >= 90, "Expected >=90 CHINT ZH terms"
+    assert sum(1 for rec in terms.values() if rec.get("正泰英文术语")) >= 90, "Expected >=90 CHINT EN terms"
     noise_re = re.compile(r"(\*\*|`|(?<!\w)\*[^*]+\*(?!\w)|\$|\{\{|\}\})")
     for k, rec in terms.items():
         for fld, val in rec.items():
@@ -924,26 +928,26 @@ def run_self_test() -> int:
         "standard/§1::断路器": {
             "所属分表": "01_标准基础与性能环境", "目标位置": "standard/§1", "GB/T 中文术语": "断路器",
             "中文别名": "", "IEC 英文术语": "circuit-breaker", "缩写/符号": "",
-            "UL 英文术语": "", "依据条款": "IEC 3.1 / GB 2.1", "正泰中文术语": "", "正泰英文术语": "",
+            "UL 英文术语": "", "依据条款": "IEC 3.1 / GB 2.1", "正泰中文术语": "", "正泰英文术语": "", "施耐德英文术语": "",
         },
         "standard/§1::壳架等级": {
             "所属分表": "01_标准基础与性能环境", "目标位置": "standard/§1", "GB/T 中文术语": "壳架等级",
             "中文别名": "", "IEC 英文术语": "frame size", "缩写/符号": "A",
-            "UL 英文术语": "", "依据条款": "IEC 3.1.1 / GB 2.1.1", "正泰中文术语": "", "正泰英文术语": "",
+            "UL 英文术语": "", "依据条款": "IEC 3.1.1 / GB 2.1.1", "正泰中文术语": "", "正泰英文术语": "", "施耐德英文术语": "",
         },
     }
     local = copy.deepcopy(base)
     local["standard/§1::本地新增词"] = {
         "所属分表": "01_标准基础与性能环境", "目标位置": "standard/§1", "GB/T 中文术语": "本地新增词",
         "中文别名": "", "IEC 英文术语": "local term", "缩写/符号": "",
-        "UL 英文术语": "", "依据条款": "Industry", "正泰中文术语": "", "正泰英文术语": "",
+        "UL 英文术语": "", "依据条款": "Industry", "正泰中文术语": "", "正泰英文术语": "", "施耐德英文术语": "",
     }
     cloud = copy.deepcopy(base)
     cloud["standard/§1::壳架等级"]["中文别名"] = "框架等级"
     cloud["standard/§1::云端新增词"] = {
         "所属分表": "01_标准基础与性能环境", "目标位置": "standard/§1", "GB/T 中文术语": "云端新增词",
         "中文别名": "", "IEC 英文术语": "cloud term", "缩写/符号": "",
-        "UL 英文术语": "", "依据条款": "IEC 1", "正泰中文术语": "", "正泰英文术语": "",
+        "UL 英文术语": "", "依据条款": "IEC 1", "正泰中文术语": "", "正泰英文术语": "", "施耐德英文术语": "",
     }
 
     merged, stats = three_way_merge(base, local, cloud, TERM_FIELDS, "abort")

@@ -1,6 +1,6 @@
 ---
 name: chint-translation
-description: "Translate and localize CHINT ACB/MCCB technical documents (NXA, NA8, NA1, NXM, NXS, NM8, NM8N, NM5; annexes CBR/MRCD/CBI/ICB/PV/CBAR/IT/Al/EMC) between ZH→EN (IEC 60947-2:2024 Ed. 6.0 British English) and EN→ZH (GB/T 14048.2—2020 statutory Chinese), decode legacy/competitor accessory codes into CHINT codes (SHT/CEM/SPC/MOD/KL/DD), flag two-tier parameter & IEC table-limit anomalies without altering source values, and apply North America UL 489 / UL 1066 regional overrides. Use whenever the user asks to 翻译/中译英/英译中/本地化断路器样本、规格书、说明书或附件说明, check 双标术语对照 or GB/T 14048.2 vs IEC 60947-2 / UL 489 / UL 1066 differences, or decode ERP/competitor terms (MX/XF/MN). Not for: full-document PDF/Word/Excel/PPT typo proofreading, PDF 批注, or PPT/document authoring (use chint-office-suite), executive copywriting/FAB (use chint-pm-copywriter/chint-pm-fabe), or sales/market data analysis (use chint-data-analysis/chint-data-review)."
+description: "Translate and localize CHINT ACB/MCCB technical documents (NXA, NA8, NA1, NXM, NXS, NM8, NM8N, NM5; annexes CBR/MRCD/CBI/ICB/PV/CBAR/IT/Al/EMC) between ZH→EN (IEC 60947-2:2024 Ed. 6.0 British English) and EN→ZH (GB/T 14048.2—2020 statutory Chinese), decode legacy/competitor accessory codes into CHINT codes (SHT/CEM/SPC/MOD/KL/DD), flag two-tier parameter & IEC table-limit anomalies without altering source values, and apply North America UL 489 / UL 1066 regional overrides. Use whenever the user asks to 翻译/中译英/英译中/本地化断路器样本、规格书、说明书或附件说明, check 双标术语对照 or GB/T 14048.2 vs IEC 60947-2 / UL 489 / UL 1066 differences, or decode ERP/competitor terms (MX/XF/MN). Not for: full-document PDF/Word/Excel/PPT typo proofreading, PDF 批注, or PPT/document authoring (use chint-office-suite), executive copywriting, FABE selling points, launch notices, or RAT content (use chint-pm-copywriter), or sales/market data analysis (use chint-data-analysis/chint-data-review)."
 ---
 
 # CHINT Circuit-Breaker Translation & Terminology Standard
@@ -27,6 +27,8 @@ Resolve `<SKILL_DIR>` from the directory containing this `SKILL.md` and run scri
    - **Legacy Decoding & Redlines (`EN` audit / legacy decoding / `EN→ZH` statutory redlines)**: [audit_blacklist.md](references/audit_blacklist.md) (also serves as the live SSOT parsed by `lint_text.py`).
    - **Edition Divergences & Print Errata (standard-audit / `GB`-vs-`IEC` disputes only)**: [edition_divergences_and_errata.md](references/edition_divergences_and_errata.md).
    - **Regional Override (Isolated)**: Load [us.md](references/regions/us.md) for North America (`UL 489` / `UL 1066`, US spelling) or another concrete `references/regions/<country>.md` only when targeting that jurisdiction.
+   - **Competitor Benchmarking & Decoding (Isolated, Schneider MVS/EVS)**: Load [schneider.md](references/competitors/schneider.md) only when decoding Schneider Electric ACB catalogues (`EasyPact MVS` / `EVS`) or comparing CHINT vs Schneider terminology; never copy Schneider codes (`MX`/`XF`/`MN`/`OF`/`SDE`/`PF`/`MCH`) into CHINT deliverables.
+   - **CHINT NXA Catalog Snapshot (Isolated, On-Demand Only)**: Load [chint_nxa_catalog.md](references/chint_nxa_catalog.md) only when the user explicitly requests comparison against or decoding of current CHINT NXA catalogues (`NXA 2611` / `261114`); default translations strictly output canonical `IEC 60947-2:2024` / `GB/T 14048.2—2020` terms (never copy legacy non-standard catalogue wording into new deliverables).
 3. *Done when*: Scope is locked and source text is ready.
 
 ## Step 2 — Deterministic Script Pass
@@ -40,7 +42,7 @@ Resolve `<SKILL_DIR>` from the directory containing this `SKILL.md` and run scri
 Check parameters against [iec_60947_2_standard.md §5](references/iec_60947_2_standard.md#5-overseas-english-house-style--two-tier-parameter--iec-table-limit-checklist) and deliver directly in chat using this fixed 3-part structure:
 1. **Clean Target Text**: Zero unresolved `{{...}}`, all source numbers/units kept verbatim.
 2. **Key Term Mapping Table** (`中文原词 | 英文目标词 | 标准条款/依据`):
-   - Example: `分励脱扣器 | Shunt release (SHT) | IEC 60947-2:2024 Cl. 3.1.29 / CHINT Code`
+   - Example: `分励脱扣器 | Shunt release (SHT) | IEC 60947-2:2024 Cl. 5.7.1, 8.2.1.2.3 / CHINT Code`
 3. **Pending Verification List (`待确认清单`)** (`分级 | 原文参数 | 异常说明与核实建议`), using the exact thresholds and exemptions in [iec_60947_2_standard.md §5](references/iec_60947_2_standard.md#5-overseas-english-house-style--two-tier-parameter--iec-table-limit-checklist):
    - **一级【疑似错数硬伤】**: Unit/magnitude defects (`A` instead of `kA`, abnormal `Uimp`/`Ui`/`Ue`) or physical/standard contradictions (`Ics > Icu`, `Ui < Ue`, `Cat A + Isd/tsd` without `Icw`, `Type F/B+` under `60947-2` only).
      - Example: `一级【疑似错数硬伤】 | Icu = 10 A | 疑似漏写单位 k（应核实是否为 10 kA），译文暂按原值保留`

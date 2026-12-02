@@ -33,6 +33,7 @@ TERM_FIELDS = (
     "依据条款",
     "正泰中文术语",
     "正泰英文术语",
+    "施耐德英文术语",
 )
 
 BLACKLIST_FIELDS = (
@@ -52,6 +53,7 @@ CORE_HEADER_ALIASES: dict[str, set[str]] = {
     "依据条款": {"依据条款", "标准依据与条款（GB 条 / IEC 2024 条）", "标准依据与条款"},
     "正泰中文术语": {"正泰中文术语", "正泰内部翻译"},
     "正泰英文术语": {"正泰英文术语"},
+    "施耐德英文术语": {"施耐德英文术语"},
     "目标位置": {"目标位置"},
 }
 
@@ -261,6 +263,7 @@ def read_term_bank(
                     "依据条款": _cell_val(row, cmap.get("依据条款")),
                     "正泰中文术语": _cell_val(row, cmap.get("正泰中文术语")),
                     "正泰英文术语": _cell_val(row, cmap.get("正泰英文术语")),
+                    "施耐德英文术语": _cell_val(row, cmap.get("施耐德英文术语")),
                 }
                 if sanitize:
                     rec = sanitize_term_record(rec)
@@ -349,7 +352,8 @@ def write_datasets(
 
     core_headers = [
         "GB/T 中文术语", "中文别名", "IEC 英文术语", "缩写/符号",
-        "UL 英文术语", "依据条款", "正泰中文术语", "正泰英文术语", "目标位置",
+        "UL 英文术语", "依据条款", "正泰中文术语", "正泰英文术语",
+        "施耐德英文术语", "目标位置",
     ]
     bl_headers = ["禁用模式", "缺陷分类 / 规则类型", "标准推荐译法", "中文说明", "生效状态", "目标位置"]
 
@@ -361,7 +365,7 @@ def write_datasets(
         if kind == "core":
             cmap = _common.map_headers(hdr_vals, CORE_HEADER_ALIASES)
             zh_col = cmap.get("GB/T 中文术语", 0) + 1
-            loc_col = cmap.get("目标位置", 8) + 1
+            loc_col = cmap.get("目标位置", 9) + 1
             existing_order = []
             for r in range(2, ws.max_row + 1):
                 zh = _common.norm_text(ws.cell(r, zh_col).value)
@@ -376,18 +380,20 @@ def write_datasets(
             for c, h in enumerate(core_headers, 1):
                 ws.cell(1, c).value = h
             for r in range(2, ws.max_row + 2):
-                for c in range(1, 10):
+                for c in range(1, 11):
                     ws.cell(r, c).value = None
             for idx, rec in enumerate(rows, 2):
                 vals = [
                     rec["GB/T 中文术语"], rec["中文别名"] or None, rec["IEC 英文术语"],
                     rec["缩写/符号"] or None, rec["UL 英文术语"] or None,
                     rec["依据条款"] or None, rec["正泰中文术语"] or None,
-                    rec["正泰英文术语"] or None, rec["目标位置"] or None,
+                    rec["正泰英文术语"] or None, rec.get("施耐德英文术语") or None,
+                    rec["目标位置"] or None,
                 ]
                 for c, v in enumerate(vals, 1):
                     ws.cell(idx, c).value = v
-            ws.column_dimensions["I"].hidden = True
+            ws.column_dimensions["I"].hidden = False
+            ws.column_dimensions["J"].hidden = True
         elif kind == "blacklist":
             existing_order = []
             for r in range(2, ws.max_row + 1):
