@@ -35,22 +35,20 @@ Load this workflow when auditing or proofreading `.pdf`, `.docx`/`.doc`, `.xlsx`
 1. Run **Layer 1** directly on the source file (zero workspace sidecar files):
    - `python3 "<SKILL_DIR>/scripts/audit_catalog.py" "<input_file>" --profile <L1|L2|L3> [--with-iec --dept <acb|mccb|all>] [--subject <auto|electrical|generic>] [--pages <range>] --mode <auto|zh|en> --report-md --exit-zero`
    - Layer 1 deterministically merges structural checks, [../catalog_rules.json](../catalog_rules.json), and the expanded Chinese typo & context-warning bank ([../zh_typo_rules.json](../zh_typo_rules.json), active context warnings `ZH_CONTEXT_WARN` under `L2`/`L3`).
-   - For pasted inline snippets, stage a temporary `/tmp/<name>.md` (or `/tmp/<name>.json` as `chint-office-extract/v1` when page numbers are stated), run `audit_catalog.py`, and delete the `/tmp` file immediately after.
+   - For pasted inline snippets, stage a temporary `/tmp/<name>.md` on macOS/Linux (or `%TEMP%\<name>.md` on Windows; `.json` as `chint-office-extract/v1` when page numbers are stated), run `audit_catalog.py`, and delete the temporary file immediately after.
 2. Optional **Layer 2 (Open-Vocabulary Offline Spellcheck)**:
    - Append `--spellcheck <auto|zh|en|both>` when open-vocabulary Chinese (`pycorrector`) or English (`pyspellchecker`/`codespell`) scanning is requested and installed (see [../../requirements-spellcheck.txt](../../requirements-spellcheck.txt); protected model codes, URLs, standards, and CHINT whitelists stay suppressed). `--spellcheck auto` degrades cleanly to Layer 1 when optional packages are absent.
-3. Scan the full document in one pass so cross-page detectors see complete context. For large docs (`> 5` containers or `> 80` text units), append `--chunk-by container --chunk-size 60 --semantic-pack` (or inspect per-chunk manifests via `--chunks-info --chunk-by container --chunk-size 60` and inspect slices via `--chunk-index <k>`).
-4. Read the summary line above `--report-md` (`[<profile>] Scanned <scanned>/<total> containers, <N> text units | doc_type=… | subject=… | office=… | ssot=… | low_text_pages=… | findings=…`), confirm `subject` (`electrical` vs `generic`), and log every `low_text_pages` entry for visual inspection.
+3. Scan the full document in one pass so cross-page detectors see complete context. For multi-container docs (`> 5` containers or `> 80` text units), append `--chunk-by container --chunk-size 60 --semantic-pack` (use `extract_doc.py "<input_file>" --tables-pages <pages>` to inspect complex PDF rating tables as Markdown text without screenshotting).
+4. Read the summary line above `--report-md` (`[<profile>] Scanned <scanned>/<total> containers, <N> text units | doc_type=… | subject=… | office=… | ssot=… | low_text_pages=… | findings=…`), confirm `subject` (`electrical` vs `generic`), and log every `low_text_pages` entry.
 5. *Done when*: Layers 1–2 pass completes (or exits `2` cleanly), `subject` is confirmed, `semantic-pack` anchors (if long doc) are captured, and every `low_text_pages` entry is logged.
 
-## Step 3 — Layer 3 Chunked Semantic Verification & Chat Deliverable
+## Step 3 — Layer 3 Fast Semantic Verification & Chat Deliverable
 
 1. If Step 2 exits `2`, stop cleanly and report the unaudited blocker (example: `未完成审校（退出码 2）：文件为扫描件/OLE2 损坏/未还原 LFS 指针，请先另存为可读文本格式或人工目视核查，不输出空勘误表。`) instead of emitting an empty Errata Table.
-2. Otherwise run **Layer 3** strictly on semantic logic rather than re-hunting literal typos already covered by Layers 1–2. For multi-container documents (`> 5` containers or `> 80` text units), sweep `--chunk-by container --chunk-size 60 --chunk-index <k> --json` sequentially and use `--semantic-pack` anchors (`headings_outline`, `stated_counts`, `numeric_claims.cross_container_variants`) to inspect the 4 logic dimensions from the active domain guide:
-   - **Prose vs table / cross-page numeric contradictions**
-   - **Stated counts vs actual itemized lists**
-   - **Section/slide headings vs body content & numbering sequence**
-   - **Dates, KPIs, and internal identifiers consistency**
-   Inspect every `low_text_pages` page/slide visually.
+2. Otherwise run **Layer 3** strictly on semantic logic rather than re-hunting literal typos already covered by Layers 1–2:
+   - **Small/Medium docs (`<= 20` containers and `<= 600` text units)**: Sweep container chunks (`--chunk-by container --chunk-size 60 --chunk-index <k> --json`) with `--semantic-pack` anchors (`headings_outline`, `stated_counts`, `numeric_claims.cross_container_variants`) covering prose-vs-table/cross-page numeric conflicts, stated counts vs actual lists, section/slide title alignment, and dates/KPI consistency.
+   - **Large docs (`> 20` containers or `> 600` text units — Two-Stage Fast Delivery)**: After the single full-doc `--report-md --semantic-pack` pass, inspect **only** flagged HIGH hits, `semantic-pack` cross-container anomalies, and flagged PDF tables (via `extract_doc.py --tables-pages <pages>`) instead of sweeping dozens of chunks sequentially; deliver the full deterministic Errata Table + Pending Verification List immediately and offer chapter-by-chapter `--pages` deep dives as a follow-up.
+   - **Hard Visual Budget (No-Screenshot Rule)**: When `low_text_pages` is empty, **default = 0 image reads** — never screenshot text-bearing PDF pages to double-check tables or prose. Across any single audit turn, load **at most 3 images** into main context (reserved only for `low_text_pages` or truly visual-only diagrams); never re-crop images repeatedly to bypass size limits, and route remaining visual-only pages or unreadable table ambiguities to the **Pending Verification List** (or a read-only visual subagent returning text-only findings).
 3. Output directly in chat using terse Markdown tables only, starting straight on the Errata Table and ending after the Pending Verification List:
    - **Errata Table** (`页码 | 级别 | 维度 | 原文 | 替换为 | 依据` — use native locator for non-PDF, and quote surrounding context for `.doc`/`.xls`):
      - `P44:L1 | HIGH | 错别字 | 海拨不超过2000m | 海拔不超过2000m | 内部口径`

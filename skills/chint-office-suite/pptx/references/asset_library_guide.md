@@ -108,7 +108,7 @@ and from a **slide-level picture**. Drawing another one produces the classic dou
 ghost. Before adding a badge:
 
 ```bash
-unzip -q deck.pptx -d /tmp/chk && grep -l "图片" /tmp/chk/ppt/slideMasters/*.xml
+python3 -c "import zipfile; z=zipfile.ZipFile('deck.pptx'); print([n for n in z.namelist() if n.startswith('ppt/slideMasters/') and '图片' in z.read(n).decode('utf-8','ignore')])"
 # and inspect layout groups: python-pptx → slide.slide_layout.shapes
 ```
 

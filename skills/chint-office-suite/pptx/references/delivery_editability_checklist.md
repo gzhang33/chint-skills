@@ -100,8 +100,11 @@ blind to it.
 made on **rendered pixels**, never on XML geometry alone.
 
 ```bash
-soffice --headless --convert-to pdf --outdir /tmp/render "deck.pptx"
-pdftoppm -r 150 -png /tmp/render/deck.pdf /tmp/render/slide
+# Recommended cross-platform helper (auto-discovers LibreOffice on macOS/Windows/Linux):
+python3 scripts/render_preview.py "deck.pptx"
+# Or manual CLI equivalent into a temp folder (<temp_dir>):
+# soffice --headless --convert-to pdf --outdir <temp_dir> "deck.pptx"
+# pdftoppm -r 150 -png <temp_dir>/deck.pdf <temp_dir>/slide
 # then measure the band: content pixels below the footer/strip line ⇒ real defect
 ```
 
@@ -144,10 +147,7 @@ Consequences:
 ## 8. Package-level read-only markers (rule these out early)
 
 ```bash
-unzip -q "deck.pptx" -d /tmp/chk
-grep -ril "modifyVerifier\|_MarkAsFinal\|writeProtection\|documentProtection" /tmp/chk
-ls /tmp/chk/docProps/custom.xml /tmp/chk/_xmlsignatures 2>/dev/null   # absent = good
-find /tmp/chk -type f -size 0                                          # empty part = corrupt
+python3 -c "import re,zipfile; z=zipfile.ZipFile('deck.pptx'); names=z.namelist(); print('prot:', [n for n in names if re.search(r'modifyVerifier|_MarkAsFinal|writeProtection|documentProtection', z.read(n).decode('utf-8','ignore'))]); print('sig/custom:', [n for n in names if 'custom.xml' in n or '_xmlsignatures' in n]); print('empty:', [i.filename for i in z.infolist() if not i.file_size and not i.filename.endswith('/')])"
 python3 scripts/office/validate.py "deck.pptx" --original "source.pptx"
 ```
 

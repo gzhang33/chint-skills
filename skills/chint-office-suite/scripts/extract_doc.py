@@ -242,6 +242,62 @@ def extract_document(source: str, pages_filter: set[int] | None = None) -> dict:
     return {"schema": SCHEMA_ID, "source": str(p), "format": ext.lstrip(".") or "text", "total_units": len(lines), "scanned_units": len(lines), "low_text_pages": [], "uncached_formula_cells": [], "units": units}
 
 
+def extract_pdf_tables(source: str, pages_filter: set[int]) -> list[dict]:
+    """Extract ruled tables on selected PDF pages as structured rows via PyMuPDF."""
+    p = Path(source)
+    if not p.exists():
+        raise FileNotFoundError(f"Input not found: {source}")
+    if p.suffix.lower() != ".pdf":
+        raise ValueError("--tables-pages only supports .pdf inputs.")
+    if not pages_filter:
+        raise ValueError("--tables-pages requires at least one valid 1-based page number.")
+    fitz = _import_fitz()
+    doc = fitz.open(str(p))
+    try:
+        if doc.is_encrypted:
+            raise ValueError(f"PDF '{source}' is encrypted/password-protected; decrypt before extraction.")
+        total = len(doc)
+        invalid = sorted(n for n in pages_filter if n > total)
+        if invalid:
+            raise ValueError(f"--tables-pages exceeds PDF page count ({total}): {invalid[:5]}")
+        out: list[dict] = []
+        for pno in sorted(pages_filter):
+            page = doc[pno - 1]
+            finder = page.find_tables()
+            for t_idx, tbl in enumerate(getattr(finder, "tables", []), 1):
+                raw_rows = tbl.extract() or []
+                cleaned = [
+                    [" ".join(str(cell or "").split()) for cell in row]
+                    for row in raw_rows
+                ]
+                if any(any(c for c in r) for r in cleaned):
+                    out.append({"page": pno, "index": t_idx, "rows": cleaned})
+        return out
+    finally:
+        doc.close()
+
+
+def format_tables_md(tables: list[dict]) -> str:
+    """Format extracted PDF tables into compact Markdown tables."""
+    if not tables:
+        return "No ruled tables detected on requested page(s)."
+    blocks: list[str] = []
+    for tbl in tables:
+        rows = tbl.get("rows") or []
+        if not rows:
+            continue
+        width = max(len(r) for r in rows)
+        norm = [list(r) + [""] * (width - len(r)) for r in rows]
+        blocks.append(f"#### P{tbl['page']}:Table {tbl['index']}")
+        header = [c.replace("|", "\\|") for c in norm[0]]
+        blocks.append("| " + " | ".join(header) + " |")
+        blocks.append("| " + " | ".join("---" for _ in header) + " |")
+        for row in norm[1:]:
+            blocks.append("| " + " | ".join(c.replace("|", "\\|") for c in row) + " |")
+        blocks.append("")
+    return "\n".join(blocks).rstrip()
+
+
 def build_summary(result: dict, batch_size: int = 20) -> dict:
     batches: list[str] = []
     if result.get("format") == "pdf" and result.get("total_units", 0) > 0:
@@ -323,6 +379,25 @@ def run_self_test() -> int:
         assert res_xlsx["units"][0] == {"location": "Specs!A1", "text": "Parameter A"}, res_xlsx
         assert res_xlsx["uncached_formula_cells"] == ["Specs!B1"], res_xlsx
 
+        # Ruled PDF table extraction (--tables-pages)
+        tbl_pdf = td / "table_sample.pdf"
+        tdoc = fitz.open()
+        tp = tdoc.new_page()
+        x0, y0, x1, y1, xm, ym = 60, 60, 300, 120, 180, 90
+        tp.draw_rect(fitz.Rect(x0, y0, x1, y1), width=1)
+        tp.draw_line((xm, y0), (xm, y1), width=1)
+        tp.draw_line((x0, ym), (x1, ym), width=1)
+        tp.insert_text((70, 80), "Frame")
+        tp.insert_text((190, 80), "Icu")
+        tp.insert_text((70, 110), "NXA16")
+        tp.insert_text((190, 110), "65kA")
+        tdoc.save(str(tbl_pdf))
+        tdoc.close()
+        tbls = extract_pdf_tables(str(tbl_pdf), {1})
+        assert len(tbls) == 1 and tbls[0]["rows"] == [["Frame", "Icu"], ["NXA16", "65kA"]], tbls
+        md_tbl = format_tables_md(tbls)
+        assert "| Frame | Icu |" in md_tbl and "| NXA16 | 65kA |" in md_tbl, md_tbl
+
     env_info = check_env()
     assert isinstance(env_info.get("python_version"), str) and env_info["python_version"], env_info
     assert set(env_info.get("dependencies", {})) == {"pymupdf", "openpyxl"}, env_info
@@ -337,6 +412,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Generic CHINT office document extractor")
     parser.add_argument("source", nargs="?", help="Input (.pdf/.docx/.xlsx/.md/.txt) or '-'")
     parser.add_argument("--pages", help="PDF page range, e.g. 1-20 or 1,3,5")
+    parser.add_argument("--tables-pages", help="Extract structured Markdown/JSON tables from specific PDF pages, e.g. '14-15,105' (avoids screenshotting tables)")
     parser.add_argument("--json", action="store_true", help="Emit chint-office-extract/v1 JSON")
     parser.add_argument("--summary", action="store_true", help="Emit compact metadata, low_text_pages, and recommended batches without raw text")
     parser.add_argument("--check-env", action="store_true", help="Check Python and pymupdf/openpyxl runtime availability as JSON")
@@ -352,6 +428,16 @@ def main() -> int:
             return 0 if info["ready"] else 1
         if not args.source:
             parser.error("source is required unless --self-test or --check-env is set")
+
+        if args.tables_pages:
+            t_pages = parse_page_spec(args.tables_pages)
+            assert t_pages is not None
+            tables = extract_pdf_tables(args.source, t_pages)
+            if args.json:
+                print(json.dumps({"source": args.source, "pages": sorted(t_pages), "tables": tables}, ensure_ascii=False))
+            else:
+                print(format_tables_md(tables))
+            return 0
 
         result = extract_document(args.source, parse_page_spec(args.pages))
         if args.summary:

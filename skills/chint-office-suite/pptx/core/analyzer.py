@@ -24,8 +24,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -62,7 +64,21 @@ from verify_preserve_source import find_source_title, find_promoted_heading  # n
 HERE = pathlib.Path(__file__).resolve().parent
 SKILL = HERE.parent
 SPEC_DEFAULT = SKILL / "spec" / "2026VI.yaml"
-SOFFICE = "/Applications/LibreOffice.app/Contents/MacOS/soffice"
+
+
+def find_soffice() -> str | None:
+    """Locate LibreOffice executable across macOS, Linux, and Windows."""
+    configured = os.environ.get("CHINT_PPTX_SOFFICE")
+    candidates = [
+        configured,
+        shutil.which("soffice"),
+        shutil.which("libreoffice"),
+        "/Applications/LibreOffice.app/Contents/MacOS/soffice",
+        "/usr/bin/soffice",
+        r"C:\Program Files\LibreOffice\program\soffice.exe",
+        r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
+    ]
+    return next((str(val) for val in candidates if val and pathlib.Path(val).is_file()), None)
 
 # Analyzer 需要读取源稿的「外壳语言」与「封面原文」，这两件事是判定的前置事实提取，
 # 故放在分析层（Analyzer 读源稿，Planner 不读）。语言常量与 Planner 共享，避免漂移。
@@ -247,14 +263,25 @@ def render_luminance(pptx, pages, spec):
     pages = pages[:cap]
     if not pages:
         return {}, 0
+    soffice = find_soffice()
+    if not soffice:
+        print(
+            "[WARN] LibreOffice soffice not found; skipping dark-background luminance render (set CHINT_PPTX_SOFFICE to enable).",
+            file=sys.stderr,
+        )
+        return {}, 0
     import fitz
     from PIL import Image
     with tempfile.TemporaryDirectory() as td:
         tmp = pathlib.Path(td)
         profile = ensure_dir(tmp / "loprofile")
-        cmd = [SOFFICE, f"-env:UserInstallation=file://{profile}", "--headless",
+        profile_url = pathlib.Path(profile).resolve().as_uri()
+        cmd = [soffice, f"-env:UserInstallation={profile_url}", "--headless",
                "--convert-to", "pdf", "--outdir", str(tmp), str(pptx)]
-        subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+        try:
+            subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+        except (OSError, subprocess.TimeoutExpired):
+            return {}, 0
         pdf = tmp / (pathlib.Path(pptx).stem + ".pdf")
         if not pdf.exists():
             return {}, 0

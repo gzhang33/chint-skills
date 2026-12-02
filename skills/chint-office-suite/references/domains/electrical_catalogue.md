@@ -21,11 +21,11 @@ Sweep only the sections matching the active profile:
 
 - **`L1` — Strict Errors & Layout Semantics (Default)**:
   - **Page / Box Header Mismatch**: Section headers copied from an unrelated frame or trip-unit chapter (e.g., an ETU screen page carrying a circuit-breaker frame header).
-  - **Prose vs Table Contradictions**: Numeric steps, rated currents, or delay times in prose disagreeing with the adjacent rating table.
+  - **Prose vs Table Contradictions**: Numeric steps, rated currents, or delay times in prose disagreeing with the adjacent rating table. When a ruled PDF table loses column alignment in line text, run `extract_doc.py "<input.pdf>" --tables-pages <pages>` to inspect structured Markdown rows instead of screenshotting pages.
   - **Inverted Protection / Condition Bounds**: Safety or enclosure bounds stated backwards (`不超过 IP20` instead of `不低于 IP20` — route to Pending Verification List).
   - **Count & Header Integrity**: Stated counts disagreeing with the list below (`4 个主题菜单` with 5 items); duplicate adjacent table column headers where distinct states belong (two `绿色闪烁` columns); single-value ranges (`4000~4000`); unexplained shorthand (`无 bs 脱扣器`).
   - **Diagram vs Note Alignment**: Notes on dashed wiring, pushbuttons (`SB1/SB2`), or terminal legends contradicting the figure or sibling frame sections.
-  - **Visual-Only Pages (`low_text_pages`)**: Inspect every listed page visually for cover copy, exploded-view callout numbers, and embedded diagram labels.
+  - **Visual-Only Pages (`low_text_pages`)**: Load **at most 3 images** per audit turn into main context; never screenshot pages absent from `low_text_pages`. Route remaining visual-only pages/diagrams to a read-only visual subagent or list them in the Pending Verification List.
 - **`L2` — Publish Consistency**: Verify cross-section naming, accessory terminology, symbol casing, and legend conventions align across the whole catalogue.
 - **`L3` & `--with-iec` — Substantive GB/IEC Compliance**: Confirm selectivity categories, breaking-capacity relationships, and statutory terms match clause wording without violating verified ratings.
 - **Pending Verification List Discipline**: Never guess or silently alter technical ratings. Isolate ambiguous specs, prose-vs-table conflicts, reversed safety bounds, undefined abbreviations, and statutory wording choices with exact page and line/table anchor.

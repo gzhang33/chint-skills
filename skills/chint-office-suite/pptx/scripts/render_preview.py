@@ -22,7 +22,8 @@ def find_soffice():
     configured = os.environ.get("CHINT_PPTX_SOFFICE")
     candidates = [configured, shutil.which("soffice"), shutil.which("libreoffice"),
                   "/Applications/LibreOffice.app/Contents/MacOS/soffice",
-                  "/usr/bin/soffice", r"C:\Program Files\LibreOffice\program\soffice.exe"]
+                  "/usr/bin/soffice", r"C:\Program Files\LibreOffice\program\soffice.exe",
+                  r"C:\Program Files (x86)\LibreOffice\program\soffice.exe"]
     return next((str(value) for value in candidates if value and Path(value).is_file()), None)
 
 

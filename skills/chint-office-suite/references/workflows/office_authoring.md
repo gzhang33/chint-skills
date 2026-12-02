@@ -8,8 +8,9 @@ Load this workflow when extracting structured text/visual maps from `.pdf`/`.doc
    - `python3 "<SKILL_DIR>/scripts/extract_doc.py" "<source_file>" --summary [--json]`
 2. Extract structured `chint-office-extract/v1` JSON (`P{n}:L{m}` for PDF, `document:P{n}` / `header1:P{n}` for Word, `Sheet!Cell` for Excel; flags `<50`-char PDF pages in `low_text_pages` and uncached Excel formulas in `uncached_formula_cells`):
    - `python3 "<SKILL_DIR>/scripts/extract_doc.py" "<source_file>" [--pages <range>] --json`
-   - Route `low_text_pages` to OCR if installed, or inspect visually before drawing conclusions.
-3. *Done when*: All recommended batches `1..M` (if PDF > 20 pages) are extracted, `total_units`/`scanned_units` accounted for, and every `low_text_pages` / `uncached_formula_cells` entry is surfaced.
+   - For structured PDF rating/comparison tables without screenshotting, extract Markdown/JSON tables directly via `python3 "<SKILL_DIR>/scripts/extract_doc.py" "<source_file>" --tables-pages <range>`.
+   - Route `low_text_pages` to OCR if installed, or inspect visually (at most 3 images per turn in main context) before drawing conclusions.
+3. *Done when*: For PDFs `> 20` pages, extract only the target `--pages` batches needed by the user (instead of dumping every batch into context), account for `total_units`/`scanned_units`, and surface every `low_text_pages` / `uncached_formula_cells` entry.
 
 ## 2. Branch A2 — Lightweight Document Creation & Editing
 
