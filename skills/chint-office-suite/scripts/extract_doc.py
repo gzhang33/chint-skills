@@ -270,6 +270,11 @@ def extract_pdf_tables(source: str, pages_filter: set[int]) -> list[dict]:
                     [" ".join(str(cell or "").split()) for cell in row]
                     for row in raw_rows
                 ]
+                if cleaned:
+                    max_cols = max(len(r) for r in cleaned)
+                    padded = [r + [""] * (max_cols - len(r)) for r in cleaned]
+                    keep = [c for c in range(max_cols) if any(r[c] for r in padded)]
+                    cleaned = [[r[c] for c in keep] for r in padded] if keep else []
                 if any(any(c for c in r) for r in cleaned):
                     out.append({"page": pno, "index": t_idx, "rows": cleaned})
         return out
