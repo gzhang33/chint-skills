@@ -149,16 +149,6 @@ def iter_md_table_rows(text: str) -> Iterator[tuple[str, list[str], list[str]]]:
         yield h2, headers, cells
 
 
-def col_letter(idx_1based: int) -> str:
-    """Convert a 1-based column index to an Excel column letter."""
-    s = ""
-    n = idx_1based
-    while n > 0:
-        n, r = divmod(n - 1, 26)
-        s = chr(ord("A") + r) + s
-    return s
-
-
 def map_headers(
     header_row: list[str] | tuple[object, ...],
     aliases: dict[str, set[str]],
@@ -256,14 +246,46 @@ def _read_feishu_config_dict() -> dict:
         return {}
 
 
+def resolve_workbook(
+    skill_root: Path,
+    explicit: str | None = None,
+    *,
+    env_var: bool = True,
+) -> Path:
+    """Resolve the authoritative term-bank workbook path."""
+    if explicit:
+        return Path(explicit).expanduser()
+    if env_var and os.environ.get("CHINT_TERM_XLSX"):
+        return Path(os.environ["CHINT_TERM_XLSX"]).expanduser()
+    return skill_root.resolve() / "assets" / "翻译术语对照表.xlsx"
+
+
+def load_extract_units(source: str) -> dict:
+    """Load `chint-office-extract/v1` JSON or plain text lines into normalized text units."""
+    raw = sys.stdin.read() if source == "-" else Path(source).read_text(encoding="utf-8", errors="replace")
+    if raw.lstrip().startswith("{"):
+        try:
+            obj = json.loads(raw)
+            if isinstance(obj, dict) and obj.get("schema") == "chint-office-extract/v1":
+                units = [(str(u["location"]), str(u["text"])) for u in obj.get("units", [])]
+                return {
+                    "source": str(obj.get("source", source)),
+                    "total": obj.get("total_units", len(units)),
+                    "scanned": obj.get("scanned_units", len(units)),
+                    "low_text_pages": obj.get("low_text_pages", []),
+                    "units": units,
+                }
+        except json.JSONDecodeError:
+            pass
+    lines = raw.splitlines()
+    units = [(f"Line {i}", l) for i, l in enumerate(lines, 1) if l.strip()]
+    return {"source": source, "total": len(lines), "scanned": len(lines), "low_text_pages": [], "units": units}
+
+
 def _has_feishu_webhook_config() -> bool:
     if os.environ.get("CHINT_FEISHU_PR_WEBHOOK", "").strip():
         return True
     return bool(str(_read_feishu_config_dict().get("pr_webhook_url", "")).strip())
-
-
-def _has_feishu_config() -> bool:
-    return _has_feishu_webhook_config()
 
 
 def maybe_auto_sync_terms(skill_root: Path) -> None:
@@ -272,11 +294,7 @@ def maybe_auto_sync_terms(skill_root: Path) -> None:
         return
 
     root = skill_root.resolve()
-    wb = (
-        Path(os.environ["CHINT_TERM_XLSX"]).expanduser()
-        if os.environ.get("CHINT_TERM_XLSX")
-        else (root / "assets" / "翻译术语对照表.xlsx")
-    )
+    wb = resolve_workbook(root)
     if not wb.is_file() or wb.name.startswith("~$"):
         return
 

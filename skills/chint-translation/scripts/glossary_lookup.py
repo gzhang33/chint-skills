@@ -36,7 +36,6 @@ GENERIC_EN_STOP = {
 SHORT_ALLOW = {"Ue", "Ui", "In", "Ir", "Ii", "Ig", "Is", "IB", "KL", "DD", "FD", "EB", "AX", "AL", "MI", "RU"}
 
 _WS_RE = re.compile(r"\s+")
-_GB_GAP_RE = re.compile(r"\s*[（(][^）)]*暂未收录[^）)]*[)）]")
 _EN_PAREN_META_RE = re.compile(r"\s*[（(](?:Cl\.|IEC\s|GB\s|Industry|\{\{)[^）)]*[)）]")
 _EN_PAREN_CJK_RE = re.compile(r"\s*[（(][^）)]*[\u4e00-\u9fff][^）)]*[)）]")
 _H2_NUM_RE = re.compile(r"##\s*(\d+)\.")
@@ -47,17 +46,6 @@ _CODE_TOKEN_RE = re.compile(r"[A-Za-z][A-Za-z0-9Δ_-]{1,7}")
 _RANGE_WAN_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(万)?\s*[~～\-–]\s*(\d+(?:\.\d+)?)\s*万\s*次")
 _SINGLE_WAN_RE = re.compile(r"(\d+(?:\.\d+)?)\s*万\s*次")
 _AL_CONDUCTOR_RE = re.compile(r"(?i)AL/CU|CU/AL|\bmarked\s+AL\b|aluminium|aluminum|\bD\.5\.2\b")
-
-
-def clean_md(text: str) -> str:
-    return _common.clean_md_latex(text)
-
-
-def _strip_gb_gap_note(text: str) -> str:
-    if "暂未收录" not in text:
-        return _WS_RE.sub(" ", text).strip()
-    cleaned = _GB_GAP_RE.sub("", text)
-    return _WS_RE.sub(" ", cleaned).strip()
 
 
 def _sanitize_en_target(text: str) -> str:
@@ -119,11 +107,9 @@ def split_top_level(text: str, seps: str = "/;；") -> list[str]:
 
 
 def split_keys(text: str, is_zh: bool) -> list[str]:
-    cleaned = clean_md(text)
+    cleaned = _common.clean_md_latex(text)
     if not cleaned or cleaned in {"—", "-", "N/A"}:
         return []
-    if "暂未收录" in cleaned:
-        cleaned = _GB_GAP_RE.sub("", cleaned).strip()
     parts = split_top_level(cleaned, seps="/;；")
     keys: list[str] = []
     for p in parts:
@@ -171,7 +157,7 @@ def extract_rows_from_md(md_path: Path, role: str) -> list[dict]:
 
         if raw_headers is not prev_raw_headers:
             prev_raw_headers = raw_headers
-            headers = [clean_md(c).lower() for c in raw_headers]
+            headers = [_common.clean_md_latex(c).lower() for c in raw_headers]
             zh_col = en_col = code_col = clause_col = note_col = None
             for idx, h in enumerate(headers):
                 if "chinese" in h:
@@ -194,14 +180,14 @@ def extract_rows_from_md(md_path: Path, role: str) -> list[dict]:
         clause_raw = cells[clause_col] if clause_col is not None and clause_col < len(cells) else ""
         note_raw = cells[note_col] if note_col is not None and note_col < len(cells) else ""
 
-        zh_full = clean_md(zh_raw)
-        en_full = clean_md(en_raw)
+        zh_full = _common.clean_md_latex(zh_raw)
+        en_full = _common.clean_md_latex(en_raw)
         if not zh_full or not en_full or zh_full in {"—", "-"} or en_full in {"—", "-"}:
             continue
         if zh_full.startswith("(") or zh_full.startswith("（"):
             continue
 
-        base_basis_parts = [p for p in [clean_md(clause_raw), clean_md(note_raw)] if p and p != "—"]
+        base_basis_parts = [p for p in [_common.clean_md_latex(clause_raw), _common.clean_md_latex(note_raw)] if p and p != "—"]
         base_basis = "; ".join(base_basis_parts)
         # Truncate on a clause boundary and mark the cut explicitly, so a downstream
         # contract check can distinguish "shortened with notice" from a corrupted tail.
@@ -214,7 +200,7 @@ def extract_rows_from_md(md_path: Path, role: str) -> list[dict]:
 
         zh_slash = split_top_level(zh_full, seps="/")
         en_slash = split_top_level(en_full, seps="/")
-        code_clean = clean_md(code_raw)
+        code_clean = _common.clean_md_latex(code_raw)
         if len(code_clean) > 28 and "/" not in code_clean:
             code_clean = ""
         code_slash = split_top_level(code_clean, seps="/") if code_clean and code_clean not in {"—", "-"} else []
@@ -227,12 +213,8 @@ def extract_rows_from_md(md_path: Path, role: str) -> list[dict]:
             pair_code = code_slash[idx] if len(pairs) > 1 and len(code_slash) == len(pairs) else code_clean
             if pair_code in {"—", "-"}:
                 pair_code = ""
-            pair_gb_gap = ("暂未收录" in z_txt) or ("暂未收录" in e_txt)
-            clean_z = _strip_gb_gap_note(z_txt)
-            clean_e = _sanitize_en_target(_strip_gb_gap_note(e_txt))
-            pair_basis = base_basis
-            if pair_gb_gap and "暂未收录" not in pair_basis:
-                pair_basis = f"GB/T 14048.2—2020 暂未收录（IEC 2024 新增）; {pair_basis}".strip("; ")
+            clean_z = _WS_RE.sub(" ", z_txt).strip()
+            clean_e = _sanitize_en_target(e_txt)
             zh_keys = split_keys(clean_z, is_zh=True)
             en_keys = split_keys(clean_e, is_zh=False)
             if pair_code:
@@ -245,8 +227,8 @@ def extract_rows_from_md(md_path: Path, role: str) -> list[dict]:
                 "zh": clean_z,
                 "en": clean_e,
                 "code": pair_code,
-                "gb_missing": pair_gb_gap,
-                "basis": pair_basis,
+                "gb_missing": False,
+                "basis": base_basis,
                 "zh_keys": list(dict.fromkeys(zh_keys)),
                 "en_keys": list(dict.fromkeys(en_keys)),
             })
@@ -295,18 +277,8 @@ def build_glossary(dept: str, region_path: str | None) -> list[dict]:
 
 
 def load_text_units(source: str) -> tuple[str, list[tuple[str, str]]]:
-    raw = sys.stdin.read() if source == "-" else Path(source).read_text(encoding="utf-8", errors="replace")
-    stripped = raw.lstrip()
-    if stripped.startswith("{"):
-        try:
-            obj = json.loads(raw)
-            if isinstance(obj, dict) and obj.get("schema") == "chint-office-extract/v1":
-                units = [(str(u["location"]), str(u["text"])) for u in obj.get("units", [])]
-                return str(obj.get("source", source)), units
-        except json.JSONDecodeError:
-            pass
-    lines = raw.splitlines()
-    return source, [(f"Line {i}", l) for i, l in enumerate(lines, 1) if l.strip()]
+    loaded = _common.load_extract_units(source)
+    return loaded["source"], loaded["units"]
 
 
 def _role_prio(role: str) -> int:
@@ -329,26 +301,32 @@ def lookup_terms(units: list[tuple[str, str]], entries: list[dict], direction: s
     seen_targets: set[tuple[str, str]] = set()
     covered_mask = bytearray(len(full_text))
 
-    if direction == "zh2en":
-        candidates: list[tuple[str, dict]] = []
-        for e in entries:
-            for k in e["zh_keys"]:
-                candidates.append((k, e))
-        candidates.sort(key=lambda x: (-len(x[0]), _role_prio(x[1]["role"])))
-        seen_keys: set[str] = set()
-        units_low: list[tuple[str, str]] | None = None
-        for key, e in candidates:
-            if key in seen_keys:
-                continue
-            key_low = key.lower()
-            if key_low not in full_text_low:
+    is_zh2en = direction == "zh2en"
+    key_field = "zh_keys" if is_zh2en else "en_keys"
+    candidates = sorted(
+        ((k, e) for e in entries for k in e[key_field]),
+        key=lambda x: (-len(x[0]), _role_prio(x[1]["role"])),
+    )
+    seen_keys: set[str] = set()
+    units_low = [(loc, txt.lower()) for loc, txt in units] if (is_zh2en and same_len_casefold) else None
+
+    for key, e in candidates:
+        k_low = key.lower()
+        dedup_key = key if is_zh2en else k_low
+        if dedup_key in seen_keys:
+            continue
+
+        pat_re: re.Pattern[str] | None = None
+        is_al = False
+        if is_zh2en:
+            if k_low not in full_text_low:
                 continue
             if same_len_casefold:
-                klen = len(key_low)
+                klen = len(k_low)
                 hits: list[tuple[int, int]] = []
                 pos = 0
                 while True:
-                    idx = full_text_low.find(key_low, pos)
+                    idx = full_text_low.find(k_low, pos)
                     if idx < 0:
                         break
                     end = idx + klen
@@ -358,136 +336,112 @@ def lookup_terms(units: list[tuple[str, str]], entries: list[dict], direction: s
             else:
                 pat_re = re.compile(re.escape(key), re.IGNORECASE)
                 hits = [(m.start(), m.end()) for m in pat_re.finditer(full_text) if 0 in covered_mask[m.start():m.end()]]
-            if hits:
-                sig = (key, e["en"])
-                if sig in seen_targets:
-                    continue
-                seen_keys.add(key)
-                seen_targets.add(sig)
-                for h_start, h_end in hits:
-                    covered_mask[h_start:h_end] = b"\x01" * (h_end - h_start)
-                if units_low is None:
-                    units_low = [(loc, txt.lower()) for loc, txt in units]
-                locs: list[str] = []
-                for loc, txt_low in units_low:
-                    if key_low in txt_low:
-                        locs.append(loc)
-                        if len(locs) == 3:
-                            break
-                matched.append({
-                    "matched_source": full_text[hits[0][0] : hits[0][1]],
-                    "target": e["en"],
-                    "statutory_zh": e["zh"],
-                    "code": e["code"],
-                    "basis": e["basis"],
-                    "source_file": e["source_file"],
-                    "locations": locs,
-                })
-
-        if "万" in full_text:
-            range_seen: dict[tuple[int, int], tuple[str, list[str]]] = {}
-            single_seen: dict[int, tuple[str, list[str]]] = {}
-            for loc, txt in units:
-                if "万" not in txt:
-                    continue
-                rcov: list[tuple[int, int]] = []
-                for m in _RANGE_WAN_RE.finditer(txt):
-                    rcov.append((m.start(), m.end()))
-                    g1_val = float(m.group(1))
-                    g3_val = float(m.group(3))
-                    v1 = int(round(g1_val * 10000)) if (m.group(2) or (g1_val < 100 and g1_val <= g3_val)) else int(round(g1_val))
-                    v2 = int(round(g3_val * 10000))
-                    rk = (v1, v2)
-                    if rk not in range_seen:
-                        range_seen[rk] = (m.group(0), [loc])
-                    elif len(range_seen[rk][1]) < 3 and loc not in range_seen[rk][1]:
-                        range_seen[rk][1].append(loc)
-                for m in _SINGLE_WAN_RE.finditer(txt):
-                    ms, me = m.start(), m.end()
-                    if any(cs <= ms and me <= ce for cs, ce in rcov):
-                        continue
-                    val = int(round(float(m.group(1)) * 10000))
-                    if val not in single_seen:
-                        single_seen[val] = (m.group(0), [loc])
-                    elif len(single_seen[val][1]) < 3 and loc not in single_seen[val][1]:
-                        single_seen[val][1].append(loc)
-
-            basis_cycles = "IEC 60947-2:2024 Cl. 8.2.4.2, Table 7 / GB/T 14048.2—2020 Cl. 7.2.4.2, 表 8"
-            for (v1, v2), (raw_expr, locs) in range_seen.items():
-                matched.append({
-                    "matched_source": raw_expr,
-                    "target": f"{v1:,} to {v2:,} operating cycles",
-                    "statutory_zh": "操作循环次数",
-                    "code": "",
-                    "basis": basis_cycles,
-                    "source_file": "numeric-rule",
-                    "locations": locs,
-                })
-            for val, (raw_expr, locs) in single_seen.items():
-                matched.append({
-                    "matched_source": raw_expr,
-                    "target": f"{val:,} operating cycles",
-                    "statutory_zh": "操作循环次数",
-                    "code": "",
-                    "basis": basis_cycles,
-                    "source_file": "numeric-rule",
-                    "locations": locs,
-                })
-    else:
-        candidates = []
-        for e in entries:
-            for k in e["en_keys"]:
-                candidates.append((k, e))
-        candidates.sort(key=lambda x: (-len(x[0]), _role_prio(x[1]["role"])))
-        seen_en_keys: set[str] = set()
-        for key, e in candidates:
-            k_low = key.lower()
-            if k_low in seen_en_keys:
+        else:
+            is_short = len(key) <= 3 and key in SHORT_ALLOW
+            if (key not in full_text) if is_short else (k_low not in full_text_low):
                 continue
-            is_short_code = len(key) <= 3 and key in SHORT_ALLOW
-            if is_short_code:
-                if key not in full_text:
+            pat_re = re.compile(rf"(?<![A-Za-z0-9]){re.escape(key)}(?![A-Za-z0-9])", 0 if is_short else re.IGNORECASE)
+            spans = [m for m in pat_re.finditer(full_text) if 0 in covered_mask[m.start():m.end()]]
+            is_al = key == "AL"
+            if is_al and spans:
+                spans = [h for h in spans if not _AL_CONDUCTOR_RE.search(full_text[max(0, h.start() - 40) : min(len(full_text), h.end() + 40)])]
+            hits = [(h.start(), h.end()) for h in spans]
+
+        if not hits:
+            continue
+        sig = (key, e["en"]) if is_zh2en else (e["zh"], e["en"])
+        if sig in seen_targets:
+            continue
+        seen_keys.add(dedup_key)
+        seen_targets.add(sig)
+        for h_start, h_end in hits:
+            covered_mask[h_start:h_end] = b"\x01" * (h_end - h_start)
+
+        locs: list[str] = []
+        if units_low is not None:
+            for loc, txt_low in units_low:
+                if k_low in txt_low:
+                    locs.append(loc)
+                    if len(locs) == 3:
+                        break
+        else:
+            assert pat_re is not None
+            for loc, txt in units:
+                if pat_re.search(txt) and (not is_al or not _AL_CONDUCTOR_RE.search(txt)):
+                    locs.append(loc)
+                    if len(locs) == 3:
+                        break
+
+        src_sample = full_text[hits[0][0] : hits[0][1]]
+        if is_zh2en:
+            matched.append({
+                "matched_source": src_sample,
+                "target": e["en"],
+                "statutory_zh": e["zh"],
+                "code": e["code"],
+                "basis": e["basis"],
+                "source_file": e["source_file"],
+                "locations": locs,
+            })
+        else:
+            matched.append({
+                "matched_source": src_sample,
+                "target": e["zh"],
+                "canonical_en": e["en"],
+                "gb_missing": e["gb_missing"],
+                "basis": e["basis"],
+                "source_file": e["source_file"],
+                "locations": locs,
+            })
+
+    if is_zh2en and "万" in full_text:
+        range_seen: dict[tuple[int, int], tuple[str, list[str]]] = {}
+        single_seen: dict[int, tuple[str, list[str]]] = {}
+        for loc, txt in units:
+            if "万" not in txt:
+                continue
+            rcov: list[tuple[int, int]] = []
+            for m in _RANGE_WAN_RE.finditer(txt):
+                rcov.append((m.start(), m.end()))
+                g1_val, g3_val = float(m.group(1)), float(m.group(3))
+                v1 = int(round(g1_val * 10000)) if (m.group(2) or (g1_val < 100 and g1_val <= g3_val)) else int(round(g1_val))
+                v2 = int(round(g3_val * 10000))
+                rk = (v1, v2)
+                if rk not in range_seen:
+                    range_seen[rk] = (m.group(0), [loc])
+                elif len(range_seen[rk][1]) < 3 and loc not in range_seen[rk][1]:
+                    range_seen[rk][1].append(loc)
+            for m in _SINGLE_WAN_RE.finditer(txt):
+                ms, me = m.start(), m.end()
+                if any(cs <= ms and me <= ce for cs, ce in rcov):
                     continue
-                flags = 0
-            else:
-                if k_low not in full_text_low:
-                    continue
-                flags = re.IGNORECASE
-            pat_re = re.compile(rf"(?<![A-Za-z0-9]){re.escape(key)}(?![A-Za-z0-9])", flags)
-            hits = [m for m in pat_re.finditer(full_text) if 0 in covered_mask[m.start():m.end()]]
-            if key == "AL" and hits:
-                hits = [
-                    h
-                    for h in hits
-                    if not _AL_CONDUCTOR_RE.search(full_text[max(0, h.start() - 40) : min(len(full_text), h.end() + 40)])
-                ]
-            if hits:
-                sig = (e["zh"], e["en"])
-                if sig in seen_targets:
-                    continue
-                seen_en_keys.add(k_low)
-                seen_targets.add(sig)
-                for h in hits:
-                    h_start, h_end = h.start(), h.end()
-                    covered_mask[h_start:h_end] = b"\x01" * (h_end - h_start)
-                locs = []
-                for loc, txt in units:
-                    if pat_re.search(txt) and (key != "AL" or not _AL_CONDUCTOR_RE.search(txt)):
-                        locs.append(loc)
-                        if len(locs) == 3:
-                            break
-                basis = e["basis"]
-                if e["gb_missing"] and "GB/T 14048.2—2020 暂未收录" not in basis:
-                    basis = f"GB/T 14048.2—2020 暂未收录; {basis}".strip("; ")
-                matched.append({
-                    "matched_source": hits[0].group(0),
-                    "target": e["zh"],
-                    "canonical_en": e["en"],
-                    "gb_missing": e["gb_missing"],
-                    "basis": basis,
-                    "source_file": e["source_file"],
-                    "locations": locs,
-                })
+                val = int(round(float(m.group(1)) * 10000))
+                if val not in single_seen:
+                    single_seen[val] = (m.group(0), [loc])
+                elif len(single_seen[val][1]) < 3 and loc not in single_seen[val][1]:
+                    single_seen[val][1].append(loc)
+
+        basis_cycles = "IEC 60947-2:2024 Cl. 8.2.4.2, Table 7 / GB/T 14048.2—2020 Cl. 7.2.4.2, 表 8"
+        for (v1, v2), (raw_expr, locs) in range_seen.items():
+            matched.append({
+                "matched_source": raw_expr,
+                "target": f"{v1:,} to {v2:,} operating cycles",
+                "statutory_zh": "操作循环次数",
+                "code": "",
+                "basis": basis_cycles,
+                "source_file": "numeric-rule",
+                "locations": locs,
+            })
+        for val, (raw_expr, locs) in single_seen.items():
+            matched.append({
+                "matched_source": raw_expr,
+                "target": f"{val:,} operating cycles",
+                "statutory_zh": "操作循环次数",
+                "code": "",
+                "basis": basis_cycles,
+                "source_file": "numeric-rule",
+                "locations": locs,
+            })
 
     return {"direction": direction, "match_count": len(matched), "matches": matched}
 
@@ -529,7 +483,7 @@ def run_self_test() -> int:
     shunt_matches = [m for m in r_zh["matches"] if m["matched_source"] == "分励脱扣器"]
     assert len(shunt_matches) == 1 and shunt_matches[0]["target"] == "Shunt release (SHT)", shunt_matches
 
-    assert "≥ ± 10 K" == clean_md(r"$\ge \pm 10\text{ K}$"), clean_md(r"$\ge \pm 10\text{ K}$")
+    assert "≥ ± 10 K" == _common.clean_md_latex(r"$\ge \pm 10\text{ K}$"), _common.clean_md_latex(r"$\ge \pm 10\text{ K}$")
 
     mccb_entries = build_glossary("mccb", None)
     en_sample = [("P2:L1", "Moulded-case circuit-breaker (MCCB) Icu1 18 kA; ultimate short-circuit breaking capacity; power loss 42 W.")]
@@ -615,10 +569,6 @@ def run_self_test() -> int:
     return 0
 
 
-def _maybe_auto_sync_terms() -> None:
-    _common.maybe_auto_sync_terms(SKILL_ROOT)
-
-
 def main() -> int:
     _ensure_utf8_stdio()
     parser = argparse.ArgumentParser(description="SSOT Markdown glossary lookup for chint-translation")
@@ -636,7 +586,7 @@ def main() -> int:
         if not args.source:
             parser.error("source is required unless --self-test is set")
 
-        _maybe_auto_sync_terms()
+        _common.maybe_auto_sync_terms(SKILL_ROOT)
         src_name, units = load_text_units(args.source)
         entries = build_glossary(args.dept, args.region)
         res = lookup_terms(units, entries, args.dir)

@@ -7,7 +7,6 @@ Never log sheet-structure, header, formatting, script, or skill-file changes.
 """
 from __future__ import annotations
 
-import os
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -249,7 +248,7 @@ def read_term_bank(
             if zh_idx is None:
                 continue
             loc_idx = cmap.get("目标位置")
-            loc_col = _common.col_letter(loc_idx + 1) if loc_idx is not None else ""
+            loc_col = f"col{loc_idx + 1}" if loc_idx is not None else ""
             for r_idx, row in enumerate(matrix[1:], 2):
                 zh = _cell_val(row, zh_idx)
                 chint_zh = _cell_val(row, cmap.get("正泰中文术语"))
@@ -280,7 +279,7 @@ def read_term_bank(
             loc_idx = cmap.get("目标位置")
             if pat_idx is None or loc_idx is None:
                 continue
-            loc_col = _common.col_letter(loc_idx + 1)
+            loc_col = f"col{loc_idx + 1}"
             status_idx = cmap.get("生效状态")
             for r_idx, row in enumerate(matrix[1:], 2):
                 pat = _cell_val(row, pat_idx)
@@ -344,107 +343,3 @@ def read_workbook_version(xlsx_path: Path) -> str:
             if len(row) >= 2 and _common.norm_text(row[0]) == "文件版本":
                 return _common.norm_text(row[1])
     return ""
-
-
-def write_datasets(
-    xlsx_path: Path,
-    merged_terms: dict[str, dict[str, str]],
-    merged_rules: dict[str, dict[str, str]],
-) -> None:
-    """Update workbook in place with merged core terms & blacklist rows, preserving styles and sheet 00."""
-    lock_file = xlsx_path.parent / f"~${xlsx_path.name}"
-    if lock_file.is_file():
-        raise RuntimeError(
-            f"Workbook is currently open in Excel/WPS (lock file exists: {lock_file.name}). Close it before pulling."
-        )
-    try:
-        import openpyxl  # type: ignore
-    except ImportError as exc:
-        raise RuntimeError(
-            "openpyxl is required to update 翻译术语对照表.xlsx without losing styles; install via pip install openpyxl"
-        ) from exc
-
-    by_sheet: dict[str, list[dict[str, str]]] = {}
-    for rec in merged_terms.values():
-        s_name = rec.get("所属分表") or "01_标准基础与性能环境"
-        by_sheet.setdefault(s_name, []).append(rec)
-
-    core_headers = [
-        "GB/T 中文术语", "中文别名", "IEC 英文术语", "缩写/符号",
-        "UL 英文术语", "依据条款", "正泰中文术语", "正泰英文术语",
-        "施耐德英文术语", "目标位置",
-    ]
-    bl_headers = ["禁用模式", "缺陷分类 / 规则类型", "标准推荐译法", "中文说明", "生效状态", "目标位置"]
-
-    wb = openpyxl.load_workbook(xlsx_path)
-    for s_name in wb.sheetnames:
-        ws = wb[s_name]
-        hdr_vals = [ws.cell(1, c).value for c in range(1, ws.max_column + 1)]
-        kind = classify_sheet(s_name, hdr_vals)
-        if kind == "core":
-            cmap = _common.map_headers(hdr_vals, CORE_HEADER_ALIASES)
-            zh_col = cmap.get("GB/T 中文术语", 0) + 1
-            chint_col = cmap.get("正泰中文术语", 6) + 1
-            loc_col = cmap.get("目标位置", 9) + 1
-            existing_order = []
-            for r in range(2, ws.max_row + 1):
-                zh = _common.norm_text(ws.cell(r, zh_col).value)
-                chint_zh = _common.norm_text(ws.cell(r, chint_col).value)
-                loc = _common.norm_text(ws.cell(r, loc_col).value)
-                if zh or chint_zh:
-                    existing_order.append(make_term_key(s_name, loc, zh, chint_zh))
-            rank = {k: i for i, k in enumerate(existing_order)}
-            rows = sorted(
-                by_sheet.get(s_name, []),
-                key=lambda x: rank.get(make_term_key(s_name, x["目标位置"], x["GB/T 中文术语"], x["正泰中文术语"]), len(rank)),
-            )
-            for c, h in enumerate(core_headers, 1):
-                ws.cell(1, c).value = h
-            for r in range(2, ws.max_row + 2):
-                for c in range(1, 11):
-                    ws.cell(r, c).value = None
-            for idx, rec in enumerate(rows, 2):
-                vals = [
-                    rec["GB/T 中文术语"] or None, rec["中文别名"] or None, rec["IEC 英文术语"] or None,
-                    rec["缩写/符号"] or None, rec["UL 英文术语"] or None,
-                    rec["依据条款"] or None, rec["正泰中文术语"] or None,
-                    rec["正泰英文术语"] or None, rec.get("施耐德英文术语") or None,
-                    rec["目标位置"] or None,
-                ]
-                for c, v in enumerate(vals, 1):
-                    ws.cell(idx, c).value = v
-            ws.column_dimensions["I"].hidden = False
-            ws.column_dimensions["J"].hidden = True
-        elif kind == "blacklist":
-            existing_order = []
-            for r in range(2, ws.max_row + 1):
-                pat = _common.norm_text(ws.cell(r, 1).value)
-                loc = _common.norm_text(ws.cell(r, 6).value)
-                if pat and loc:
-                    existing_order.append(make_rule_key(loc, pat))
-            rank = {k: i for i, k in enumerate(existing_order)}
-            rows = sorted(
-                merged_rules.values(),
-                key=lambda x: rank.get(make_rule_key(x["目标位置"], x["禁用模式"]), len(rank)),
-            )
-            for c, h in enumerate(bl_headers, 1):
-                ws.cell(1, c).value = h
-            for r in range(2, ws.max_row + 2):
-                for c in range(1, 7):
-                    ws.cell(r, c).value = None
-            for idx, rec in enumerate(rows, 2):
-                vals = [
-                    rec["禁用模式"], rec["缺陷分类或规则类型"], rec["标准推荐译法"],
-                    rec["中文说明"], "已发布", rec["目标位置"],
-                ]
-                for c, v in enumerate(vals, 1):
-                    ws.cell(idx, c).value = v
-            ws.column_dimensions["F"].hidden = True
-
-    tmp_path = xlsx_path.with_name(f".{xlsx_path.name}.tmp-{os.getpid()}.xlsx")
-    try:
-        wb.save(tmp_path)
-        os.replace(tmp_path, xlsx_path)
-    finally:
-        if tmp_path.exists():
-            tmp_path.unlink(missing_ok=True)

@@ -35,8 +35,6 @@ ED5_CLAUSE_RE = re.compile(
 ED5_GUARD_TAGS = ("60947-1", "60947-3", "14048.2", "GB/T", "GB ")
 
 _H2_NUM_RE = re.compile(r"##\s*(\d+)\.")
-_ITALIC_RE = re.compile(r"\*([^*]+)\*")
-_WS_RE = re.compile(r"\s+")
 _PAREN_NOTE_RE = re.compile(r"\*\([^)]*\)\*")
 _BACKTICK_RE = re.compile(r"`([^`]+)`")
 _SKIP_NOTE_RE = re.compile(r"\s*(?:\(skip[^)]*\)|（(?:跳过|不含|除)[^）]*）)", re.IGNORECASE)
@@ -77,13 +75,6 @@ _HAS_60947_2_RE = re.compile(r"60947-2")
 _HAS_62423_RE = re.compile(r"62423|0664")
 _PAGE_LOC_RE = re.compile(r"^(P\d+):")
 _LINE_LOC_RE = re.compile(r"^Line\s+(\d+)$")
-
-
-def _clean_display(text: str) -> str:
-    s = text.replace("**", "").replace("`", "").replace("\\|", "|")
-    if "*" in s:
-        s = _ITALIC_RE.sub(r"\1", s)
-    return _WS_RE.sub(" ", s).strip()
 
 
 def _extract_backtick_tokens(cell: str, *, is_regex: bool = False) -> list[str]:
@@ -134,29 +125,29 @@ def load_rules_from_blacklist(md_path: Path | None = None) -> dict[str, list[tup
         m = _H2_NUM_RE.match(h2)
         section_num = int(m.group(1)) if m else 0
         if section_num == 1:
-            fix = _clean_display(cells[2])
+            fix = _common.clean_md_latex(cells[2])
             for tok in _extract_backtick_tokens(cells[0]):
                 rules["BLACKLIST_COMMON"].append((_compile_en_pattern(tok), fix))
         elif section_num == 2:
-            scope = _clean_display(cells[0]).lower()
-            fix = _clean_display(cells[2])
+            scope = _common.clean_md_latex(cells[0]).lower()
+            fix = _common.clean_md_latex(cells[2])
             bucket = "COMPETITOR_RULES_ACB" if scope == "acb" else "COMPETITOR_RULES_COMMON"
             for tok in _extract_backtick_tokens(cells[1]):
                 rules[bucket].append((_compile_competitor_pattern(tok), fix))
         elif section_num == 3:
-            rtype = _clean_display(cells[0])
-            fix = _clean_display(cells[2])
+            rtype = _common.clean_md_latex(cells[0])
+            fix = _common.clean_md_latex(cells[2])
             for pat in _extract_backtick_tokens(cells[1], is_regex=True):
                 if rtype == "STD_CONCEPT_ERROR":
                     rules["STD_CONCEPT_ZH"].append((pat, fix))
                 elif rtype == "GB_STATUTORY_ZH":
                     rules["STD_STATUTORY_ZH"].append((pat, fix))
         elif section_num == 4:
-            fix = _clean_display(cells[2])
+            fix = _common.clean_md_latex(cells[2])
             for tok in _extract_backtick_tokens(cells[0]):
                 rules["BLACKLIST_ACB"].append((_compile_en_pattern(tok), fix))
         elif section_num == 5:
-            fix = _clean_display(cells[2])
+            fix = _common.clean_md_latex(cells[2])
             for tok in _extract_backtick_tokens(cells[0]):
                 rules["BLACKLIST_MCCB"].append((_compile_en_pattern(tok), fix))
 
@@ -164,25 +155,7 @@ def load_rules_from_blacklist(md_path: Path | None = None) -> dict[str, list[tup
 
 
 def load_units(source: str) -> dict:
-    raw = sys.stdin.read() if source == "-" else Path(source).read_text(encoding="utf-8", errors="replace")
-    stripped = raw.lstrip()
-    if stripped.startswith("{"):
-        try:
-            obj = json.loads(raw)
-            if isinstance(obj, dict) and obj.get("schema") == "chint-office-extract/v1":
-                units = [(str(u["location"]), str(u["text"])) for u in obj.get("units", [])]
-                return {
-                    "source": obj.get("source", source),
-                    "total": obj.get("total_units", len(units)),
-                    "scanned": obj.get("scanned_units", len(units)),
-                    "low_text_pages": obj.get("low_text_pages", []),
-                    "units": units,
-                }
-        except json.JSONDecodeError:
-            pass
-    lines = raw.splitlines()
-    units = [(f"Line {i}", l) for i, l in enumerate(lines, 1) if l.strip()]
-    return {"source": source, "total": len(lines), "scanned": len(lines), "low_text_pages": [], "units": units}
+    return _common.load_extract_units(source)
 
 
 HIGH_CATS = {
@@ -552,10 +525,6 @@ def run_self_test() -> int:
     return 0
 
 
-def _maybe_auto_sync_terms() -> None:
-    _common.maybe_auto_sync_terms(SKILL_ROOT)
-
-
 def main() -> int:
     _ensure_utf8_stdio()
     parser = argparse.ArgumentParser(description="Pure-stdlib data-driven translation linter for chint-translation")
@@ -575,7 +544,7 @@ def main() -> int:
         if not args.source:
             parser.error("source is required unless --self-test is set")
 
-        _maybe_auto_sync_terms()
+        _common.maybe_auto_sync_terms(SKILL_ROOT)
         loaded = load_units(args.source)
         units = loaded["units"]
         rules = load_rules_from_blacklist()

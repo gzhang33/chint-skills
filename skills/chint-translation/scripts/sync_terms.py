@@ -38,7 +38,6 @@ import _common  # noqa: E402
 import _termbank  # noqa: E402
 
 SKILL_ROOT = Path(__file__).resolve().parents[1]
-read_xlsx_stdlib = _termbank.read_xlsx_stdlib
 
 # loc -> spec
 # Core sections: cols = first 3 cols from excel (`zh`, `en`, `symbol`/`code`/`clause`), total >= 4 (trailing cols preserved).
@@ -126,37 +125,13 @@ WORKBOOK: Path = Path()
 
 # ---------------------------------------------------------------- workbook
 
-def _candidates() -> list[Path]:
-    env = os.environ.get("CHINT_TERM_XLSX")
-    out: list[Path] = []
-    if env:
-        out.append(Path(env).expanduser())
-    # Portable built-in skill asset (primary SSOT)
-    out.append(SKILL_ROOT / "assets")
-    return out
-
-
 def find_workbook(explicit: str | None) -> Path:
-    if explicit:
-        p = Path(explicit).expanduser()
-        if not p.exists():
-            raise SystemExit(f"[input] workbook not found: {p}")
-        return p
-    for base in _candidates():
-        if not base.exists():
-            continue
-        if base.is_file():
-            return base
-        fixed = base / "翻译术语对照表.xlsx"
-        if fixed.is_file():
-            return fixed
-        hits = sorted(base.glob("翻译术语对照表_v*.xlsx"))
-        hits = [h for h in hits if not h.name.startswith("~$")]
-        if hits:
-            return hits[-1]
-    raise SystemExit(
-        "[input] 翻译术语对照表.xlsx not found in assets/; set CHINT_TERM_XLSX or pass --xlsx"
-    )
+    p = _common.resolve_workbook(SKILL_ROOT, explicit)
+    if not p.is_file():
+        raise SystemExit(
+            f"[input] workbook not found: {p}; set CHINT_TERM_XLSX or pass --xlsx"
+        )
+    return p
 
 
 def load_rows(path: Path) -> dict[str, list[dict]]:
@@ -199,7 +174,7 @@ def load_rows(path: Path) -> dict[str, list[dict]]:
             continue
         if loc not in SPEC or SPEC[loc]["kind"] != "core":
             raise SystemExit(
-                f"[input] {r['_sheet']}!{r['_loc_col']}{r['_row']} has unknown core 目标位置 {loc!r}; "
+                f"[input] {r['_sheet']}!row {r['_row']} ({r['_loc_col']}) has unknown core 目标位置 {loc!r}; "
                 f"allowed: {allowed_core}"
             )
         groups[loc].append({
@@ -224,7 +199,7 @@ def load_rows(path: Path) -> dict[str, list[dict]]:
             continue
         if loc not in SPEC or SPEC[loc]["kind"] != "blacklist":
             raise SystemExit(
-                f"[input] {r['_sheet']}!{r['_loc_col']}{r['_row']} has unknown blacklist 目标位置 {loc!r}; "
+                f"[input] {r['_sheet']}!row {r['_row']} ({r['_loc_col']}) has unknown blacklist 目标位置 {loc!r}; "
                 f"allowed: {allowed_bl}"
             )
         groups[loc].append({
@@ -423,12 +398,7 @@ def ensure_synced(xlsx_override: str | None = None, skill_root: Path | None = No
         return {"status": "disabled"}
 
     root = (skill_root or SKILL_ROOT).resolve()
-    if xlsx_override:
-        wb = Path(xlsx_override).expanduser()
-    elif skill_root is None and os.environ.get("CHINT_TERM_XLSX"):
-        wb = Path(os.environ["CHINT_TERM_XLSX"]).expanduser()
-    else:
-        wb = root / "assets" / "翻译术语对照表.xlsx"
+    wb = _common.resolve_workbook(root, xlsx_override, env_var=(skill_root is None))
 
     if not wb.is_file() or wb.name.startswith("~$"):
         return {"status": "skipped", "reason": "no_workbook"}
