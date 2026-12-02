@@ -16,6 +16,7 @@ Load this workflow when extracting structured text/visual maps from `.pdf`/`.doc
 1. **CHINT 2026 Brand Theme Default (Mandatory for New Word & Excel Deliverables)**:
    - Build every new `.docx` and flat `.xlsx` deliverable via `python3 "<SKILL_DIR>/scripts/brand_office.py"`, which loads all CHINT 2026 tokens directly from `<SKILL_DIR>/pptx/spec/brand_tokens.json` (run `brand_office.py show-theme` to inspect live values):
      - **Branded Word (`.docx`)**: `python3 "<SKILL_DIR>/scripts/brand_office.py" create-docx --spec - --output "<out.docx>"` (pure stdlib OOXML, no `python-docx` required; JSON accepts `title`, `subtitle`, `meta`, `sections[].{heading, level, paragraphs, bullets, callout: {tone, text}, table: {headers, rows}}`).
+     - **Official Product Launch Notice (`.docx`)**: `python3 "<SKILL_DIR>/scripts/brand_office.py" create-launch-notice --spec - --output "<out.docx>"` (clones `assets/templates/product_launch_notice_template.docx` preserving CHINT header logo, floating `收件人`/`发件人`/`主 题` boxes, `正泰拓新体`, `#1E50E6` service highlight, footer page number, and optional `#00B0F0` 3-column material table).
      - **Branded Clean Excel (`.xlsx`)**: `python3 "<SKILL_DIR>/scripts/brand_office.py" create-xlsx --spec - --output "<out.xlsx>"` (JSON accepts `sheets[].{name, title, headers, rows, status_col}`; automatically sets frozen header, auto column widths, semantic status coloring, and performs read-back verification).
 2. **Allowed inline scope**:
    - **Markdown / Plain Text (`.md`, `.txt`)**: Create or edit with native file tools.

@@ -18,6 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SKILLS_DIR = REPO_ROOT / "skills"
 TRN_DIR = SKILLS_DIR / "chint-translation"
 OFF_DIR = SKILLS_DIR / "chint-office-suite"
+CPY_DIR = SKILLS_DIR / "chint-pm-copywriter"
 CAT_DIR = OFF_DIR
 
 
@@ -212,7 +213,7 @@ def gate_4_glossary_contract() -> None:
 
 def gate_5_links_and_versions() -> None:
     link_re = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
-    for sk_dir in (TRN_DIR, OFF_DIR):
+    for sk_dir in (TRN_DIR, OFF_DIR, CPY_DIR):
         md_files = [sk_dir / "SKILL.md"] + sorted((sk_dir / "references").rglob("*.md") if (sk_dir / "references").exists() else []) + sorted((sk_dir / "pptx" / "references").rglob("*.md") if (sk_dir / "pptx" / "references").exists() else [])
         for md in md_files:
             txt = re.sub(r"`[^`]+`", "", md.read_text(encoding="utf-8"))
@@ -228,6 +229,7 @@ def gate_5_links_and_versions() -> None:
     expected = {
         TRN_DIR: "1.4.0",
         OFF_DIR: "2.0.0",
+        CPY_DIR: "2.0.0",
     }
     for sk_dir, ver in expected.items():
         meta_txt = (sk_dir / "skill.meta.yaml").read_text(encoding="utf-8")
@@ -260,16 +262,32 @@ def gate_5_links_and_versions() -> None:
     for banned_exclusion in (
         "Exclude",
         "chint-translation",
-        "chint-pm-rat",
         "chint-data-analysis",
         "chint-data-review",
         "chint-pm-copywriter",
-        "chint-pm-fabe",
         "chint-brand-design",
     ):
         assert banned_exclusion not in off_desc, (
             f"chint-office-suite description must stay positive-only (no pink-elephant {banned_exclusion!r})"
         )
+
+    cpy_text = (CPY_DIR / "SKILL.md").read_text(encoding="utf-8")
+    cpy_fm_match = re.match(r"^---\n(.*?)\n---", cpy_text, re.DOTALL)
+    assert cpy_fm_match, "chint-pm-copywriter/SKILL.md missing YAML frontmatter"
+    cpy_fm = cpy_fm_match.group(1)
+    cpy_nm = re.search(r"^name:\s*(.+)$", cpy_fm, re.MULTILINE)
+    cpy_dm = re.search(r'^description:\s*"(.*)"\s*$', cpy_fm, re.MULTILINE) or re.search(r"^description:\s*(.+)$", cpy_fm, re.MULTILINE)
+    cpy_name = cpy_nm.group(1).strip().strip('"\'') if cpy_nm else ""
+    cpy_desc = cpy_dm.group(1).strip() if cpy_dm else ""
+    assert cpy_name == "chint-pm-copywriter", cpy_name
+    assert isinstance(cpy_desc, str) and 0 < len(cpy_desc) <= 1024 and "<" not in cpy_desc and ">" not in cpy_desc, (len(cpy_desc), cpy_desc)
+    for banned_sib in ("chint-office-suite", "chint-data-analysis", "chint-data-review", "chint-translation", "chint-brand-design"):
+        assert banned_sib not in cpy_desc, f"chint-pm-copywriter description must stay positive-only (no {banned_sib!r})"
+    for cpy_file in CPY_DIR.rglob("*"):
+        if cpy_file.is_file() and cpy_file.suffix.lower() in {".md", ".yaml", ".json"}:
+            c_txt = cpy_file.read_text(encoding="utf-8")
+            for leak in ("file:///Users/", "上能电气", "汇川技术", "¥2,420", "26H1"):
+                assert leak not in c_txt, f"Desensitization leak {leak!r} in {cpy_file}"
     print("[PASS] Gate 5: All Markdown relative links valid, frontmatter spec compliant, and metadata versions synchronized.")
 
 
@@ -523,11 +541,38 @@ def gate_6_eval_smoke() -> None:
         assert ws_chk["A4"].fill.start_color.rgb.endswith("F3F6FE") and ws_chk["B4"].font.color.rgb.endswith("F59E0B")
         wb_chk.close()
 
-    for trig_path in (TRN_DIR / "evals" / "trigger_evals.json", CAT_DIR / "evals" / "trigger_evals.json"):
+        notice_out = Path(tmp) / "official_launch_notice.docx"
+        notice_spec = json.dumps({
+            "doc_no": "20261202",
+            "subject": "关于NXA12系列万能式断路器产品上市的通知",
+            "launch_background": "为响应市场需求，特推出 NXA12 壳架（200A-1250A）万能式断路器。",
+            "product_summary": "本次上市NXA12系列为壳架拓展，电气寿命最高可达 10000 次，Icu 最高可达 80 kA。",
+            "launch_date_line": "相关产品将于2026年12月15日起正式上市，欢迎新老客户采购使用！",
+            "sign_off_date": "2026年12月15日",
+            "materials_heading": "NXA12核心物料如下：",
+            "materials": [{"code": "710316000090001", "desc": "NXA12N12-MF3-AC220/230/240"}],
+        }, ensure_ascii=False)
+        rn = subprocess.run(
+            [sys.executable, "-B", str(OFF_DIR / "scripts" / "brand_office.py"), "create-launch-notice", "--spec", "-", "--output", str(notice_out)],
+            input=notice_spec, capture_output=True, text=True,
+        )
+        assert rn.returncode == 0 and notice_out.exists(), (rn.returncode, rn.stderr)
+        n_res = json.loads(rn.stdout)
+        assert n_res["readback_ok"] and n_res["has_logo"] and n_res["has_table"] and n_res["materials_rows"] == 1, n_res
+        with zipfile.ZipFile(str(notice_out), "r") as zf:
+            ndoc = zf.read("word/document.xml").decode("utf-8")
+        assert "正泰拓新体" in ndoc and "1E50E6" in ndoc and "00B0F0" in ndoc and "{{" not in ndoc
+
+    for trig_path in (TRN_DIR / "evals" / "trigger_evals.json", CAT_DIR / "evals" / "trigger_evals.json", CPY_DIR / "evals" / "trigger_evals.json"):
         trig_evals = json.loads(trig_path.read_text(encoding="utf-8"))
         assert isinstance(trig_evals, list) and len(trig_evals) == 20, (trig_path.name, len(trig_evals))
         assert sum(1 for q in trig_evals if q.get("should_trigger") is True) == 10, trig_path
         assert sum(1 for q in trig_evals if q.get("should_trigger") is False) == 10, trig_path
+    cpy_eval_obj = json.loads((CPY_DIR / "evals" / "evals.json").read_text(encoding="utf-8"))
+    cpy_evals = cpy_eval_obj.get("evals", [])
+    assert cpy_eval_obj.get("version") == "2.0.0" and len(cpy_evals) >= 7, len(cpy_evals)
+    for ev in cpy_evals:
+        assert str(ev.get("prompt", "")).strip() and ev.get("expectations"), ev
     assert len(trn_evals) >= 6 and len(cat_evals) >= 20, (len(trn_evals), len(cat_evals))
     print("[PASS] Gate 6: All 20+ evals.json & dual trigger_evals.json deterministic smoke checks passed.")
 

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
@@ -19,6 +20,7 @@ from xml.sax.saxutils import escape
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 SPEC_PATH = SKILL_DIR / "pptx" / "spec" / "brand_tokens.json"
+LAUNCH_NOTICE_TEMPLATE = SKILL_DIR / "assets" / "templates" / "product_launch_notice_template.docx"
 
 _SCRIPTS_DIR = str(Path(__file__).resolve().parent)
 if _SCRIPTS_DIR not in sys.path:
@@ -297,6 +299,160 @@ def create_branded_docx(spec: dict[str, Any], out_path: Path, *, overwrite: bool
     }
 
 
+def _normalize_materials(materials: Any) -> list[tuple[str, str, str]]:
+    """Normalize optional material rows into (index, code, description) tuples."""
+    if not materials:
+        return []
+    if not isinstance(materials, list):
+        raise ValueError("'materials' must be a list of objects or rows.")
+    rows: list[tuple[str, str, str]] = []
+    for idx, item in enumerate(materials, start=1):
+        if isinstance(item, dict):
+            row_idx = str(item.get("index") or idx)
+            code = str(item.get("code") or item.get("物料编码") or "").strip()
+            desc = str(item.get("desc") or item.get("description") or item.get("物料描述") or "").strip()
+        elif isinstance(item, (list, tuple)):
+            if len(item) >= 3:
+                row_idx, code, desc = str(item[0]).strip(), str(item[1]).strip(), str(item[2]).strip()
+            elif len(item) == 2:
+                row_idx, code, desc = str(idx), str(item[0]).strip(), str(item[1]).strip()
+            else:
+                raise ValueError("Each material row must contain [code, desc] or [index, code, desc].")
+        else:
+            raise ValueError("Unsupported material row entry.")
+        rows.append((row_idx, code, desc))
+    return rows
+
+
+def _clone_material_rows(row_template: str, rows: list[tuple[str, str, str]]) -> str:
+    """Clone the template <w:tr> for each material item with unique w14:paraId values."""
+    rendered: list[str] = []
+    for r_num, (row_idx, code, desc) in enumerate(rows, start=1):
+        pid_counter = 0
+
+        def _next_pid(_match: re.Match[str]) -> str:
+            nonlocal pid_counter
+            pid_counter += 1
+            return f'w14:paraId="{r_num:04X}{pid_counter:04X}"'
+
+        row_xml = re.sub(r'w14:paraId="[0-9A-Fa-f]{8}"', _next_pid, row_template)
+        row_xml = (
+            row_xml.replace("{{ROW_INDEX}}", escape(row_idx))
+            .replace("{{ROW_CODE}}", escape(code))
+            .replace("{{ROW_DESC}}", escape(desc))
+        )
+        rendered.append(row_xml)
+    return "".join(rendered)
+
+
+def create_launch_notice_docx(spec: dict[str, Any], out_path: Path, *, overwrite: bool = False) -> dict[str, Any]:
+    """Generate an official CHINT product launch notice .docx from the faithful template."""
+    if not LAUNCH_NOTICE_TEMPLATE.exists():
+        raise FileNotFoundError(f"Launch notice template missing: {LAUNCH_NOTICE_TEMPLATE}")
+    target = ensure_safe_output(out_path, overwrite=overwrite)
+
+    subject = str(spec.get("subject") or "").strip()
+    launch_bg = str(spec.get("launch_background") or "").strip()
+    summary = str(spec.get("product_summary") or "").strip()
+    date_line = str(spec.get("launch_date_line") or "").strip()
+    sign_date = str(spec.get("sign_off_date") or "").strip()
+    for req_name, req_val in (
+        ("subject", subject),
+        ("launch_background", launch_bg),
+        ("product_summary", summary),
+        ("launch_date_line", date_line),
+        ("sign_off_date", sign_date),
+    ):
+        if not req_val:
+            raise ValueError(f"Launch notice spec missing required field: {req_name!r}")
+
+    doc_no = str(spec.get("doc_no") or "").strip() or "".join(re.findall(r"\d+", sign_date)) or "20260101"
+    sender = str(spec.get("sender") or "浙江正泰电器股份有限公司市场部").strip()
+    replacements = {
+        "{{DOC_NO}}": doc_no,
+        "{{FOOTER_ORG}}": str(spec.get("footer_org") or "浙江正泰电器股份有限公司 市场部").strip(),
+        "{{RECIPIENT}}": str(spec.get("recipient") or "浙江正泰电器股份有限公司各区办、各经销商、各终端客户").strip(),
+        "{{SENDER}}": sender,
+        "{{SUBJECT}}": subject,
+        "{{SALUTATION}}": str(spec.get("salutation") or "尊敬的客户：").strip(),
+        "{{BRAND_INTRO}}": str(
+            spec.get("brand_intro")
+            or "您好！正泰致力于成为全球领先的智慧能源解决方案提供商，一直坚持技术创新，提升客户价值。"
+        ).strip(),
+        "{{LAUNCH_BACKGROUND}}": launch_bg,
+        "{{PRODUCT_SUMMARY}}": summary,
+        "{{LAUNCH_DATE_LINE}}": date_line,
+        "{{SERVICE_LINE}}": str(
+            spec.get("service_line")
+            or "如有任何产品问题，请拨打400-817-7777或登录正泰客户服务微信小程序【人工在线客服】。客户服务团队竭诚为您服务，感谢您对正泰的信任与支持!"
+        ).strip(),
+        "{{SIGN_OFF_ORG}}": str(spec.get("sign_off_org") or sender).strip(),
+        "{{SIGN_OFF_DATE}}": sign_date,
+    }
+    materials = _normalize_materials(spec.get("materials"))
+    materials_heading = str(spec.get("materials_heading") or "核心物料如下：").strip()
+
+    with zipfile.ZipFile(str(LAUNCH_NOTICE_TEMPLATE), "r") as zin:
+        entries = {name: zin.read(name) for name in zin.namelist()}
+
+    hdr = entries["word/header1.xml"].decode("utf-8")
+    ftr = entries["word/footer1.xml"].decode("utf-8")
+    doc = entries["word/document.xml"].decode("utf-8")
+
+    if materials:
+        tr_m = re.search(r"<w:tr\b(?:(?!</w:tr>).)*?\{\{ROW_INDEX\}\}.*?</w:tr>", doc, re.DOTALL)
+        if not tr_m:
+            raise ValueError("Template material row marker missing from document.xml")
+        cloned_rows = _clone_material_rows(tr_m.group(0), materials)
+        doc = doc[:tr_m.start()] + cloned_rows + doc[tr_m.end():]
+        replacements["{{MATERIALS_HEADING}}"] = materials_heading
+    else:
+        opt_m = re.search(
+            r"(</w:p>)(?:<w:p\b[^>]*>(?:(?!</w:p>).)*?</w:p>){2}<w:p\b[^>]*>(?:(?!</w:p>).)*?\{\{MATERIALS_HEADING\}\}.*?</w:tbl>",
+            doc,
+            re.DOTALL,
+        )
+        if not opt_m:
+            raise ValueError("Optional materials block pattern not found in template document.xml")
+        doc = doc[:opt_m.start()] + opt_m.group(1) + doc[opt_m.end():]
+
+    for placeholder, value in replacements.items():
+        esc = escape(value)
+        hdr = hdr.replace(placeholder, esc)
+        ftr = ftr.replace(placeholder, esc)
+        doc = doc.replace(placeholder, esc)
+
+    entries["word/header1.xml"] = hdr.encode("utf-8")
+    entries["word/footer1.xml"] = ftr.encode("utf-8")
+    entries["word/document.xml"] = doc.encode("utf-8")
+
+    with zipfile.ZipFile(str(target), "w", compression=zipfile.ZIP_DEFLATED) as zout:
+        for name, data in entries.items():
+            zout.writestr(name, data)
+
+    # Read-back verification
+    with zipfile.ZipFile(str(target), "r") as zf:
+        names = set(zf.namelist())
+        has_logo = "word/media/image1.png" in names
+        for part in ("word/header1.xml", "word/footer1.xml", "word/document.xml"):
+            xml_txt = zf.read(part).decode("utf-8")
+            assert "{{" not in xml_txt, f"Unresolved placeholder in {part}"
+            ET.fromstring(xml_txt.encode("utf-8"))
+        doc_root = ET.fromstring(zf.read("word/document.xml"))
+        has_table = len(doc_root.findall(f".//{{{W_NS}}}tbl")) > 0
+
+    return {
+        "schema": "chint-brand-office/v1",
+        "format": "docx",
+        "template": "product_launch_notice_template",
+        "output": str(target),
+        "has_logo": has_logo,
+        "has_table": has_table,
+        "materials_rows": len(materials),
+        "readback_ok": True,
+    }
+
+
 def _match_status_key(val: Any) -> str | None:
     text = str(val or "").strip().lower()
     if not text:
@@ -467,7 +623,51 @@ def run_self_test() -> int:
         assert ws["C5"].font.color.rgb.endswith(theme["alert"])
         wb.close()
 
-    print("brand_office.py --self-test PASSED (docx + xlsx CHINT 2026 theme verified).")
+        notice_with_tbl = td / "launch_notice_with_table.docx"
+        res_n1 = create_launch_notice_docx(
+            {
+                "doc_no": "20261202",
+                "subject": "关于测试系列万能式断路器产品上市的通知",
+                "launch_background": "为响应市场需求，特推出测试系列（200A-1000A）万能式断路器。",
+                "product_summary": "本次上市测试系列为壳架补齐，电气寿命最高可达 10000 次，Icu 最高可达 65 kA。",
+                "launch_date_line": "相关产品将于2026年12月2日起正式上市，欢迎新老客户采购使用！",
+                "sign_off_date": "2026年12月2日",
+                "materials_heading": "测试系列核心物料如下：",
+                "materials": [
+                    {"code": "710000000000001", "desc": "TEST-MF3-AC220/230/240"},
+                    ["710000000000002", "TEST-MD4-AC220/230/240"],
+                ],
+            },
+            notice_with_tbl,
+        )
+        assert res_n1["readback_ok"] and res_n1["has_logo"] and res_n1["has_table"] and res_n1["materials_rows"] == 2
+        with zipfile.ZipFile(str(notice_with_tbl), "r") as zf:
+            n1_doc = zf.read("word/document.xml").decode("utf-8")
+            n1_hdr = zf.read("word/header1.xml").decode("utf-8")
+            assert "word/media/image1.png" in zf.namelist()
+        assert "文件编号：20261202" in n1_hdr
+        assert n1_doc.count("关于测试系列万能式断路器产品上市的通知") == 2
+        assert "1E50E6" in n1_doc and "00B0F0" in n1_doc and "正泰拓新体" in n1_doc
+        assert "710000000000001" in n1_doc and "710000000000002" in n1_doc
+
+        notice_no_tbl = td / "launch_notice_no_table.docx"
+        res_n2 = create_launch_notice_docx(
+            {
+                "doc_no": "20261202",
+                "subject": "关于测试系列产品上市的通知",
+                "launch_background": "为响应市场需求，特推出测试系列产品。",
+                "product_summary": "本次上市测试系列为平台升级，体积更紧凑。",
+                "launch_date_line": "相关产品将于2026年12月2日起正式上市，欢迎新老客户采购使用！",
+                "sign_off_date": "2026年12月2日",
+            },
+            notice_no_tbl,
+        )
+        assert res_n2["readback_ok"] and res_n2["has_logo"] and (not res_n2["has_table"]) and res_n2["materials_rows"] == 0
+        with zipfile.ZipFile(str(notice_no_tbl), "r") as zf:
+            n2_doc = zf.read("word/document.xml").decode("utf-8")
+        assert "<w:tbl" not in n2_doc and "{{" not in n2_doc
+
+    print("brand_office.py --self-test PASSED (docx + xlsx + launch-notice templates verified).")
     return 0
 
 
@@ -479,7 +679,7 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("show-theme", help="Print resolved CHINT 2026 theme tokens and chart palette")
 
-    for cmd_name in ("create-docx", "create-xlsx"):
+    for cmd_name in ("create-docx", "create-xlsx", "create-launch-notice"):
         p = sub.add_parser(cmd_name)
         p.add_argument("--spec", required=True, help="JSON spec file path or '-' for stdin")
         p.add_argument("--output", required=True, help="Output file path (outside <SKILL_DIR>)")
@@ -492,9 +692,14 @@ def main(argv: list[str] | None = None) -> int:
         theme, palette = load_brand_theme()
         print(json.dumps({"schema": "chint-brand-tokens/1", "theme": theme, "chart_palette": palette}, ensure_ascii=False, indent=2))
         return 0
-    if args.cmd in ("create-docx", "create-xlsx"):
+    if args.cmd in ("create-docx", "create-xlsx", "create-launch-notice"):
         spec = _read_json_spec(args.spec)
-        res = create_branded_docx(spec, Path(args.output), overwrite=args.overwrite) if args.cmd == "create-docx" else create_branded_xlsx(spec, Path(args.output), overwrite=args.overwrite)
+        if args.cmd == "create-docx":
+            res = create_branded_docx(spec, Path(args.output), overwrite=args.overwrite)
+        elif args.cmd == "create-xlsx":
+            res = create_branded_xlsx(spec, Path(args.output), overwrite=args.overwrite)
+        else:
+            res = create_launch_notice_docx(spec, Path(args.output), overwrite=args.overwrite)
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0
     ap.print_help()

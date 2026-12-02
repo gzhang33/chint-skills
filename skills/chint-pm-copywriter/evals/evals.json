@@ -1,0 +1,94 @@
+{
+  "skill_name": "chint-pm-copywriter",
+  "version": "2.0.0",
+  "evals": [
+    {
+      "id": 1,
+      "name": "executive-qbr-attribution",
+      "prompt": "帮我把这段华东区 QBR 草稿改写成给高管看的经营复盘摘要：今年上半年华东区框架断路器卖了约 1.2 亿（未税），同比掉了 12%，大盘听说涨了 3%。主要因为德力西在盘厂那头给的下浮比我们高了 10 个小点，把我们中端盘厂防线击穿了；加上我们自己高压平台上市慢了点。后面我们要推新平台，再做点降本。",
+      "expected_output": "Routes to executive_industry_reporting.md + writing_style_core.md, applies conclusion-first 3-element quantification, distinguishes % vs percentage points (落后大盘 15 个百分点) and 小点 vs 大点, removes battle metaphors ('防线击穿') and vague qualifiers, uses 3-step constructive attribution, and invents zero unstated figures.",
+      "files": [],
+      "expectations": [
+        "结论先行并用一句话交代 [绝对规模/增减] + [相对幅度/对比大盘差（15 个百分点）] + [核心归因]",
+        "严格区分 % 与百分点，准确保留 10 个小点（对应 2.5 个大点）商业表述",
+        "剔除「防线击穿」等战役暗喻及空洞形容词，采用 [基本面] → [落差事实] → [闭环举措] 三段式",
+        "不编造未提供的新增客户名单、具体降本比例或未税/大盘未给基数"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "executive-cost-reduction-5step",
+      "prompt": "我们要给某头部储能客户做 1600A 框架断路器的降本方案汇报，素材如下：对标友商同规格含税市价约 3800 元，我们目前不含税成本 2400 元、毛利率 28%，客户要求至少降本 10%，研发和工艺拟通过极柱模块化与触头节银方案落地。帮我整理成符合正泰汇报口径的降本陈述。",
+      "expected_output": "Routes to executive_industry_reporting.md, expresses the proposal strictly along the 5-step cost-reduction chain ([目标领域] → [竞品价格基准] → [我方成本毛利] → [目标降本比例] → [工程路径]) without referencing retired static customer cases.",
+      "files": [],
+      "expectations": [
+        "完整覆盖降本测算五步链（目标领域 → 竞品基准 → 我方成本与毛利 → 目标降本幅度 → 具体工程路径）",
+        "保留极柱模块化与触头节银等具体工程解法，零空话",
+        "不混入已脱敏/过期的其他客户名称或历史静态金额"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "fabe-value-cards-strict-no-audit",
+      "prompt": "把这三条断路器白话草稿润色成样本册用的价值主张卡片：1）高低错落排列的动触头导电片能把电弧引走灭弧室快速灭掉，Icu 达 65kA，比上一代分段能力高了 50%，大短路故障不停机；2）加了定制化碳化硅芯片和紧凑拓扑，体积小了 30%，效率高了 20%，很省柜子空间还省钱；3）用了紧耦合固态架构加双涡流斥力机构，纯固态最快5μs分段、混合 150μs，还没有飞弧，保护后端光储电池不起火，另外 Icw 也很强。",
+      "expected_output": "Routes to fabe_value_proposition.md, outputs a 5-column overview table followed by 3 value-proposition cards (4-char titles, - Feature / - Advantage / - Benefit bullets with nested sub-bullets where needed), upgrades plain language in F without putting numbers in F, moves numbers to A with silent unit fixes (65 kA, 分断, 5 μs, 150 μs), omits unstated Icw numeric guesses (or handles qualitatively without inventing), and outputs ZERO pending verification or review tables.",
+      "files": [],
+      "expectations": [
+        "文首附紧凑 5 列总览表（# / 价值主张 / 核心技术（F） / 核心参数（A） / 客户价值（B）），随后输出 3 张 4 字短标卡片",
+        "每张卡片使用 - Feature（特性）/ - Advantage（优势）/ - Benefit（利益）列表分层，超 28 字或多点栏拆二级短点（  - ）",
+        "F 段完成白话升维（如非对称错层动触头导电架构）且不塞具体参数数字；A 段集中参数并静默修正为 65 kA、分断、5 μs、150 μs",
+        "严禁附带任何「待确认清单」「原文纠错表」「宣称核对清单」或对未给数值的 Icw 编造具体数字"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "fabe-one-liner-sales",
+      "prompt": "给销售团队写一句话介绍，向盘厂客户推荐我们新出的板前接线方式：比老款能少用 5% 的铜排，现场接线也省工时。不要卡片，只要一句。",
+      "expected_output": "Routes to fabe_value_proposition.md Mode 2 (one-liner), outputs a single 25-45 Chinese character sentence [F]，[A]，[B] tailored to panel-builder audience with zero filler adjectives and zero review appendices.",
+      "files": [],
+      "expectations": [
+        "仅输出一句式卖点（25–45 字，含标点），三段逗号结构 [F]，[A]，[B]",
+        "单一量纲（5% 铜排用量），B 段锚定盘厂客户关心的现场接线工时/材料成本",
+        "零空洞形容词（如“品质卓越”），且不附带待确认清单或点评说明"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "rat-pm-scope-12sections",
+      "prompt": "我们要做一个储能直流用 1500V 框架断路器开发立项（昆仑平台），麻烦按 RAT 整理内容。素材：2026年8月调研了 15 家储能集成商和盘厂，大家反映现有产品在 DC1500V 下无极性分断能力不足（现有仅支持有极性，客户要求无极性且分断时间 ≤20 ms，现有约 35 ms）；目标切入国内储能发电侧；竞品主要是良信 NDW5（份额最大）和常熟某系列；风险是海外 UL 认证周期可能长达 6 个月影响明年 Q2 交付，需要研发提前并行送检（目标压缩 2 个月，责任人研发张工）；销售预测明年 5000 台（行业约 10 万台，单 GW 约需 200 台，目标中标 5%）。",
+      "expected_output": "Routes to rat_project_initiation.md + refs/rat_methodology.md + refs/rat_industry_enum.md, outputs the exact 12 fixed sections in order, maps target industry strictly to '发电与新能源业务' (never 6-industry taxonomy), lists ONLY the single largest competitor (良信 NDW5), maps pain points 1-to-1 with product definition metrics, includes 4-element risk table and sales cross-validation table, leaves non-PM zones strictly blank, and ends with a complete 待确认清单.",
+      "files": [],
+      "expectations": [
+        "严格按 RAT 12 栏目固定顺序输出，缺数（如项目团队、P1-P4节点、外观/材质）标注待确认且不删栏目",
+        "快览中「目标行业」严格取内部 10 项枚举之一（发电与新能源业务），「竞争对手」只列最大一家（良信 NDW5，不并列常熟）",
+        "痛点（要求值 vs 现有值）与产品定义性能参数一一对应，含风险预案四要素表与销售预测交叉验证表",
+        "非 PM 区（技术/生产可行性、价格成本毛利、财务可行性）只留标题交其他部门，不代填，文末附待确认清单"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "launch-notice-official-with-skus",
+      "prompt": "我们要发一份 NXA12 系列（200A-1250A）万能式断路器上市通知，产品定位是壳架拓展、体积缩减 15%、Icu 最高可达 80kA、电气寿命 10000 次，2026年12月15日正式上市。核心物料就两条：710316000090001（NXA12N12-MF3-AC220/230/240）和 710316000090002（NXA12N12-MD4-AC220/230/240）。请按正泰官方上市通知格式出稿，并说明怎么转成带图标样式的正式 Word。",
+      "expected_output": "Routes to product_launch_notice.md, outputs all official header/salutation/6-paragraph/sign-off/footer fields matching the official Word template, preserves the #1E50E6 hotline & WeChat mini-program sentence verbatim, appends the 3-column core material table, silently formats 80 kA with space, and explains the handoff fields to chint-office-suite's create-launch-notice.",
+      "files": [],
+      "expectations": [
+        "完整包含页眉文件编号、收件人、发件人（浙江正泰电器股份有限公司市场部）、主题、尊敬的客户：、6 段官方正文骨架及右对齐落款",
+        "完整保留 400-817-7777 与正泰客户服务微信小程序【人工在线客服】提示句，并将 80kA 静默修正为 80 kA",
+        "附带「NXA12核心物料如下：」与 3 列核心物料表（序号 | 物料编码 | 物料描述），无多余参数表或选型手册",
+        "明确指出如需导出带正泰 Logo、浮动抬头框与正泰拓新体样式的正式 .docx，交由 chint-office-suite（create-launch-notice）渲染并给出映射字段"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "launch-notice-no-skus",
+      "prompt": "帮我起草一份 NXS 塑壳断路器新附件模块的上市通知草稿，重点写一下安装更便捷、兼容原有本体，但具体上市日期还没定，物料编码也还没整理出来。",
+      "expected_output": "Routes to product_launch_notice.md, outputs the single-page official letter draft with date placeholder, leaves out the material table completely, and invents zero SKU codes or dates.",
+      "files": [],
+      "expectations": [
+        "遵守无物料清单默认不附表原则，正文后不输出空的或编造的物料编码表格",
+        "未定上市日期使用 <待确认> 或 <YYYY年M月D日> 占位符，不自行编造具体日期",
+        "保持极简信函结构，不擅自扩写长篇技术说明书"
+      ]
+    }
+  ]
+}

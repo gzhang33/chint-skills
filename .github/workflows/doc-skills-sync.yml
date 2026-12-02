@@ -6,12 +6,14 @@ on:
     paths:
       - "skills/chint-translation/**"
       - "skills/chint-office-suite/**"
+      - "skills/chint-pm-copywriter/**"
       - "scripts/verify_doc_skills.py"
       - ".github/workflows/doc-skills-sync.yml"
   pull_request:
     paths:
       - "skills/chint-translation/**"
       - "skills/chint-office-suite/**"
+      - "skills/chint-pm-copywriter/**"
       - "scripts/verify_doc_skills.py"
       - ".github/workflows/doc-skills-sync.yml"
 

@@ -1,5 +1,7 @@
 name: chint-pm-copywriter
+version: 2.0.0
 category: workflow
 status: active
 created: '2026-08-31'
-note: '低压电气工业产品经理 (PM) 标准文案与白皮书逻辑引擎'
+updated: '2026-12-02'
+note: '正泰工业品 PM 写作专项工作台（行业与高管汇报 / FABE 卖点润色 / RAT 立项内容整理 / 产品上市通知）'

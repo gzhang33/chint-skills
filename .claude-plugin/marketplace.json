@@ -8,12 +8,12 @@
     {
       "name": "chint-deck",
       "source": "./plugins/chint-deck",
-      "description": "CHINT 演示文稿：产品 PPT、架构/流程图谱与 RAT 立项内容整理"
+      "description": "CHINT 演示文稿与文档工作台：产品 PPT、文档审校批注、官方上市通知成稿与 RAT 立项内容整理"
     },
     {
       "name": "chint-copy",
       "source": "./plugins/chint-copy",
-      "description": "CHINT 文案与翻译：PM 文案标准、中英技术翻译"
+      "description": "CHINT 文案与翻译：PM 写作专项工作台（汇报/FABE/RAT/上市通知）与中英技术翻译"
     },
     {
       "name": "chint-data",

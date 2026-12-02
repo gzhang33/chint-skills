@@ -1,148 +1,35 @@
 ---
 name: chint-pm-copywriter
-description: Universal B2B industrial Product Manager (PM) copywriting standard, domain taxonomy, and logic engine for Low-Voltage Electrical Power Distribution (ACB, MCCB, MCB, Power Quality, ATS, SST/SSCB). Synthesizes Wintelligence 2026 whitepaper, Xingshangke trends, 26H1 macro insights, brand competitive landscape, and 12-customer cost-reduction engineering practices. Use when authoring executive PPT titles/insights, business reviews (QBR), PRDs, decision memos, or product brochure copy across industrial manufacturing, power distribution, new energy, and enterprise hardware domains.
+description: "CHINT B2B industrial Product Manager (PM) specialized pure-content writing workbench for low-voltage power distribution (ACB, MCCB, SSCB, ATS, power quality). Use whenever the user asks to draft or polish executive PPT titles, QBR business reviews, macro/competitor insights, business attribution, or 5-step cost-reduction proposals (高管汇报/QBR复盘/大盘洞察/竞品动向/异动归因/降本五步法); distill or upgrade selling points into FABE value-proposition cards or one-liners for brochures and sales pitches (提炼卖点/FABE/FAB/价值主张卡片/一句话介绍产品/样册卖点/销售话术/改专业去AI腔); structure RAT project-initiation content in the 12-section PM scope (RAT立项/立项评审/立项表PM范围/六问自检); or draft official product launch notices and optional core-SKU tables (产品上市通知/告客户书/新品上市文案)."
 ---
 
-# B2B Industrial PM Copywriting & Executive Reporting Engine (`chint-pm-copywriter`)
+# 正泰工业品 PM 写作专项工作台（`chint-pm-copywriter`）
 
-A universal copywriting standard, industry taxonomy dictionary, and logic engine for **B2B Industrial Product Managers (PM)**. Designed for low-voltage electrical apparatus, power distribution, energy storage, and enterprise industrial hardware domains to generate plain, pragmatic, highly quantified, and constructive executive copy.
+专注正泰低压配电及工业品产品经理（PM）的**纯内容写作与方法论工作台**。只负责业务内容结构化、语言升维与逻辑自检，不管文件排版、取数计算或双标翻译。
 
----
+## 场景路由（按需加载）
 
-## 1. Enterprise Knowledge Base & Progressive Disclosure Pointers (知识库与参考资料指针)
+先判断当前任务类型，**只读取**对应的一份工作流指南后再动笔。各分支规则严格隔离，避免不同受众的口径互相串味（例如：FABE 面向客户与销售，要求直接给可粘贴成品、绝对不附带审查清单；RAT 面向内部评审，必须按内部 10 项行业口径与非 PM 留白规则输出并附待确认清单）：
 
-### 1.1 基础蒸馏知识源
-- [01_低压大盘与细分行业洞察.md](file:///Users/gianni/Downloads/知识沉淀/蒸馏知识库/01_低压大盘与细分行业洞察.md)
-- [02_市场竞争格局与品牌梯队.md](file:///Users/gianni/Downloads/知识沉淀/蒸馏知识库/02_市场竞争格局与品牌梯队.md)
-- [03_高压固态技术与运营降本实战.md](file:///Users/gianni/Downloads/知识沉淀/蒸馏知识库/03_高压固态技术与运营降本实战.md)
-- [2026年中国低压电器白皮书.md](file:///Users/gianni/Downloads/知识沉淀/md/2026年中国低压电器白皮书.md)
-- [26H1外部宏观洞察260723.md](file:///Users/gianni/Downloads/知识沉淀/md/26H1外部宏观洞察260723.md)
-- [【芯上科】2026年低压电器行业发展状况及趋势.md](file:///Users/gianni/Downloads/知识沉淀/md/【芯上科】2026年低压电器行业发展状况及趋势20250612_纯文字版本.md)
+| 任务场景 | 加载工作流指南 |
+|---|---|
+| **行业表达与高管汇报**（QBR 复盘、宏观大盘洞察、竞品动向、异动归因、项目降本五步法） | [references/workflows/executive_industry_reporting.md](references/workflows/executive_industry_reporting.md) |
+| **FABE 产品卖点润色**（价值主张卡片式、一句式卖点、样册卖点、销售话术升维） | [references/workflows/fabe_value_proposition.md](references/workflows/fabe_value_proposition.md) |
+| **RAT 立项内容整理**（立项评审、立项表 PM 范围 12 栏目、行业枚举、六问自检） | [references/workflows/rat_project_initiation.md](references/workflows/rat_project_initiation.md) |
+| **产品上市通知 / 告客户书**（官方标准格式文案、可选核心物料三列表及正式 Word 成稿交接） | [references/workflows/product_launch_notice.md](references/workflows/product_launch_notice.md) |
 
-### 1.2 专项参考文件指针 (Context Pointers)
-遵循 `writing-great-skills` 渐进式暴露（Progressive Disclosure）原则，以下长篇明细下沉至 `references/` 目录，按场景动态调阅：
-- **降本工程实战明细**：当需要撰写具体客户降本方案、调阅 12 项重点客户降本参数或工程路径时，读取 [cost_reduction_cases.md](file:///Users/gianni/Documents/chint/.agents/skills/chint-pm-copywriter/references/cost_reduction_cases.md)。
-- **竞品梯队与六星矩阵**：当需要撰写竞品 Battlecard、调阅六星市场模型评定或友商细分战术矩阵时，读取 [brand_tier_matrix.md](file:///Users/gianni/Documents/chint/.agents/skills/chint-pm-copywriter/references/brand_tier_matrix.md)。
+## 通用写作底座
 
----
+所有分支共守四条底线（目的在于用可核验的量化工程语言代替空洞形容词，确保交付物无需二次重写即可进入评审或客户传播），详细正反例与术语防呆见 [references/writing_style_core.md](references/writing_style_core.md)：
 
-## 2. Core Principles: The 5 Invariable Laws (五大铁律)
+1. **结论先行与量化三要素**：关键洞察一句话交代 `[绝对量/规模] + [相对幅度/基准] + [核心归因]`，让管理层或客户一眼抓到重点。
+2. **去 AI 腔与零空话**：使用直白主动动词、单概念锁定唯一术语、通过可移植性测试（句子必须绑定正泰具体系列/机理/工况），剔除空形容词与战役暗喻。
+3. **事实红线（严禁编造）**：参数、日期、份额均以当次输入或源码为准；缺失处理随分支而定（FABE 用 `[X]` 占位且不出审查清单；RAT 追问/占位并入待确认清单）。
+4. **常用电气单位防呆**：`kA` 非 `KA`/`kV`、`分断` 非 `分段`、`Icw(1s)`、`65 kA` / `5 μs` 数字与单位留空格、`55%` 不留空格、区分机械寿命与电气寿命。
 
-1. **极简量化三要素**：所有业务洞察必须在一句话内完整交代 **[绝对量增减/规模] + [相对幅度/大盘差] + [关键归因/主体]**。彻底禁止无数据支撑的模糊形容词（如“大幅”、“显著”）。
-2. **三段式建设性陈述**：面对负向事实遵循 **[基本面/需求基准] ──► [具体落差/瓶颈事实] ──► [闭环举措/工程解法]**。
-3. **零浮夸黑话与战役暗喻**：坚决剔除“同室操戈/防线击穿/丢高地/深埋反噬”等战役暗喻与互联网黑话，回归商业与工程本质。
-4. **工业与商业术语严谨性**：
-   - 区分 `%`（相对增减）与 `百分点/点`（市占或增速差额）。
-   - 区分 `面价让利/折扣` 与 `下浮率`；明确区分 `大点`（1%面价）与 `小点`（折扣点数差额）。
-   - 准确规范使用工业技术指标：分断能力（`Icu`/`Ics`/`Icw`）、电压等级（`AC1140V`/`DC1500V`/`DC2000V`）、前沿技术（`SST` 固态变压器、`SSCB` 固态断路器）。
-5. **统计与财务口径严谨性**：
-   - 金额统一以人民币 `亿元` 计（**未税，扣除 13% 增值税**）；国内业绩统一指 **中国大陆 7 大大区**（不含港澳台，不含海外及纯代工业绩）。
-   - 大盘规模口径调增规范：说明 2024 年旧口径为 862 亿元，因新增纳入 **控制电器与电源电器** 品类，调增后 2025 年大盘规模为 **1,099 亿元**。
+## 严格能力边界（纯内容，不越界）
 
----
-
-## 3. Low-Voltage Power Distribution Standard Taxonomy (低压电器标准分类与行业术语字典)
-
-### 3.1 五大元器件产品分类规范
-- **配电电器**：框架断路器（ACB）、塑壳断路器（MCCB）、双电源自动转换开关（ATS）、隔离开关、刀开关。
-  - *前沿与出海重点型号*：`NA5NE`（AC1140V/DC1500V 新新能源高压框架）、`ExASD E 2P`（DC1500V 160A-250A 储能/光伏塑壳）、`UL1066 美标框架`（面向 ANSI/UL 认证及北美出海 EPC）。
-- **终端电器**：微型断路器（MCB）、导轨插座、终端配电箱（裸箱）、过欠压自复位、浪涌保护器（SPD，非板载）。
-- **熔断器**：线路保护熔断器及底座、激励熔断器/爆炸熔断器（不含半导体保护）。
-- **控制电器**：接触器、热继电器、负荷开关、万转开关、工控/控制继电器（小型电磁、通用、大功率、监视与保护、时间、安全、固态继电器）、按钮指示灯、行程/限位/凸轮开关。
-- **电源电器**：低压变压器、稳压器、电抗器、电流/电压互感器、时控开关。
-
-### 3.2 六大一级行业与 30+ 细分二级行业定义
-- **工业 OEM（规模最大，占 29.3%）**：
-  - *传统类 OEM*：机床机械、起重机械、纺织机械、空气压缩机、塑料机械、泵类设备、柴发、石化机械、橡胶/防爆/印刷机械、物料搬运（叉车/堆高机）、电子制造设备、锂电设备。
-  - *建筑配套 OEM*：电梯（垂直/扶梯/货梯）、暖通空调（离心机/螺杆机/罗茨机/溴化锂/多联机/模块机）、建筑机械（压路机/推土机/挖掘机/塔吊）。
-  - *能基类 OEM*：电力操作电源（直流/交流）、HVDC 800V 巴拿马系统、直流屏&电源屏、列头柜（交/直流）、供电 UPS（单/三相）、精密空调。
-- **工业项目（占 19.8%）**：
-  - *重工业*：化工（煤化工/精细化工）、冶金（黑色/有色）、石化&油气、汽车（传统/新能源/智能）、水泥建材、陶瓷玻璃、采矿、新材料。
-  - *轻工业*：食品饮料烟草、电子半导体（芯片/面板/分立器件）、制药、造纸、锂电池。
-  - *其他工业*：环保、供热。
-- **建筑（占 18.3%）**：
-  - *民建*：普通公寓、别墅/联排、保障性住房、老旧小区改造。
-  - *商建*：办公楼（甲级/总部）、酒店/公寓、商业综合体、零售商超。
-  - *公建*：政府机关、医院、科研/教育/学校、会展中心/场馆。
-- **能源电力（占 17.7%）**：
-  - *新能源发电*：光伏、风电、储能、氢能。
-  - *传统发电*：火电/热电、水电、核电。
-  - *供配电*：省/市供电局一次/二次配电集采。
-- **基础设施（占 12.4%）**：
-  - *交通运输*：轨道交通、公路&隧道&桥梁、机场、港口、公/私用充电桩。
-  - *信息通讯*：数据中心（AIDC/金融/互联网/政企 COLO）、宏站/基站。
-  - *市政配套*：智慧路灯、市政管廊、防灾设施。
-- **个人用户（占 2.6%）**：个人装修与终端零售采购。
-
-### 3.3 四大渠道模式与商业生态术语
-- **渠道链路**：厂商 ──► 分销商（一级/二级） ──► 盘厂（开关柜厂）/ EPC / SI（系统集成商） ──► 最终用户（EU）。
-- **四大模式**：
-  1. *KA 大客户直营*：厂商直营团队对接建筑、电力新能源、工业大客户及大型 OEM。
-  2. *项目型分销*：联合项目型一级分销商对接中大型盘厂及 EPC 项目。
-  3. *流通型渠道*：通过一级/二级分销商与五金/家居渠道批发，覆盖小盘厂、小 OEM 及家装。
-  4. *纯电商*：B2B / B2C 平台覆盖小 EU 及 MRO 用户。
-
----
-
-## 4. 26H1 Macro & Industry Insights Logic (26H1 宏观与大盘洞察表达范式)
-
-### 4.1 低压大盘轨迹与总量表达
-- **基本面数值**：2025 年国内低压大盘规模 **1,099 亿元**（未税，含控制与电源增量口径）。
-- **历史与预估轨迹**：2015年 742亿 ──► 2020年 933亿 ──► 2024年 1,066亿 ──► 2025年 1,099亿 ──► 2030E年 1,379亿（2025-2030E CAGR **4.6%**）。
-
-### 4.2 双引擎 vs 拖累板块结构化对比范式
-- **结构划分**：
-  - *高增长双引擎*：绿色能源（储能 +39.5%/新增装机+84%、风电 +33.7%、充电桩 +31.8%）与数字经济（AIDC 数据中心 +20.6%/新增机架+16%）。
-  - *衰退拖累板块*：传统基建/建筑（需求 -21.1%/开发投资 -17%）、新基建基站（-36.0%）、轨交（-13.38%）。
-- **范式表达**：
-  - `26H1低压大盘（未税）同比+5.8%，多轮集中提价与数据中心海外爆发构成主要拉力；绿色能源（储能+39.5%、风电+33.7%）与数字经济（数据中心+20.6%）双引擎放量，有效对冲建筑（-21.1%）与基站（-36.0%）下行拉力。`
-
----
-
-## 5. Competitive Dynamics & Attribution Syntax (竞品动态与归因逻辑范式)
-
-### 5.1 国内低压五大品牌梯队与六星模型
-- **第一梯队（100-150亿级）**：施耐德电气（含万高）、正泰电器（含诺雅克）。正泰与施耐德规模领跑。
-- **第二梯队（50-100亿级）**：德力西电气、ABB（中国）、西门子（中国）。
-- **第三梯队（20-50亿级）**：良信电器、天正电气、常熟开关、中熔电气、伊顿电气（含巴斯曼）。
-- **第四梯队（10-20亿级）**：宏发股份、人民电器、首瑞天津、泰永长征。
-- **第五梯队（10亿级以下）**：士林电机、金莱勒、华嘉电器、美高电气等。
-> *注：完整六星市场模型与各品牌星级评分参见 [brand_tier_matrix.md](file:///Users/gianni/Documents/chint/.agents/skills/chint-pm-copywriter/references/brand_tier_matrix.md)。*
-
-### 5.2 友商竞争动向标杆范式
-- **施耐德（大盘第一）**：`依托 AIDC 算力红利，绑定 NVIDIA 联合开发预制化配电，深化海博思创光储充合作，拉动高附加值 Masterpact MTZ 销量。`
-- **ABB（大盘第二）**：`锁定海外 EPC 及中东/北美数据中心，深耕流程工业（石化/冶金）高端对标，保有固态断路器（SSCB）先发技术储备。`
-- **良信（国内增速第一）**：`深度绑定新能源头部客户（阳光电源、华为、汇川），中标国网抽蓄与沙特红海新城，推出 NDW5 高压框架（AC1140V/DC1500V）抢占份额。`
-- **德力西（渠道价格战冲击）**：`采取“领航者+6系列”低价战术，盘厂端下浮率比正泰高出 8-16 个小点（2-4 个大点），面价让利高达 25 折并开具保价函，侵蚀中端盘厂市场。`
-- **常熟开关（稳健防护）**：`深耕国网/南网供电局基本盘，协同阿尔珐纳拓展高压框架，推进锂电与特钢厂房技改替代外资。`
-
-### 5.3 内部业务异动归因四步法
-1. **产品线归因**：老旧平台（如 NA1）在主力壳架（1600A-2500A）成本偏高；高压版（如 NA5NE AC1140V/DC1500V）上市进度滞后。
-2. **行业端归因**：新能源客户集中度过高（如汇川/国轩订单缩水）；在风电箱变与集中式光伏高压场景缺位。
-3. **海外归因**：海外认证（如 UL1066 美标等）办理与渠道拓展偏慢，海外占有率距离 31% 国产出口目标存在差距。
-4. **毛利归因**：铜、银等原材料持续高位运行，终端市场陷入价格战导致成本传导受阻。
-
----
-
-## 6. Cost Reduction 5-Step Logic & Examples (项目降本测算五步表达范式)
-
-### 6.1 降本测算标准 5 步表达式
-`[目标大客户/领域] ──► [竞品型号与市场价] ──► [正泰成本与毛利现状] ──► [目标降本比例] ──► [工程/技术路径]`
-
-### 6.2 典型项目降本测算案例句式
-- **上能电气（储能 ACB 物料）**：
-  `对标良信 NDW5-2000（含税市场价 ¥3,850），当前正泰不含税成本 ¥2,420（毛利率 28.5%），目标降本 -12.0%，通过极柱模块化与触头节银结构优化落地。`
-- **汇川技术（光伏逆变器 ACB 物料）**：
-  `对标德力西 CDW6-1600（含税市场价 ¥2,900），当前正泰不含税成本 ¥1,980（毛利率 24.0%），目标降本 -15.0%，通过青峰平台替代降本落地。`
-- **远景能源（风电箱变 ACB 物料）**：
-  `对标常熟 CW3-3200 1140V（含税市场价 ¥7,200），当前正泰不含税成本 ¥4,650（毛利率 30.0%），目标降本 -10.0%，通过 1140V 专用灭弧室结构优化落地。`
-> *注：12 项重点合作客户全量降本明细与参数参见 [cost_reduction_cases.md](file:///Users/gianni/Documents/chint/.agents/skills/chint-pm-copywriter/references/cost_reduction_cases.md)。*
-
----
-
-## 7. Executive Report Examples (通用高密句式范例)
-
-### 向上汇报与 QBR 经营分析总结
-1. `26H1正泰ACB未税收入4.33亿元（中国区82%/海外18%），对比大盘掉队20个点，主要受渠道价格战与新能源大客户订单缩水双重拖累。`
-2. `德力西以“领航者+6系列”下浮率高出8-16个小点（2-4个大点）强攻盘厂，导致部分区域盘厂流失率超60%；良信依托NDW5高压框架在光储领域实现快速挤占。`
-3. `闭环措施：重启青峰平台对标德力西低价战术，加速 NA5NE（AC1140V/DC1500V）与 ExASD 储能塑壳上市，推进12项重点客户降本8.5%-18.0%，修复综合毛利率。`
+- **文档排版与文件读写**：Word/Excel/MD 生成（含调用官方母版输出正式上市通知 `.docx`）、2026 VI PPTX 制作改版、全册勘误与 PDF 批注 → 交 `chint-office-suite`。
+- **销售取数与财务口径核定**：原始数据透视、指标计算、大区与未税口径核对 → 交 `chint-data-analysis`。
+- **法证级数据溯源**：跨报表/白皮书逐数溯源到页码的稽核清单 → 交 `chint-data-review`。
+- **双标技术翻译**：IEC 60947-2 / GB/T 14048.2 / UL 489/1066 翻译与附件解码 → 交 `chint-translation`。
