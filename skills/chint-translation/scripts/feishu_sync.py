@@ -67,14 +67,35 @@ read_workbook_version = _termbank.read_workbook_version
 
 MAX_WEBHOOK_AUTO_PRS = 30
 
-WEBHOOK_PR_FIELDS: tuple[str, ...] = (
-    "同步指纹", "目标表", "记录主键", "变更类型", "变更字段摘要",
-    "变更前内容", "变更后内容", "提交人", "提交时间", "变更说明",
-    "审核状态", "所属分表", "目标位置",
-    "GB/T 中文术语", "中文别名", "IEC 英文术语", "缩写/符号",
-    "UL 英文术语", "依据条款", "正泰中文术语", "正泰英文术语", "施耐德英文术语",
-    "缺陷分类或规则类型", "禁用模式", "标准推荐译法", "中文说明",
+WEBHOOK_FIELD_MAP: tuple[tuple[str, str], ...] = (
+    ("同步指纹", "sync_fingerprint"),
+    ("目标表", "target_table"),
+    ("记录主键", "record_key"),
+    ("变更类型", "change_type"),
+    ("变更字段摘要", "changed_fields"),
+    ("变更前内容", "before_content"),
+    ("变更后内容", "after_content"),
+    ("提交人", "submitter"),
+    ("提交时间", "submitted_at"),
+    ("变更说明", "change_note"),
+    ("所属分表", "sheet_name"),
+    ("目标位置", "target_location"),
+    ("GB/T 中文术语", "gbt_zh"),
+    ("中文别名", "zh_alias"),
+    ("IEC 英文术语", "iec_en"),
+    ("缩写/符号", "symbol"),
+    ("UL 英文术语", "ul_en"),
+    ("依据条款", "clause_ref"),
+    ("正泰中文术语", "chint_zh"),
+    ("正泰英文术语", "chint_en"),
+    ("施耐德英文术语", "schneider_en"),
+    ("缺陷分类或规则类型", "rule_category"),
+    ("禁用模式", "forbidden_pattern"),
+    ("标准推荐译法", "recommended_translation"),
+    ("中文说明", "zh_note"),
 )
+
+WEBHOOK_PR_FIELDS: tuple[str, ...] = tuple(ascii_k for _, ascii_k in WEBHOOK_FIELD_MAP)
 
 TABLE_NAMES: dict[str, str] = {
     "terms": "主术语表",
@@ -536,16 +557,18 @@ class FeishuBitableAdapter:
 # ---------------------------------------------------------------- stdlib webhook transport
 
 def _format_record_for_webhook(raw: dict) -> dict[str, str]:
-    """Build a flat string-typed PR JSON object matching all 26 writable PR fields."""
+    """Build a flat ASCII-keyed PR JSON object matching Feishu WorkflowTrigger.output_json."""
     out: dict[str, str] = {}
-    for field in WEBHOOK_PR_FIELDS:
-        val = raw.get(field)
+    for zh_field, ascii_key in WEBHOOK_FIELD_MAP:
+        val = raw.get(zh_field)
+        if val is None and ascii_key in raw:
+            val = raw.get(ascii_key)
         if val is None:
-            out[field] = ""
+            out[ascii_key] = ""
         elif isinstance(val, list):
-            out[field] = ", ".join(str(x) for x in val if x is not None)
+            out[ascii_key] = ", ".join(str(x) for x in val if x is not None)
         else:
-            out[field] = str(val)
+            out[ascii_key] = str(val)
     return out
 
 
@@ -567,7 +590,7 @@ def _post_webhook_json(
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     headers = {"Content-Type": "application/json; charset=utf-8"}
     if secret.strip():
-        headers["X-Chint-Webhook-Token"] = secret.strip()
+        headers["Authorization"] = f"Bearer {secret.strip()}"
     req = urllib.request.Request(target, data=body, headers=headers, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -615,7 +638,7 @@ class FeishuWebhookAdapter:
             self._poster(self.webhook_url, payload, secret=self.secret, timeout=self.timeout)
             sent += 1
             if on_sent is not None:
-                fp = payload.get("同步指纹", "")
+                fp = payload.get("sync_fingerprint", "")
                 if fp:
                     on_sent(fp)
         return sent
@@ -882,7 +905,6 @@ def cmd_webhook_schema(_args: argparse.Namespace) -> int:
         "提交人": "collaborator",
         "提交时间": "2026-12-02 12:00:00",
         "变更说明": "Auto PR via chint-translation webhook sync",
-        "审核状态": "待审核",
         "所属分表": "01_标准基础与性能环境",
         "目标位置": "standard/§1",
         "GB/T 中文术语": "断路器",
@@ -899,7 +921,7 @@ def cmd_webhook_schema(_args: argparse.Namespace) -> int:
         "标准推荐译法": "",
         "中文说明": "",
     }
-    print(json.dumps({k: sample.get(k, "") for k in WEBHOOK_PR_FIELDS}, ensure_ascii=False, indent=2))
+    print(json.dumps(_format_record_for_webhook(sample), ensure_ascii=False, indent=2))
     return 0
 
 
@@ -1609,8 +1631,8 @@ def run_self_test() -> int:
         "同步指纹": "fp_test", "目标表": "主术语表", "GB/T 中文术语": "断路器",
         "冗余字段": "ignored",
     })
-    assert tuple(wh_sample.keys()) == WEBHOOK_PR_FIELDS and len(wh_sample) == 26
-    assert wh_sample["同步指纹"] == "fp_test" and wh_sample["施耐德英文术语"] == ""
+    assert tuple(wh_sample.keys()) == WEBHOOK_PR_FIELDS and len(wh_sample) == 25
+    assert wh_sample["sync_fingerprint"] == "fp_test" and wh_sample["schneider_en"] == ""
     assert _validate_webhook_url(" https://open.feishu.cn/hook/abc ") == "https://open.feishu.cn/hook/abc"
     try:
         _validate_webhook_url("http://insecure.example.com/hook")
@@ -1664,7 +1686,7 @@ def run_self_test() -> int:
         )
         assert res_wh_push["status"] == "synced" and res_wh_push["mode"] == "webhook", res_wh_push
         assert res_wh_push["pushed_pr"] == 3 and len(posted_payloads) == 3, res_wh_push
-        assert {p["变更类型"] for p in posted_payloads} == {"新增", "修改", "停用建议"}
+        assert {p["change_type"] for p in posted_payloads} == {"新增", "修改", "停用建议"}
         assert all(tuple(p.keys()) == WEBHOOK_PR_FIELDS for p in posted_payloads)
         assert len(_load_webhook_sent_fps(wh_base)) == 3
 
