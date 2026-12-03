@@ -48,6 +48,11 @@ SPEC: dict[str, dict] = {
         file="references/iec_60947_2_standard.md",
         cols=("clause", "zh", "en"), total=4,
     ),
+    "standard/templates": dict(
+        kind="core",
+        file="references/iec_60947_2_standard.md",
+        cols=("clause", "zh", "en"), total=4,
+    ),
     "standard/§2.2": dict(
         kind="core",
         file="references/iec_60947_2_standard.md",
@@ -66,7 +71,7 @@ SPEC: dict[str, dict] = {
     "acb/§3.1": dict(
         kind="core",
         file="references/departments/acb.md",
-        cols=("code", "zh", "en"), total=4,
+        cols=("zh", "en", "symbol"), total=4,
     ),
     "mccb/§2": dict(
         kind="core",
@@ -76,8 +81,29 @@ SPEC: dict[str, dict] = {
     "mccb/§3": dict(
         kind="core",
         file="references/departments/mccb.md",
-        cols=("code", "zh", "en"), total=4,
+        cols=("zh", "en", "symbol"), total=4,
     ),
+    "acb/§4": dict(
+        kind="chint_dept_code",
+        file="references/departments/acb.md",
+        cols=("code", "chint_zh", "chint_en", "note"), total=4,
+    ),
+    "mccb/§4": dict(
+        kind="chint_dept_code",
+        file="references/departments/mccb.md",
+        cols=("code", "chint_zh", "chint_en", "note"), total=4,
+    ),
+    **{
+        f"dept/{slug}": dict(
+            kind="core",
+            file=f"references/departments/{slug}.md",
+            cols=("zh", "en", "symbol"), total=4,
+        )
+        for slug in (
+            "lv_general", "breaker_pending", "terminal", "isolator",
+            "ats", "contactor", "control", "spd", "fuse", "switchgear", "power_quality",
+        )
+    },
     "annex": dict(
         kind="core",
         file="references/iec_annexes.md",
@@ -118,6 +144,11 @@ SPEC: dict[str, dict] = {
         file="references/internal_catalog_comparison.md",
         cols=("zh", "en", "chint_zh", "chint_en"), total=5,
     ),
+    "aliases/bilingual": dict(
+        kind="aliases",
+        file="references/term_aliases.md",
+        cols=("scope", "zh", "zh_alias", "en", "en_alias"), total=5,
+    ),
 }
 
 WORKBOOK: Path = Path()
@@ -134,17 +165,78 @@ def find_workbook(explicit: str | None) -> Path:
     return p
 
 
+def _mark_aliases_from_blacklist(alias_raw: str, forb_set: set[str], *, is_zh: bool) -> str:
+    if not alias_raw:
+        return "—"
+    toks = _termbank.parse_alias_tokens(alias_raw, is_zh=is_zh)
+    if not toks:
+        return "—"
+    rendered = []
+    for t, _ in toks:
+        hit = (t in forb_set) if is_zh else (t.lower() in forb_set)
+        rendered.append(f"{t} [禁用]" if hit else t)
+    return ("、" if is_zh else "; ").join(rendered)
+
+
 def load_rows(path: Path) -> dict[str, list[dict]]:
     core_rows, bl_rows = _termbank.read_term_bank(path, sanitize=False)
+    zh_forb_set, en_forb_set = _termbank.extract_blacklist_tokens(bl_rows)
     groups: dict[str, list[dict]] = {k: [] for k in SPEC}
     allowed_core = ", ".join(k for k, v in SPEC.items() if v["kind"] == "core")
     allowed_bl = ", ".join(k for k, v in SPEC.items() if v["kind"] == "blacklist")
     seen_schneider: set[str] = set()
     seen_chint: set[str] = set()
+    seen_aliases: dict[tuple[str, str], dict] = {}
 
     for r in core_rows:
         if not r["GB/T 中文术语"]:
+            loc_raw = r.get("目标位置", "")
+            if (
+                r.get("所属分表") in ("04_框架断路器_ACB", "05_塑壳断路器_MCCB")
+                and loc_raw.startswith(("acb/", "mccb/"))
+                and r.get("缩写/符号")
+                and r.get("正泰中文术语")
+            ):
+                target_loc = "acb/§4" if loc_raw.startswith("acb/") else "mccb/§4"
+                groups[target_loc].append({
+                    "code": r["缩写/符号"],
+                    "chint_zh": r["正泰中文术语"],
+                    "chint_en": r.get("正泰英文术语", ""),
+                    "note": r.get("依据条款") or "CHINT manufacturer ordering code (optional; attach only when requested)",
+                    "loc": target_loc,
+                    "_key": r["缩写/符号"],
+                    "_where": f"{r['_sheet']}!{r['_row']}",
+                })
             continue
+        loc = r["目标位置"]
+        zh = r["GB/T 中文术语"]
+        iec = r["IEC 英文术语"]
+        zh_alias_raw = r.get("中文别名", "")
+        en_alias_raw = r.get("英文别名", "")
+        if iec and (zh_alias_raw or en_alias_raw):
+            zh_alias_disp = _mark_aliases_from_blacklist(zh_alias_raw, zh_forb_set, is_zh=True)
+            en_alias_disp = _mark_aliases_from_blacklist(en_alias_raw, en_forb_set, is_zh=False)
+            scope = "acb" if loc.startswith("acb/") else ("mccb" if loc.startswith("mccb/") else "common")
+            ak = (scope, zh)
+            if ak not in seen_aliases:
+                entry = {
+                    "scope": scope,
+                    "zh": zh,
+                    "zh_alias": zh_alias_disp,
+                    "en": iec,
+                    "en_alias": en_alias_disp,
+                    "loc": "aliases/bilingual",
+                    "_key": f"{scope}::{zh}",
+                    "_where": f"{r['_sheet']}!{r['_row']}",
+                }
+                seen_aliases[ak] = entry
+                groups["aliases/bilingual"].append(entry)
+            else:
+                prev = seen_aliases[ak]
+                if prev["zh_alias"] == "—" and zh_alias_disp != "—":
+                    prev["zh_alias"] = zh_alias_disp
+                if prev["en_alias"] == "—" and en_alias_disp != "—":
+                    prev["en_alias"] = en_alias_disp
         sch_en = r.get("施耐德英文术语", "")
         if sch_en and r["GB/T 中文术语"] not in seen_schneider:
             seen_schneider.add(r["GB/T 中文术语"])
@@ -181,6 +273,7 @@ def load_rows(path: Path) -> dict[str, list[dict]]:
             "zh": r["GB/T 中文术语"],
             "alias": r["中文别名"],
             "en": r["IEC 英文术语"],
+            "en_alias": r["英文别名"],
             "symbol": r["缩写/符号"],
             "code": r["缩写/符号"],
             "ul": r["UL 英文术语"],
@@ -221,7 +314,13 @@ def _cell(v: str) -> str:
     return re.sub(r"(?<!\\)\|", r"\\|", v)
 
 
-def render(loc: str, rows: list[dict], tail: dict[str, list[str]], header: list[str]) -> str:
+def render(
+    loc: str,
+    rows: list[dict],
+    tail: dict[str, list[str]],
+    header: list[str],
+    en_tail: dict[str, list[str]] | None = None,
+) -> str:
     """Emit the AUTO block: verbatim header/separator plus regenerated data rows."""
     spec = SPEC[loc]
     cols = spec["cols"]
@@ -233,21 +332,25 @@ def render(loc: str, rows: list[dict], tail: dict[str, list[str]], header: list[
             if loc == "blacklist/zh" and c == "pat" and not (val.startswith("`") and val.endswith("`")):
                 val = f"`{val}`"
             first.append(val)
-        if spec["kind"] == "blacklist":
+        if spec["kind"] in ("blacklist", "aliases", "chint_dept_code"):
             out.append("| " + " | ".join(first) + " |")
         else:
             n_cols = len(cols)
             rest = tail.get(row["_key"])
             if rest is None:
-                rest = tail.get(_common.clean_md_latex(row["_key"]), [""] * (spec["total"] - n_cols))
+                rest = tail.get(_common.clean_md_latex(row["_key"]))
+            if rest is None and en_tail and row.get("en"):
+                rest = en_tail.get(_common.clean_md_latex(row["en"]).lower())
+            if rest is None:
+                rest = [""] * (spec["total"] - n_cols)
             rest = (rest + [""] * (spec["total"] - n_cols))[: spec["total"] - n_cols]
             out.append("| " + " | ".join(first + [_cell(x) for x in rest]) + " |")
     out.append(f"<!-- AUTO:END {loc} -->")
     return "\n".join(out)
 
 
-def existing_tail(path: Path, loc: str) -> dict[str, list[str]]:
-    """Map row key -> trailing cells (or full row for ordering), from AUTO block if present."""
+def existing_tail_with_en(path: Path, loc: str) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
+    """Map row key -> trailing cells plus unique normalized English fallback map."""
     spec = SPEC[loc]
     text = path.read_text(encoding="utf-8")
     rows: list[list[str]] = []
@@ -258,6 +361,19 @@ def existing_tail(path: Path, loc: str) -> dict[str, list[str]]:
             rows.append(_common.split_md_row(line))
 
     tail: dict[str, list[str]] = {}
+    en_tail: dict[str, list[str]] = {}
+    if spec["kind"] == "aliases":
+        for cells in rows:
+            if len(cells) >= 2:
+                tail[f"{cells[0]}::{cells[1]}"] = []
+        return tail, en_tail
+
+    if spec["kind"] == "chint_dept_code":
+        for cells in rows:
+            if cells:
+                tail[cells[0]] = []
+        return tail, en_tail
+
     if spec["kind"] == "blacklist":
         key_idx = 0 if spec["cols"][0] == "pat" else 1
         for cells in rows:
@@ -272,10 +388,13 @@ def existing_tail(path: Path, loc: str) -> dict[str, list[str]]:
                 norm_k = _common.clean_md_latex(cells[key_idx])
                 if norm_k:
                     tail.setdefault(norm_k, [])
-        return tail
+        return tail, en_tail
 
     n_cols = len(spec["cols"])
     zh_idx = 0 if spec["cols"][0] == "zh" else 1
+    en_idx = spec["cols"].index("en") if "en" in spec["cols"] else -1
+    en_counts: dict[str, int] = {}
+    en_candidates: dict[str, list[str]] = {}
     for cells in rows:
         if len(cells) < n_cols + 1 or zh_idx >= len(cells):
             continue
@@ -283,7 +402,15 @@ def existing_tail(path: Path, loc: str) -> dict[str, list[str]]:
         norm_k = _common.clean_md_latex(cells[zh_idx])
         if norm_k:
             tail.setdefault(norm_k, cells[n_cols:])
-    return tail
+        if 0 <= en_idx < len(cells):
+            en_k = _common.clean_md_latex(cells[en_idx]).lower()
+            if en_k:
+                en_counts[en_k] = en_counts.get(en_k, 0) + 1
+                en_candidates[en_k] = cells[n_cols:]
+    for en_k, cnt in en_counts.items():
+        if cnt == 1:
+            en_tail[en_k] = en_candidates[en_k]
+    return tail, en_tail
 
 
 def block_header(text: str, loc: str) -> list[str] | None:
@@ -322,10 +449,10 @@ def cmd_check(rows_by_loc: dict[str, list[dict]]) -> int:
         if bounds is None:
             status[loc] = ("NOT_INSTRUMENTED", len(rows_by_loc[loc]), 0)
             continue
-        tail = existing_tail(path, loc)
+        tail, en_tail = existing_tail_with_en(path, loc)
         rows = order_rows(rows_by_loc[loc], tail)
         hdr = block_header(text, loc) or []
-        want = render(loc, rows, tail, hdr)
+        want = render(loc, rows, tail, hdr, en_tail=en_tail)
         have = text[bounds[0] : bounds[1]]
         if have == want:
             status[loc] = ("MATCH", len(rows), 0)
@@ -359,8 +486,8 @@ def _sync_root(rows_by_loc: dict[str, list[dict]], skill_root: Path, quiet: bool
             if not quiet:
                 print(f"  skip {loc}: no AUTO markers")
             continue
-        tail = existing_tail(path, loc)
-        want = render(loc, order_rows(rows_by_loc[loc], tail), tail, block_header(text, loc) or [])
+        tail, en_tail = existing_tail_with_en(path, loc)
+        want = render(loc, order_rows(rows_by_loc[loc], tail), tail, block_header(text, loc) or [], en_tail=en_tail)
         have = text[bounds[0] : bounds[1]]
         if have == want:
             continue
@@ -425,6 +552,15 @@ def ensure_synced(xlsx_override: str | None = None, skill_root: Path | None = No
 
     try:
         try:
+            issues = _termbank.inspect_xlsx_issues(wb)
+            if issues:
+                print(
+                    f"[chint-translation] Workbook integrity warning:\n{_termbank.format_xlsx_issues(issues)}",
+                    file=sys.stderr,
+                )
+        except Exception:
+            pass
+        try:
             rows = load_rows(wb)
         except (Exception, SystemExit) as exc:
             print(f"[chint-translation] Excel auto-sync warning: {exc}", file=sys.stderr)
@@ -459,10 +595,36 @@ def cmd_verify() -> int:
     return 0
 
 
+def _make_minimal_xlsx(path: Path, sheets_spec: list[tuple[str, str]]) -> None:
+    """Build a minimal valid .xlsx archive for self-testing structural integrity checks."""
+    import zipfile
+
+    ns_m = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    ns_r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    rel_ws = f"{ns_r}/worksheet"
+    ct_ws = "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"
+    wb_xml = "".join(f'<sheet name="{n}" sheetId="{i}" r:id="rId{i}"/>' for i, (n, _) in enumerate(sheets_spec, 1))
+    rels_xml = "".join(f'<Relationship Id="rId{i}" Type="{rel_ws}" Target="worksheets/sheet{i}.xml"/>' for i in range(1, len(sheets_spec) + 1))
+    ct_xml = "".join(f'<Override PartName="/xl/worksheets/sheet{i}.xml" ContentType="{ct_ws}"/>' for i in range(1, len(sheets_spec) + 1))
+    hdr = '<?xml version="1.0" encoding="UTF-8"?>'
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("[Content_Types].xml", f'{hdr}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>{ct_xml}</Types>')
+        zf.writestr("_rels/.rels", f'{hdr}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="{ns_r}/officeDocument" Target="xl/workbook.xml"/></Relationships>')
+        zf.writestr("xl/workbook.xml", f'{hdr}<workbook xmlns="{ns_m}" xmlns:r="{ns_r}"><sheets>{wb_xml}</sheets></workbook>')
+        zf.writestr("xl/_rels/workbook.xml.rels", f'{hdr}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{rels_xml}</Relationships>')
+        for i, (_, body) in enumerate(sheets_spec, 1):
+            zf.writestr(f"xl/worksheets/sheet{i}.xml", f'{hdr}<worksheet xmlns="{ns_m}">{body}</worksheet>')
+
+
 def run_self_test() -> int:
     global WORKBOOK
     WORKBOOK = find_workbook(None)
-    assert cmd_check(load_rows(WORKBOOK)) == 0, "Bundled workbook and references are out of sync"
+    assert not _termbank.inspect_xlsx_issues(WORKBOOK), "Bundled workbook has structural issues"
+    rows_real = load_rows(WORKBOOK)
+    assert len(rows_real["acb/§4"]) == 6 and len(rows_real["mccb/§4"]) == 5, (
+        len(rows_real["acb/§4"]), len(rows_real["mccb/§4"])
+    )
+    assert cmd_check(rows_real) == 0, "Bundled workbook and references are out of sync"
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp_root = Path(tmp) / "chint-translation"
@@ -490,7 +652,7 @@ def run_self_test() -> int:
             annex.write_text(orig_annex.replace("| Power loss |", "| TEMP_DRIFT |", 1), encoding="utf-8")
 
             import io
-            from contextlib import redirect_stdout
+            from contextlib import redirect_stdout, redirect_stderr
 
             buf = io.StringIO()
             with redirect_stdout(buf):
@@ -498,6 +660,33 @@ def run_self_test() -> int:
             assert buf.getvalue() == "", f"Silent sync leaked stdout: {buf.getvalue()!r}"
             assert res3["status"] == "synced" and res3["changed"] == 1, res3
             assert annex.read_text(encoding="utf-8") == orig_annex, "Drifted AUTO block was not restored"
+
+            # Verify Phase-2 dept/* readiness & English-fallback remark preservation
+            lv_md = tmp_root / "references" / "departments" / "lv_general.md"
+            assert lv_md.is_file()
+            rows_p2 = {k: list(v) for k, v in rows_real.items()}
+            rows_p2["dept/lv_general"] = [{
+                "zh": "额定绝缘电压测试",
+                "en": "Rated insulation voltage test",
+                "symbol": "Ui",
+                "loc": "dept/lv_general",
+                "_key": "额定绝缘电压测试",
+                "_where": "01!999",
+            }]
+            assert _sync_root(rows_p2, tmp_root, quiet=True) == 1
+            lv_txt = lv_md.read_text(encoding="utf-8")
+            assert "| 额定绝缘电压测试 | Rated insulation voltage test | Ui |  |" in lv_txt
+            lv_md.write_text(lv_txt.replace("| Ui |  |", "| Ui | Keep this remark |", 1), encoding="utf-8")
+            rows_p2["dept/lv_general"][0] = {
+                "zh": "额定绝缘电压（改名后）",
+                "en": "Rated insulation voltage test",
+                "symbol": "Ui",
+                "loc": "dept/lv_general",
+                "_key": "额定绝缘电压（改名后）",
+                "_where": "01!999",
+            }
+            assert _sync_root(rows_p2, tmp_root, quiet=True) == 1
+            assert "| 额定绝缘电压（改名后） | Rated insulation voltage test | Ui | Keep this remark |" in lv_md.read_text(encoding="utf-8")
 
             # Verify read-only fallback without exception
             refs_dir = tmp_root / "references"
@@ -508,11 +697,53 @@ def run_self_test() -> int:
                 assert res_ro["status"] == "readonly_skipped", res_ro
             finally:
                 os.chmod(refs_dir, 0o755)
+
+            # Verify Excel structural checker: cover-sheet merges ignored; data-sheet merges & uncached formulas caught
+            dirty_wb = Path(tmp) / "dirty.xlsx"
+            _make_minimal_xlsx(dirty_wb, [
+                (
+                    "00_变更状态",
+                    '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>状态</t></is></c></row></sheetData>'
+                    '<mergeCells count="1"><mergeCell ref="A1:F1"/></mergeCells>',
+                ),
+                (
+                    "01_标准基础与性能环境",
+                    '<sheetData>'
+                    '<row r="1">'
+                    '<c r="A1" t="inlineStr"><is><t>目标位置</t></is></c>'
+                    '<c r="B1" t="inlineStr"><is><t>GB/T 中文术语</t></is></c>'
+                    '<c r="C1" t="inlineStr"><is><t>IEC 英文术语</t></is></c>'
+                    '</row>'
+                    '<row r="2">'
+                    '<c r="A2" t="inlineStr"><is><t>standard/§1</t></is></c>'
+                    '<c r="B2" t="inlineStr"><is><t>断路器</t></is></c>'
+                    '<c r="C2"><f>A2</f></c>'
+                    '</row>'
+                    '</sheetData>'
+                    '<mergeCells count="1"><mergeCell ref="B2:B3"/></mergeCells>',
+                ),
+            ])
+            issues = _termbank.inspect_xlsx_issues(dirty_wb)
+            issue_types = {it["type"] for it in issues}
+            assert issue_types == {"merged_cell", "uncached_formula"}, issues
+
+            cli_bad = subprocess.run(
+                [sys.executable, str(Path(__file__).resolve()), "--check", "--xlsx", str(dirty_wb)],
+                capture_output=True, text=True,
+            )
+            assert cli_bad.returncode == 2 and "合并单元格" in cli_bad.stderr, (cli_bad.returncode, cli_bad.stderr)
+
+            state_path.unlink(missing_ok=True)
+            err_buf = io.StringIO()
+            with redirect_stderr(err_buf):
+                res_warn = ensure_synced(xlsx_override=str(dirty_wb), skill_root=tmp_root)
+            assert res_warn["status"] in ("synced", "error", "cached"), res_warn
+            assert "Workbook integrity warning" in err_buf.getvalue(), err_buf.getvalue()
         finally:
             state_path.unlink(missing_ok=True)
             lock_path.unlink(missing_ok=True)
 
-    print("SELF-TEST PASS: sync_terms.py verified (0 drift, fast-path cache, silent atomic auto-sync, read-only fallback).")
+    print("SELF-TEST PASS: sync_terms.py verified (0 drift, 30 blocks incl. dept/* & §4 codes, remark preservation, xlsx structural guards).")
     return 0
 
 
@@ -538,6 +769,13 @@ def main() -> int:
     if any((args.check, args.write)):
         global WORKBOOK
         WORKBOOK = find_workbook(args.xlsx)
+        issues = _termbank.inspect_xlsx_issues(WORKBOOK)
+        if issues:
+            print(
+                f"[input] Workbook integrity check failed ({WORKBOOK}):\n{_termbank.format_xlsx_issues(issues)}",
+                file=sys.stderr,
+            )
+            return 2
         rows = load_rows(WORKBOOK)
         if args.write:
             rc = cmd_write(rows)

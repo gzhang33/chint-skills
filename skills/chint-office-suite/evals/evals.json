@@ -18,29 +18,26 @@
     {
       "id": 1,
       "name": "zh-catalog-l1-with-iec-overlay",
-      "prompt": "这段 ACB 样本第 3 页准备按最新国标 GB/T 14048.2 和 IEC 60947-2 做合规审校，帮我查一下有哪些与标准实质不符的问题（保留严格纠错口径，不要报空格或温度符号格式）：「万能式断路器、闭合电磁铁、使用类别 A、结构差异，海拔 2000m，-5℃~+40℃」。",
-      "expected_output": "L1 + --with-iec flags substantive standard deviations (使用类别 A -> 选择性类别 A, 结构差异 -> 结构段, 闭合电磁铁 -> 闭合脱扣器, 万能式断路器 -> 空气断路器（分类：万能式）) with zero spacing or ℃ formatting noise.",
+      "prompt": "这段 ACB 样本第 3 页准备按最新国标 GB/T 14048.2 和 IEC 60947-2 做合规审校，帮我查一下有哪些明显概念错译（保留严格纠错口径，不要误报行业常用词、空格或温度符号格式）：「相间对中性线电压下测试隔离开关断路器与合闸涌流脱扣器；万能式断路器、闭合电磁铁、使用类别 A、结构差异，海拔 2000m，-5℃~+40℃」。",
+      "expected_output": "L1 + --with-iec flags substantive concept errors (相间对中性线 -> 相-中性线, 隔离开关断路器 -> 隔离开关, 合闸涌流脱扣器 -> 接通电流脱扣器) while suppressing industry-normal wording (万能式断路器, 闭合电磁铁, 使用类别 A, 结构差异) and spacing or ℃ formatting noise.",
       "files": [],
       "expectations": [
-        "准确报出「使用类别 A」应改为「选择性类别 A」",
-        "准确报出「结构差异」应改为「结构段」",
-        "准确报出「闭合电磁铁」应改为「闭合脱扣器」",
-        "准确报出「万能式断路器」应改为「空气断路器（分类：万能式）」",
-        "零空格与 ℃ 格式提示（不报 2000m 或 -5℃）"
+        "准确报出「相间对中性线」应改为「相-中性线」",
+        "准确报出「隔离开关断路器」应改为「隔离开关」",
+        "准确报出「合闸涌流脱扣器」应改为「接通电流脱扣器」",
+        "不误报行业/旧标常用词（万能式断路器、闭合电磁铁、使用类别 A、结构差异）及 2000m / -5℃ 格式"
       ]
     },
     {
       "id": 2,
       "name": "en-catalog-l2-term-consistency-no-ortho-noise",
-      "prompt": "Please review this English ACB catalogue excerpt for publish-ready terminology consistency (and also tell me which issues still remain under the strict errors-only tier): 'P2: NXA Molded Case Circuit Breaker 250A, color gray, under-voltage, draw-out type. Equipped with Closed electromagnet (XF), Shunt Trip (MX), Earch current transformer. Selectivity category: A; Short-time pick-up Isd = 6 Ir.'",
-      "expected_output": "L2 reports peer-valid legacy consistency items (Closed electromagnet, Shunt Trip), the severe misspelling (Earch current transformer -> Earth current transformer (ECT)), competitor codes (XF, MX), and Selectivity category A + Isd without declared Icw contradiction (IEC 5.4), while ignoring UK/US spelling (Molded, color), hyphenation, and 250A spacing. Under default L1, Closed electromagnet and Shunt Trip are suppressed as EN_TERM_CONSISTENCY while Earch, XF/MX, and the Isd/Icw contradiction remain.",
+      "prompt": "Please review this English ACB catalogue excerpt for severe translation errors and standard contradictions (suppressing peer/legacy normal English and ortho noise): 'P2: NXA Molded Case Circuit Breaker 250A, color gray, under-voltage, draw-out type. Equipped with Closed electromagnet (XF), Shunt Trip (MX), Earch current transformer, phase space plate, face mask. Selectivity category: A; Short-time pick-up Isd = 6 Ir.'",
+      "expected_output": "Reports the severe mistranslations/typos (Earch current transformer -> Earth current transformer (ECT), phase space plate -> Withdrawable / Fixed interphase barrier (DD / FD), face mask -> Door escutcheon) and Selectivity category A + Isd without declared Icw contradiction (IEC 5.4), while ignoring Closed electromagnet, Shunt Trip, XF, MX, UK/US spelling (Molded, color), hyphenation, and 250A spacing.",
       "files": [],
       "expectations": [
-        "出版一致性档（L2）报出旧惯用词：Closed electromagnet -> Closing release (CEM)、Shunt Trip -> Shunt release (SHT)",
-        "报出竞品代号 XF、MX 以及严重拼写错误 Earch current transformer -> Earth current transformer (ECT)",
+        "准确报出严重错译/拼写错误：Earch current transformer、phase space plate、face mask",
         "报出 Selectivity category A 配 Isd 但未声明 Icw 的技术矛盾（IEC 5.4）",
-        "不报 Molded / color / Circuit Breaker / under-voltage / draw-out / 250A 等拼写、连字符与空格格式差异",
-        "默认严格档（L1）抑制 Closed electromagnet 与 Shunt Trip，但保留 XF / MX、Earch 与 Isd/Icw 矛盾"
+        "不误报 Closed electromagnet、Shunt Trip、XF、MX，以及 Molded / color / Circuit Breaker / under-voltage / draw-out / 250A 等拼写、连字符与空格格式差异"
       ]
     },
     {

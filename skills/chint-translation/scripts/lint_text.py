@@ -55,8 +55,6 @@ _ICS_PAT = re.compile(r"\bIcs\b[^;\n]{0,20}?(?:=|:|\s)\s*(\d+(?:\.\d+)?)\s*(k?A)
 _UI_PAT = re.compile(r"\bUi\b[^;\n]{0,20}?(?:=|:|\s)\s*(\d+(?:\.\d+)?)\s*(k?V)\b", re.IGNORECASE)
 _UE_PAT = re.compile(r"\bUe\b[^;\n]{0,20}?(?:=|:|\s)\s*(\d+(?:\.\d+)?)\s*(k?V)\b", re.IGNORECASE)
 
-_PF_CONTEXT_RE = re.compile(r"(?i)power\s+factor|\bcos\s*[φϕ]?|功率因数")
-_TORQUE_MN_RE = re.compile(r"MN\s*[·.\*]?\s*m\b")
 _PPE_MASK_RE = re.compile(r"(?i)\b(?:arc[- ]?flash|ppe|protective|respirator|safety)\b")
 _CAT_A_RE = re.compile(
     r"(?:Selectivity[ \t]+category[ \t]*[:：]?[ \t]*A\b|\bCategory[ \t]+A\b|选择性类别[ \t]*[:：]?[ \t]*A\b)(?![ \t]*[/、,])",
@@ -95,17 +93,16 @@ def _compile_en_pattern(token: str) -> str:
     return rf"\b{re.escape(token)}\b"
 
 
-def _compile_competitor_pattern(token: str) -> str:
-    if token.startswith("(") and token.endswith(")"):
-        return re.escape(token)
-    if " " in token:
-        esc = re.escape(token).replace(r"\ ", r"\s+")
-        return rf"\b{esc}\b"
-    return rf"(?<![A-Za-z0-9\-]){re.escape(token)}(?![A-Za-z0-9\-])"
+_AUTO_BUCKET_MAP: dict[str, int] = {
+    "blacklist/common": 1,
+    "blacklist/zh": 3,
+    "blacklist/acb": 4,
+    "blacklist/mccb": 5,
+}
 
 
 def load_rules_from_blacklist(md_path: Path | None = None) -> dict[str, list[tuple[str, str]]]:
-    """Parse substantive blacklists, competitor codes, and ZH redlines from audit_blacklist.md."""
+    """Parse substantive blacklists and ZH concept redlines from audit_blacklist.md."""
     path = md_path or BLACKLIST_FILE
     if not path.is_file():
         raise FileNotFoundError(f"Blacklist SSOT not found: {path}")
@@ -114,34 +111,25 @@ def load_rules_from_blacklist(md_path: Path | None = None) -> dict[str, list[tup
         "BLACKLIST_COMMON": [],
         "BLACKLIST_ACB": [],
         "BLACKLIST_MCCB": [],
-        "COMPETITOR_RULES_COMMON": [],
-        "COMPETITOR_RULES_ACB": [],
         "STD_CONCEPT_ZH": [],
-        "STD_STATUTORY_ZH": [],
     }
-    for h2, _, cells in _common.iter_md_table_rows(path.read_text(encoding="utf-8")):
+    for h2, auto_loc, _, cells in _common.iter_md_table_rows_with_auto(path.read_text(encoding="utf-8")):
         if len(cells) < 3:
             continue
-        m = _H2_NUM_RE.match(h2)
-        section_num = int(m.group(1)) if m else 0
+        section_num = _AUTO_BUCKET_MAP.get(auto_loc, 0)
+        if section_num == 0:
+            m = _H2_NUM_RE.match(h2)
+            section_num = int(m.group(1)) if m else 0
         if section_num == 1:
             fix = _common.clean_md_latex(cells[2])
             for tok in _extract_backtick_tokens(cells[0]):
                 rules["BLACKLIST_COMMON"].append((_compile_en_pattern(tok), fix))
-        elif section_num == 2:
-            scope = _common.clean_md_latex(cells[0]).lower()
-            fix = _common.clean_md_latex(cells[2])
-            bucket = "COMPETITOR_RULES_ACB" if scope == "acb" else "COMPETITOR_RULES_COMMON"
-            for tok in _extract_backtick_tokens(cells[1]):
-                rules[bucket].append((_compile_competitor_pattern(tok), fix))
         elif section_num == 3:
             rtype = _common.clean_md_latex(cells[0])
-            fix = _common.clean_md_latex(cells[2])
-            for pat in _extract_backtick_tokens(cells[1], is_regex=True):
-                if rtype == "STD_CONCEPT_ERROR":
+            if rtype == "STD_CONCEPT_ERROR":
+                fix = _common.clean_md_latex(cells[2])
+                for pat in _extract_backtick_tokens(cells[1], is_regex=True):
                     rules["STD_CONCEPT_ZH"].append((pat, fix))
-                elif rtype == "GB_STATUTORY_ZH":
-                    rules["STD_STATUTORY_ZH"].append((pat, fix))
         elif section_num == 4:
             fix = _common.clean_md_latex(cells[2])
             for tok in _extract_backtick_tokens(cells[0]):
@@ -160,11 +148,9 @@ def load_units(source: str) -> dict:
 
 HIGH_CATS = {
     "BLACKLIST_CHINGLISH_UL",
-    "COMPETITOR_CODE",
     "TECH_CONTRADICTION",
     "OBSOLETE_CLAUSE_ED5",
     "STD_CONCEPT_ERROR",
-    "GB_STATUTORY_ZH",
     "UNRESOLVED_SLOT",
     "PARAM_HARD_ERROR",
     "UNIT_CONVENTION",
@@ -305,17 +291,10 @@ def scan_units(
                 seen_bl_pats.add(pat)
                 bl_compiled.append((re.compile(pat, re.IGNORECASE), fix))
 
-        raw_comp = list(active_rules["COMPETITOR_RULES_COMMON"])
-        if dept in {"acb", "all"}:
-            raw_comp.extend(active_rules["COMPETITOR_RULES_ACB"])
-        comp_compiled = [(re.compile(c_pat), c_fix) for c_pat, c_fix in raw_comp]
         zh_concept_compiled: list[tuple[re.Pattern[str], str]] = []
-        zh_statutory_compiled: list[tuple[re.Pattern[str], str]] = []
     else:
         bl_compiled = []
-        comp_compiled = []
         zh_concept_compiled = [(re.compile(pat), fix) for pat, fix in active_rules["STD_CONCEPT_ZH"]]
-        zh_statutory_compiled = [(re.compile(pat), fix) for pat, fix in active_rules["STD_STATUTORY_ZH"]]
 
     blocks: dict[str, list[tuple[str, str]]] = {}
     small_units = len(units) <= 40
@@ -337,15 +316,6 @@ def scan_units(
                         continue
                     add(loc, "BLACKLIST_CHINGLISH_UL", m.group(0), fix, line)
 
-            for comp_re, c_fix in comp_compiled:
-                for m in comp_re.finditer(line):
-                    tok = m.group(0)
-                    if "(PF)" in tok.upper() and _PF_CONTEXT_RE.search(line):
-                        continue
-                    if tok == "MN" and _TORQUE_MN_RE.search(line[max(0, m.start()) : min(len(line), m.end() + 6)]):
-                        continue
-                    add(loc, "COMPETITOR_CODE", tok, c_fix, line)
-
             for m in ED5_CLAUSE_RE.finditer(line):
                 window = line[max(0, m.start() - 80) : min(len(line), m.end() + 40)]
                 if not any(tag in window for tag in ED5_GUARD_TAGS):
@@ -354,9 +324,6 @@ def scan_units(
             for pat_re, fix in zh_concept_compiled:
                 for m in pat_re.finditer(line):
                     add(loc, "STD_CONCEPT_ERROR", m.group(0), fix, line)
-            for pat_re, fix in zh_statutory_compiled:
-                for m in pat_re.finditer(line):
-                    add(loc, "GB_STATUTORY_ZH", m.group(0), fix, line)
 
         _scan_param_hard_errors(loc, line, add)
 
@@ -438,32 +405,39 @@ def _group_lint_findings(findings: list[dict]) -> list[dict]:
 
 def run_self_test() -> int:
     rules = load_rules_from_blacklist()
-    assert all(len(v) > 0 for v in rules.values()), {k: len(v) for k, v in rules.items()}
+    for bucket in ("BLACKLIST_COMMON", "BLACKLIST_ACB", "BLACKLIST_MCCB", "STD_CONCEPT_ZH"):
+        assert len(rules[bucket]) > 0, (bucket, len(rules[bucket]))
+    for removed_bucket in ("COMPETITOR_RULES_COMMON", "COMPETITOR_RULES_ACB", "STD_STATUTORY_ZH"):
+        assert removed_bucket not in rules, (removed_bucket, rules)
 
-    mccb_dirty = [("P1:L1", "NXM-250S Plastic case breaker (IEC 60947-2, Cl. 4.3.5). Shunt Trip (MX). Type F, 380/400/415V.")]
+    mccb_dirty = [("P1:L1", "NXM-250S Plastic case breaker (IEC 60947-2, Cl. 4.3.5). Type F, 380/400/415V.")]
     mccb_res = scan_units(mccb_dirty, "mccb", "en", rules)
     mccb_hits = {f["category"] for f in mccb_res}
-    assert {"BLACKLIST_CHINGLISH_UL", "COMPETITOR_CODE", "OBSOLETE_CLAUSE_ED5", "TECH_CONTRADICTION"} <= mccb_hits, mccb_hits
+    assert {"BLACKLIST_CHINGLISH_UL", "OBSOLETE_CLAUSE_ED5", "TECH_CONTRADICTION"} <= mccb_hits, mccb_hits
 
-    acb_dirty = [("P2:L1", "Closed electromagnet (XF), Earch current transformer, Closing Preparation Contact (PF), hole opener.")]
+    acb_dirty = [("P2:L1", "Earch current transformer, Statu door interlock, phase space plate, face mask, closed capacity, rated heating current.")]
     acb_res = scan_units(acb_dirty, "acb", "en", rules)
-    assert any(f["match"] == "Closed electromagnet" for f in acb_res), acb_res
-    assert any(f["match"] == "XF" for f in acb_res), acb_res
+    for must_hit in ("Earch current transformer", "Statu door interlock", "phase space plate", "face mask", "closed capacity", "rated heating current"):
+        assert any(f["match"] == must_hit for f in acb_res), (must_hit, acb_res)
+    assert all("SHT" not in f["fix"] and "UVT" not in f["fix"] and "CEM" not in f["fix"] for f in acb_res), acb_res
 
     slot_res = scan_units([("P2:L3", "Supply voltage {{Uc: V}}.")], "acb", "en", rules)
     assert len(slot_res) == 1 and slot_res[0]["category"] == "UNRESOLVED_SLOT", slot_res
 
-    zh_dirty = [("P3:L1", "抽出式断路器（使用类别 A）与塑壳断路器、万能式断路器在 400V 下测量功率损耗与结构差异，含合闸涌流脱扣器与闭合电磁铁。")]
+    zh_dirty = [("P3:L1", "相间对中性线电压下测试隔离开关断路器及合闸涌流脱扣器。")]
     zh_res = scan_units(zh_dirty, "acb", "zh", rules)
-    assert {"STD_CONCEPT_ERROR", "GB_STATUTORY_ZH"} <= {f["category"] for f in zh_res}, zh_res
-    assert any(f["match"] == "闭合电磁铁" for f in zh_res), zh_res
+    assert {f["category"] for f in zh_res} == {"STD_CONCEPT_ERROR"}, zh_res
+    assert {f["match"] for f in zh_res} >= {"相间对中性线", "隔离开关断路器", "合闸涌流脱扣器"}, zh_res
 
     ac22_ok = scan_units([("P3:L2", "CBI 按使用类别 AC-22 与使用类别AC-22 额定电流使用。")], "all", "zh", rules)
     assert len(ac22_ok) == 0, ac22_ok
-    use_cat_a = scan_units([("P3:L3", "选择错写为使用类别 A。")], "all", "zh", rules)
-    assert len(use_cat_a) == 1 and use_cat_a[0]["category"] == "STD_CONCEPT_ERROR", use_cat_a
-    rcd_res = scan_units([("P3:L4", "提供漏电保护与漏电互感器。")], "all", "zh", rules)
-    assert any("剩余电流保护" in f["fix"] for f in rcd_res) and any("电流传感器" in f["fix"] for f in rcd_res), rcd_res
+    zh_removed_ok = scan_units(
+        [("P3:L4", "抽出式断路器、万能式断路器、塑壳断路器、闭合电磁铁、功率损耗、分离位置、Inm、漏电保护、漏电互感器、结构差异、使用类别 A。")],
+        "all",
+        "zh",
+        rules,
+    )
+    assert len(zh_removed_ok) == 0, zh_removed_ok
 
     contra_en = [("P7:L1", "Selectivity category: A"), ("P7:L2", "Short-time delay tsd = 0.4 s")]
     contra_zh = [("P8:L1", "选择性类别：A，短时动作电流 Isd = 6 Ir")]
@@ -481,10 +455,11 @@ def run_self_test() -> int:
     assert not any(f["category"] == "TECH_CONTRADICTION" for f in scan_units(multi_model_page, "mccb", "en", rules))
     assert not any(f["category"] == "TECH_CONTRADICTION" for f in scan_units(cat_a_with_icw, "mccb", "en", rules))
 
-    # Symbol/typography rules removed + advisory terms pass cleanly (0 findings)
     clean_en = [
         ("P4:L1", "Molded case circuit breaker 250A, color gray, under-voltage, draw-out, ENERGISED, 20000 times, 100% Icu, Icu 36 kA RMS."),
         ("P4:L2", "Ambient -5 °C to +40 °C, shunt trip optional. See Ordering instructions. Cabinet drawer. PPE arc-flash face mask. Torque 10 MN·m."),
+        ("P4:L3", "Shunt opening release, LVPCB, motor circuit protector, ELCB, closing magnet, no tolerance specified, irrelevant to, MX, XF."),
+        ("P4:L4", "Closed electromagnet, close electromagnet, interphased, refuses to open, hole opener, drawer type, wrong action, insert installation."),
     ]
     assert len(scan_units(clean_en, "all", "en", rules)) == 0, scan_units(clean_en, "all", "en", rules)
     clean_zh = [("P5:L1", "GB/T 14048.2—2020 Cl. 2.5 抽屉式断路器 400V -5 °C ~ +40 °C。")]
@@ -516,12 +491,24 @@ def run_self_test() -> int:
     p_hits = [f for f in scan_units(bad_params, "acb", "en", rules) if f["category"] == "PARAM_HARD_ERROR"]
     assert len(p_hits) == 5, p_hits
 
-    rep_units = [(f"P{i}:L1", "闭合电磁铁与功率损耗。") for i in range(1, 121)]
+    rep_units = [(f"P{i}:L1", "合闸涌流脱扣器与隔离开关断路器。") for i in range(1, 121)]
     rep_clean = strip_internal_fields(scan_units(rep_units, "acb", "zh", rules))
-    rep_groups = _group_lint_findings([f for f in rep_clean if f["match"] == "闭合电磁铁"])
+    rep_groups = _group_lint_findings([f for f in rep_clean if f["match"] == "合闸涌流脱扣器"])
     assert len(rep_groups) == 1 and rep_groups[0]["count"] == 120 and len(rep_groups[0]["sample_locations"]) == 5, rep_groups
 
-    print("SELF-TEST PASS: data-driven lint_text.py verified (audit_blacklist SSOT, 0 symbol false positives, Ed. 5 guard fixed, Tier-1 param hard errors, grouped summary).")
+    # Verify AUTO:BEGIN marker binding survives heading renumbering
+    import tempfile
+
+    renumbered = re.sub(r"^## (\d+)\.", lambda m: f"## {int(m.group(1)) + 10}.", BLACKLIST_FILE.read_text(encoding="utf-8"), flags=re.MULTILINE)
+    with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as tf:
+        tf.write(renumbered)
+        tmp_bl = Path(tf.name)
+    try:
+        assert load_rules_from_blacklist(tmp_bl) == rules, "AUTO marker binding failed after heading renumber"
+    finally:
+        tmp_bl.unlink(missing_ok=True)
+
+    print("SELF-TEST PASS: data-driven lint_text.py verified (audit_blacklist SSOT, AUTO marker binding, 0 symbol false positives, Ed. 5 guard fixed, Tier-1 param hard errors, grouped summary).")
     return 0
 
 

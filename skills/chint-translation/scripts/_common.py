@@ -115,13 +115,29 @@ def split_md_row(line: str) -> list[str]:
     return cells
 
 
-def iter_md_table_rows(text: str) -> Iterator[tuple[str, list[str], list[str]]]:
-    """Yield (h2_heading, raw_headers, raw_cells) for every data row in Markdown pipe tables."""
+_AUTO_BEGIN_RE = re.compile(r"^<!--\s*AUTO:BEGIN\s+(\S+)\s*-->$")
+_AUTO_END_RE = re.compile(r"^<!--\s*AUTO:END\s+(\S+)\s*-->$")
+
+
+def iter_md_table_rows_with_auto(text: str) -> Iterator[tuple[str, str, list[str], list[str]]]:
+    """Yield (h2_heading, auto_loc, raw_headers, raw_cells) for every Markdown pipe-table row."""
     h2 = ""
+    auto_loc = ""
     headers: list[str] | None = None
     saw_sep = False
     for raw_line in text.splitlines():
         s = raw_line.strip()
+        m_begin = _AUTO_BEGIN_RE.match(s)
+        if m_begin:
+            auto_loc = m_begin.group(1)
+            headers = None
+            saw_sep = False
+            continue
+        if _AUTO_END_RE.match(s):
+            auto_loc = ""
+            headers = None
+            saw_sep = False
+            continue
         if s.startswith("## "):
             h2 = s
             headers = None
@@ -146,6 +162,12 @@ def iter_md_table_rows(text: str) -> Iterator[tuple[str, list[str], list[str]]]:
             continue
         if not saw_sep:
             continue
+        yield h2, auto_loc, headers, cells
+
+
+def iter_md_table_rows(text: str) -> Iterator[tuple[str, list[str], list[str]]]:
+    """Yield (h2_heading, raw_headers, raw_cells) for every data row in Markdown pipe tables."""
+    for h2, _, headers, cells in iter_md_table_rows_with_auto(text):
         yield h2, headers, cells
 
 
@@ -235,15 +257,38 @@ def _run_module_fn(mod_name: str, script_path: Path, fn_name: str) -> None:
         getattr(mod, fn_name)()
 
 
-def _read_feishu_config_dict() -> dict:
-    cfg_file = Path.home() / ".config" / "chint-translation" / "feishu.json"
-    if not cfg_file.is_file():
-        return {}
-    try:
-        data = json.loads(cfg_file.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
+DEFAULT_FEISHU_CONFIG = Path.home() / ".config" / "chint-translation" / "feishu.json"
+
+
+def load_feishu_config(
+    cfg_path: Path | None = None,
+    *,
+    cli_webhook: str | None = None,
+) -> tuple[dict[str, str], str]:
+    """Load Feishu webhook config from JSON file, env vars, and optional CLI override."""
+    cfg: dict[str, str] = {}
+    src = "none"
+    path = (cfg_path or DEFAULT_FEISHU_CONFIG).expanduser()
+    if path.is_file():
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                for k in ("pr_webhook_url", "pr_webhook_secret"):
+                    if raw.get(k):
+                        cfg[k] = str(raw[k]).strip()
+                if cfg.get("pr_webhook_url"):
+                    src = "file"
+        except (OSError, ValueError):
+            pass
+    for k, env_k in (("pr_webhook_url", "CHINT_FEISHU_PR_WEBHOOK"), ("pr_webhook_secret", "CHINT_FEISHU_PR_WEBHOOK_SECRET")):
+        if os.environ.get(env_k):
+            cfg[k] = os.environ[env_k].strip()
+            if k == "pr_webhook_url":
+                src = "env"
+    if cli_webhook:
+        cfg["pr_webhook_url"] = cli_webhook.strip()
+        src = "cli"
+    return cfg, src
 
 
 def resolve_workbook(
@@ -282,12 +327,6 @@ def load_extract_units(source: str) -> dict:
     return {"source": source, "total": len(lines), "scanned": len(lines), "low_text_pages": [], "units": units}
 
 
-def _has_feishu_webhook_config() -> bool:
-    if os.environ.get("CHINT_FEISHU_PR_WEBHOOK", "").strip():
-        return True
-    return bool(str(_read_feishu_config_dict().get("pr_webhook_url", "")).strip())
-
-
 def maybe_auto_sync_terms(skill_root: Path) -> None:
     """Fast-path cache check; trigger non-blocking Webhook PR & local Excel->MD sync when stale."""
     if os.environ.get("CHINT_NO_AUTO_SYNC") == "1":
@@ -302,7 +341,7 @@ def maybe_auto_sync_terms(skill_root: Path) -> None:
     key = hashlib.sha256(str(root).encode("utf-8")).hexdigest()[:16]
     wb_sig = file_sig(wb)
 
-    if os.environ.get("CHINT_NO_FEISHU_SYNC") != "1" and _has_feishu_webhook_config():
+    if os.environ.get("CHINT_NO_FEISHU_SYNC") != "1" and bool(load_feishu_config()[0].get("pr_webhook_url")):
         f_state = cdir / f"feishu-state-{key}.json"
         f_cached: dict = {}
         try:

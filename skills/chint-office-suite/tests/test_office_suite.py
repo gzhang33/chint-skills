@@ -451,7 +451,11 @@ def test_audit_catalog() -> int:
     assert any(f["category"] == "TECH_HARD_ERROR" for f in cat_a_no_icw), cat_a_no_icw
     assert not any(f["category"] == "TECH_HARD_ERROR" for f in cat_a_with_icw), cat_a_with_icw
 
-    relaxed_en = [("P11:L1", "closing magnet, shunt opening release, LVPCB, ELCB, motor circuit protector, refuses to open, hole opener, interphased, irrelevant to.")]
+    hard_en = [("P10:L3", "Closed capacity, Rated heating current, Statu door interlock.")]
+    res_hard_en = ac.scan_units(hard_en, profile="L1", mode="en", dept="acb", ssot=ssot_solo)
+    assert {f["match"].lower() for f in res_hard_en} == {"closed capacity", "rated heating current", "statu door interlock"}, res_hard_en
+
+    relaxed_en = [("P11:L1", "closing magnet, shunt opening release, LVPCB, ELCB, motor circuit protector, refuses to open, hole opener, interphased, irrelevant to, drawer type, wrong action, insert installation.")]
     for prof in ("L1", "L2", "L3"):
         assert not ac.scan_units(relaxed_en, profile=prof, mode="en", with_iec=True, dept="all", ssot=ssot_solo, subject="electrical")
 

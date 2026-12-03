@@ -47,6 +47,41 @@ def gate_1_self_tests() -> None:
         assert res.returncode == 0, f"{sp.name} --self-test failed:\n{res.stdout}\n{res.stderr}"
     sync_res = subprocess.run([sys.executable, str(TRN_DIR / "scripts" / "sync_terms.py"), "--check"], capture_output=True, text=True)
     assert sync_res.returncode == 0, f"sync_terms.py --check failed:\n{sync_res.stdout}\n{sync_res.stderr}"
+
+    import openpyxl
+
+    trn_wb = TRN_DIR / "assets" / "翻译术语对照表.xlsx"
+    with zipfile.ZipFile(trn_wb, "r") as zf:
+        for zname in zf.namelist():
+            if zname.endswith((".xml", ".rels")):
+                raw_xml = zf.read(zname).decode("utf-8")
+                assert not re.search(r"xmlns:ns\d+", raw_xml), f"OOXML namespace mangling (xmlns:nsN) in {trn_wb.name}!{zname}"
+                for ign in re.findall(r'Ignorable="([^"]*)"', raw_xml):
+                    for pref in ign.split():
+                        assert f"xmlns:{pref}=" in raw_xml, f"Undeclared Ignorable prefix {pref!r} in {trn_wb.name}!{zname}"
+    oxl = openpyxl.load_workbook(str(trn_wb), read_only=True, data_only=True)
+    try:
+        dept_sheets = [
+            "04_框架断路器_ACB",
+            "05_塑壳断路器_MCCB",
+            "06_终端配电与漏电保护",
+            "07_隔离开关与双电源",
+            "08_接触器与电机控制",
+            "09_主令控制与继电器",
+            "10_电涌保护与熔断器",
+            "11_成套开关与母线",
+            "12_电能质量与无功补偿",
+        ]
+        expected_sheets = ["00_变更状态", "01_标准基础与性能环境", "02_脱扣器附件与安装", "03_翻译禁忌与防呆词库", *dept_sheets]
+        assert oxl.sheetnames == expected_sheets, oxl.sheetnames
+        core_total = sum(
+            sum(1 for r in oxl[sn].iter_rows(min_row=2, values_only=True) if any(r))
+            for sn in ["01_标准基础与性能环境", "02_脱扣器附件与安装", *dept_sheets]
+        )
+        s03 = sum(1 for r in oxl["03_翻译禁忌与防呆词库"].iter_rows(min_row=2, values_only=True) if any(r))
+        assert core_total >= 500 and s03 == 21, (core_total, s03)
+    finally:
+        oxl.close()
     py311_candidates = []
     if sys.version_info >= (3, 11):
         py311_candidates.append(sys.executable)
@@ -79,14 +114,14 @@ def gate_2_ssot_parity() -> None:
     rules = lint.load_rules_from_blacklist()
     for bucket in ("BLACKLIST_COMMON", "BLACKLIST_ACB", "BLACKLIST_MCCB", "STD_CONCEPT_ZH"):
         assert len(rules[bucket]) > 0, (bucket, len(rules[bucket]))
-    for empty_bucket in ("COMPETITOR_RULES_COMMON", "COMPETITOR_RULES_ACB", "STD_STATUTORY_ZH"):
-        assert len(rules[empty_bucket]) == 0, (empty_bucket, rules[empty_bucket])
+    for removed_bucket in ("COMPETITOR_RULES_COMMON", "COMPETITOR_RULES_ACB", "STD_STATUTORY_ZH"):
+        assert removed_bucket not in rules, (removed_bucket, rules)
     assert "60947-2:2024" not in lint.ED5_GUARD_TAGS and "60947-2:20" not in lint.ED5_GUARD_TAGS
 
     # chint-office-suite audit_catalog.py owns its standalone SSOT aligned 1:1 with chint-translation
     ssot_live, src, _ = cat.load_translation_ssot()
     assert src == "builtin-standalone", src
-    for bucket in ("BLACKLIST_COMMON", "BLACKLIST_ACB", "BLACKLIST_MCCB", "COMPETITOR_RULES_COMMON", "COMPETITOR_RULES_ACB", "STD_CONCEPT_ZH", "STD_STATUTORY_ZH"):
+    for bucket in ("BLACKLIST_COMMON", "BLACKLIST_ACB", "BLACKLIST_MCCB", "STD_CONCEPT_ZH"):
         assert len(ssot_live[bucket]) == len(rules[bucket]), (bucket, len(ssot_live[bucket]), len(rules[bucket]))
     assert "60947-2:2024" not in ssot_live["ED5_GUARD_TAGS"] and "60947-2:20" not in ssot_live["ED5_GUARD_TAGS"]
     sample_en = [("P1:L1", "Earch current transformer, phase space plate, Cl. 4.3.5.")]
@@ -215,8 +250,126 @@ def gate_4_glossary_contract() -> None:
 
     al_ok = gl.lookup_terms([("A1", "drawout")], acb_e, "en2zh")
     assert al_ok["match_count"] == 1 and al_ok["matches"][0]["target"] == "抽屉式断路器" and al_ok["matches"][0]["alias_forbidden"] is False, al_ok
-    al_bad = gl.lookup_terms([("A2", "drawer type")], acb_e, "en2zh")
-    assert al_bad["match_count"] == 1 and al_bad["matches"][0]["target"] == "抽屉式断路器" and al_bad["matches"][0]["alias_forbidden"] is True, al_bad
+    al_rel = gl.lookup_terms([("A2", "drawer type")], acb_e, "en2zh")
+    assert al_rel["match_count"] == 1 and al_rel["matches"][0]["target"] == "抽屉式断路器" and al_rel["matches"][0]["alias_forbidden"] is False, al_rel
+    al_off = gl.lookup_terms([("A3", "OFF position")], acb_e, "en2zh")
+    assert al_off["match_count"] == 1 and al_off["matches"][0]["target"] == "断路器断开位置", al_off
+    al_zh_ok = gl.lookup_terms([("A4", "抽出式断路器")], acb_e, "zh2en")
+    assert al_zh_ok["match_count"] == 1 and al_zh_ok["matches"][0]["alias_forbidden"] is False, al_zh_ok
+    al_new = gl.lookup_terms([("A5", "guide frame, rating plug")], acb_e, "en2zh")
+    assert {m["target"] for m in al_new["matches"]} == {"抽屉座", "额定电流模块"}, al_new
+
+    al_forb = gl.lookup_terms([("A5b", "drawer box, closed capacity")], acb_e, "en2zh")
+    forb_map = {m["matched_source"].lower(): m for m in al_forb["matches"]}
+    assert forb_map["drawer box"]["alias_forbidden"] is True and forb_map["closed capacity"]["alias_forbidden"] is True, forb_map
+    al_zh_forb = gl.lookup_terms([("A5c", "合闸涌流脱扣器")], acb_e, "zh2en")
+    assert al_zh_forb["match_count"] == 1 and al_zh_forb["matches"][0]["alias_forbidden"] is True, al_zh_forb
+    al_fixed = gl.lookup_terms([("A5d", "漏电互感器与 Inm")], acb_e, "zh2en")
+    fixed_map = {m["matched_source"]: m for m in al_fixed["matches"]}
+    assert fixed_map["漏电互感器"]["target"] == "Residual current transformer" and fixed_map["漏电互感器"]["alias_forbidden"] is False, fixed_map
+    assert fixed_map["Inm"]["target"] == "frame size" and fixed_map["Inm"]["alias_forbidden"] is False, fixed_map
+
+    # Round-2 v1.16 & senior PM audit invariants + full Excel coverage
+    r_v116 = gl.lookup_terms([("A6", "Integral Fuses, PE, LVPCB, shunt opening release, ON/OFF indication, door interlock, I2t, 灼热丝试验, 全分断时间")], acb_e, "en2zh")
+    v116_en = {m["matched_source"].lower(): m for m in r_v116["matches"]}
+    assert v116_en["integral fuses"]["target"] == "内装熔断器", v116_en
+    assert v116_en["pe"]["target"] == "保护接地端子", v116_en
+    assert v116_en["lvpcb"]["alias_forbidden"] is False, v116_en
+    assert v116_en["shunt opening release"]["alias_forbidden"] is False, v116_en
+    assert v116_en["on/off indication"]["target"] == "主触头位置指示", v116_en
+    assert v116_en["door interlock"]["target"] == "位置门联锁", v116_en
+    assert v116_en["i2t"]["target"] == "断路器的 I²t 特性", v116_en
+    r_v116_zh = gl.lookup_terms([("A7", "全分断时间，灼热丝试验，相数")], acb_e, "zh2en")
+    v116_zh = {m["matched_source"]: m for m in r_v116_zh["matches"]}
+    assert v116_zh["全分断时间"]["target"] == "breaking time", v116_zh
+    assert v116_zh["灼热丝试验"]["target"] == "glow-wire test", v116_zh
+    assert v116_zh["相数"]["alias_forbidden"] is False, v116_zh
+
+    tb = _load_mod("_termbank", TRN_DIR / "scripts" / "_termbank.py")
+    wb_path = TRN_DIR / "assets" / "翻译术语对照表.xlsx"
+    wb_rows, _ = tb.read_term_bank(wb_path)
+    manual_forb = [r for r in wb_rows if "[禁用]" in (r.get("中文别名", "") + r.get("英文别名", ""))]
+    assert not manual_forb, f"Sheets 01/02 must not contain manual [禁用]: {manual_forb[:3]}"
+    slash_rows = [
+        r for r in wb_rows
+        if r.get("GB/T 中文术语") != "额定工作制" and " / " in (r.get("GB/T 中文术语", "") + " " + r.get("IEC 英文术语", ""))
+    ]
+    assert not slash_rows, f"Multi-term slash rows remain unsplit: {slash_rows[:3]}"
+    assert not hasattr(tb, "read_chint_codes") and not hasattr(tb, "extract_chint_codes")
+    acb_md_txt = (TRN_DIR / "references" / "departments" / "acb.md").read_text(encoding="utf-8")
+    assert "<!-- AUTO:BEGIN acb/§4 -->" in acb_md_txt
+    for code in ("SHT", "UVT", "CEM", "MOD", "AX", "AL"):
+        assert f"| {code} |" in acb_md_txt, code
+    mccb_md_txt = (TRN_DIR / "references" / "departments" / "mccb.md").read_text(encoding="utf-8")
+    assert "<!-- AUTO:BEGIN mccb/§4 -->" in mccb_md_txt
+    for code in ("SHT", "UVT", "MOD", "AX", "AL"):
+        assert f"| {code} |" in mccb_md_txt, code
+    generic_chk = gl.lookup_terms([("C1", "分励脱扣器、闭合脱扣器")], acb_e, "zh2en")
+    generic_targets = {m["target"] for m in generic_chk["matches"]}
+    assert generic_targets == {"Shunt release", "Closing release"}, generic_chk
+    for ext_dept in gl.EXTENDED_DEPTS:
+        ext_md = TRN_DIR / "references" / "departments" / f"{ext_dept}.md"
+        assert ext_md.is_file() and f"<!-- AUTO:BEGIN dept/{ext_dept} -->" in ext_md.read_text(encoding="utf-8"), ext_md
+
+    acb_rows = [r for r in wb_rows if r.get("所属分表") == "04_框架断路器_ACB"]
+    acb_syms = {r.get("GB/T 中文术语") or r.get("正泰中文术语"): r.get("缩写/符号", "") for r in acb_rows}
+    assert acb_syms.get("欠电压延时脱扣器") == "UVTR" and acb_syms.get("隔离位置锁定装置") == "DSPL", acb_syms
+    assert acb_syms.get("{抽屉式|固定式}相间隔板") == "DD / FD" and acb_syms.get("扩展母排") == "EB", acb_syms
+    assert all(acb_syms.get(k) == v for k, v in [("基本配电型脱扣器", "M"), ("电流表型脱扣器", "A"), ("功率型脱扣器", "P"), ("谐波型脱扣器", "H")])
+    acb_all_syms = {r.get("缩写/符号", "") for r in acb_rows}
+    assert {"SHT", "UVT", "CEM", "MOD", "AX", "AL"}.issubset(acb_all_syms), acb_all_syms
+
+    mccb_rows = [r for r in wb_rows if r.get("所属分表") == "05_塑壳断路器_MCCB"]
+    mccb_syms = {r.get("GB/T 中文术语") or r.get("正泰中文术语"): r.get("缩写/符号", "") for r in mccb_rows}
+    assert mccb_syms.get("板前接线") == "F" and mccb_syms.get("板后{水平|垂直}接线") == "HR / VR", mccb_syms
+    mccb_all_syms = {r.get("缩写/符号", "") for r in mccb_rows}
+    assert {"SHT", "UVT", "MOD", "AX", "AL"}.issubset(mccb_all_syms), mccb_all_syms
+
+    codes_re = re.compile(r"\b(SHT|UVT|CEM|MOD|AX|AL)\b")
+    for r in wb_rows:
+        if r.get("所属分表") in {"01_标准基础与性能环境", "02_脱扣器附件与安装"}:
+            for col in ("缩写/符号", "英文别名", "正泰中文术语", "正泰英文术语"):
+                assert not codes_re.search(r.get(col, "")), (r["所属分表"], col, r.get(col))
+
+    std_zh_list = [r["GB/T 中文术语"] for r in wb_rows if r.get("GB/T 中文术语")]
+    dirty_std_zh = [z for z in std_zh_list if any(c in z for c in "（()）；;")]
+    assert not dirty_std_zh, f"Dirty GB/T 中文术语 with parens/abbrs/semicolons: {dirty_std_zh}"
+    dup_std_zh = [z for z in set(std_zh_list) if std_zh_list.count(z) > 1]
+    assert not dup_std_zh, f"Duplicate GB/T 中文术语 across sheets: {dup_std_zh}"
+    en_sheet_seen: dict[tuple[str, str], str] = {}
+    en_sheet_dups = []
+    for r in wb_rows:
+        sn = r.get("所属分表", "")
+        en_val = (r.get("IEC 英文术语") or r.get("正泰英文术语") or "").strip().lower()
+        zh_val = r.get("GB/T 中文术语") or r.get("正泰中文术语") or ""
+        if not en_val or en_val == "corresponding tripping time":
+            continue
+        k = (sn, en_val)
+        if k in en_sheet_seen:
+            en_sheet_dups.append((sn, en_val, en_sheet_seen[k], zh_val))
+        else:
+            en_sheet_seen[k] = zh_val
+    assert not en_sheet_dups, f"Same-sheet EN collisions remain: {en_sheet_dups[:5]}"
+    empty_loc_chint = [r for r in wb_rows if not r.get("GB/T 中文术语") and r.get("正泰中文术语") and not r.get("目标位置")]
+    assert not empty_loc_chint, f"CHINT-only rows missing dept classification: {empty_loc_chint[:3]}"
+    pending_rows = [r for r in wb_rows if r.get("目标位置") == "dept/other_pending"]
+    assert not pending_rows, f"Unclassified dept/other_pending rows remain: {len(pending_rows)}"
+    one_char_chint = [r for r in wb_rows if not r.get("GB/T 中文术语") and len(r.get("正泰中文术语", "")) == 1]
+    assert not one_char_chint, f"1-char CHINT-only noise remains: {one_char_chint[:5]}"
+
+    r_tpl = gl.lookup_terms(
+        [("T1", "试验程序Ⅲ；CBI W 级；选择性类别 A；三极断路器；抽屉式相间隔板；板后垂直接线；适合隔离—CBI")],
+        all_e,
+        "zh2en",
+    )
+    tpl_map = {m["matched_source"]: m["target"] for m in r_tpl["matches"]}
+    assert tpl_map.get("试验程序Ⅲ") == "Test sequence III", tpl_map
+    assert tpl_map.get("CBI W 级") == "CBI class W", tpl_map
+    assert tpl_map.get("选择性类别 A") == "Selectivity category A", tpl_map
+    assert tpl_map.get("三极断路器") == "three-pole circuit-breaker", tpl_map
+    assert tpl_map.get("抽屉式相间隔板") == "Withdrawable interphase barrier", tpl_map
+    assert tpl_map.get("板后垂直接线") == "Rear vertical connection", tpl_map
+    assert tpl_map.get("适合隔离—CBI") == "isolation suitability – CBI classes X and Y", tpl_map
     print("[PASS] Gate 4: Glossary zero-bracket/clean EN target, 0 unsplit, 0 truncation, 0 LaTeX glitches, exact gb_missing, bilingual alias parity.")
 
 
@@ -327,7 +480,7 @@ def gate_6_eval_smoke() -> None:
 
     e0_zh = _prompt_quote(trn_evals[0]["prompt"])
     t0 = {m["target"] for m in gl.lookup_terms([("P1:L1", e0_zh)], acb_e, "zh2en")["matches"]}
-    assert {"Shunt release (SHT)", "Closing release (CEM)", "Ready-to-close contact (SPC)", "Key lock (KL)", "Withdrawable interphase barrier (DD)"} <= t0, t0
+    assert {"Shunt release", "Closing release", "Ready-to-close contact", "Key lock", "Withdrawable interphase barrier"} <= t0, t0
 
     e1_en = _prompt_quote(trn_evals[1]["prompt"])
     f1 = {f["match"] for f in cat.scan_units([("P1:L1", e1_en)], profile="L3", mode="en", dept="mccb", ssot=ssot_live)}
@@ -342,7 +495,8 @@ def gate_6_eval_smoke() -> None:
     e3_zh = _prompt_quote(trn_evals[3]["prompt"])
     r3 = gl.lookup_terms([("P1:L1", ln) for ln in e3_zh.splitlines()], mccb_e, "zh2en")
     t3_blob = " | ".join(m["target"] for m in r3["matches"])
-    assert {"Residual current protection", "Critical DC load current", "Back-up protection", "Take-over current"} <= {m["target"] for m in r3["matches"]}, t3_blob
+    t3_targets = {m["target"] for m in r3["matches"]}
+    assert {"Residual current protection", "Back-up protection", "Take-over current"} <= t3_targets and any("Critical DC load current" in t for t in t3_targets), t3_blob
 
     e4_zh = _prompt_quote(trn_evals[4]["prompt"])
     r4 = gl.lookup_terms([("P1:L1", ln) for ln in e4_zh.splitlines()], acb_e, "zh2en")

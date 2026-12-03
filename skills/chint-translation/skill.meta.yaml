@@ -1,6 +1,6 @@
 name: chint-translation
-version: 1.4.0
-description: "Translate and localize low-voltage circuit-breaker (ACB/MCCB) specs (ZH→EN IEC 60947-2:2024 British English, EN→ZH GB/T 14048.2—2020 statutory Chinese, North America UL 489 / UL 1066 overrides), decode legacy/competitor accessory codes into CHINT codes (SHT/CEM/UVT/MOD/AX/AL/SPC), and flag two-tier parameter anomalies verbatim."
+version: 1.5.0
+description: "Generic low-voltage circuit-breaker (ACB/MCCB) bidirectional technical translation between ZH→EN (IEC 60947-2:2024 British English) and EN→ZH (GB/T 14048.2—2020 statutory Chinese) with generative composition templates, 03 21-rule substantive blacklist SSOT, bilingual alias recognition, optional CHINT department ordering codes (maintained in department sheets 04–12) or legacy/competitor decoding on request, two-tier parameter anomaly checks, and North America UL 489/1066 overrides."
 author: CHINT Overseas PM Team
 tags:
   - translation

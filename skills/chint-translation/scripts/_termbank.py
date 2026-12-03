@@ -18,7 +18,7 @@ if _SCRIPT_DIR not in sys.path:
     sys.path.insert(0, _SCRIPT_DIR)
 import _common  # noqa: E402
 
-CORE_SHEETS = ("01", "02")
+CORE_SHEETS = ("01", "02", "04", "05", "06", "07", "08", "09", "10", "11", "12")
 BLACKLIST_SHEET = "03_翻译禁忌与防呆词库"
 
 TERM_FIELDS = (
@@ -27,6 +27,7 @@ TERM_FIELDS = (
     "GB/T 中文术语",
     "中文别名",
     "IEC 英文术语",
+    "英文别名",
     "缩写/符号",
     "UL 英文术语",
     "依据条款",
@@ -47,6 +48,7 @@ CORE_HEADER_ALIASES: dict[str, set[str]] = {
     "GB/T 中文术语": {"GB/T 中文术语", "中文标准术语"},
     "中文别名": {"中文别名", "中文别名/俗名", "中文别名·俗名"},
     "IEC 英文术语": {"IEC 英文术语", "IEC/标准英文", "IEC·标准英文"},
+    "英文别名": {"英文别名", "英文术语别名", "英文别名/同义词", "英文别名·同义词"},
     "缩写/符号": {"缩写/符号", "英文缩写/符号", "英文缩写·符号"},
     "UL 英文术语": {"UL 英文术语", "UL/北美对应词", "UL·北美对应词"},
     "依据条款": {"依据条款", "标准依据与条款（GB 条 / IEC 2024 条）", "标准依据与条款"},
@@ -66,6 +68,50 @@ BL_HEADER_ALIASES: dict[str, set[str]] = {
 }
 
 _WS_RE = re.compile(r"\s+")
+_FORBIDDEN_TAG_RE = re.compile(r"\s*(?:\[禁用\]|\(禁用\)|（禁用）)\s*$")
+_ZH_USAGE_NOTE_RE = re.compile(r"\s*（(?:行业俗称|俗称|旧称|别名)）\s*$")
+
+
+def parse_alias_tokens(text: str, *, is_zh: bool) -> list[tuple[str, bool]]:
+    """Split bilingual alias cells into deduplicated (clean_term, is_forbidden) pairs."""
+    cleaned = _common.clean_md_latex(text or "")
+    if not cleaned or cleaned in {"—", "-", "N/A"}:
+        return []
+    seps = "、;；/" if is_zh else ";；"
+    parts: list[str] = []
+    buf: list[str] = []
+    depth = 0
+    for ch in cleaned:
+        if ch in "(（[":
+            depth += 1
+        elif ch in ")）]" and depth > 0:
+            depth -= 1
+        if depth == 0 and ch in seps:
+            piece = "".join(buf).strip(" ,;；、")
+            if piece:
+                parts.append(piece)
+            buf = []
+        else:
+            buf.append(ch)
+    tail = "".join(buf).strip(" ,;；、")
+    if tail:
+        parts.append(tail)
+
+    out: list[tuple[str, bool]] = []
+    seen: set[str] = set()
+    for p in parts:
+        is_forb = bool(_FORBIDDEN_TAG_RE.search(p))
+        term = _FORBIDDEN_TAG_RE.sub("", p).strip()
+        if is_zh:
+            term = _ZH_USAGE_NOTE_RE.sub("", term).strip()
+        if not term or term in {"—", "-", "N/A"}:
+            continue
+        key = term if is_zh else term.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append((term, is_forb))
+    return out
 
 
 # ---------------------------------------------------------------- sanitization & keys
@@ -138,35 +184,75 @@ def _parse_shared_strings(zf: zipfile.ZipFile) -> list[str]:
     return ["".join(t.text or "" for t in si.iter(t_tag)) for si in root.findall("s:si", ns)]
 
 
-def read_xlsx_stdlib(path: Path) -> dict[str, list[list[str]]]:
-    """Read all sheets of an .xlsx workbook into {sheet_name: [[col1, ...], ...]} using stdlib only."""
+def _workbook_sheet_targets(zf: zipfile.ZipFile) -> list[tuple[str, str]]:
+    """Return ordered [(sheet_name, xml_member_path)] for an opened .xlsx archive."""
     ns_main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
     ns_rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-    row_tag = f".//{{{ns_main}}}sheetData/{{{ns_main}}}row"
+    wb_root = ET.fromstring(zf.read("xl/workbook.xml"))
+    rels_root = ET.fromstring(zf.read("xl/_rels/workbook.xml.rels"))
+    rid_to_target: dict[str, str] = {}
+    for rel in rels_root:
+        rid = rel.attrib.get("Id", "")
+        tgt = rel.attrib.get("Target", "").lstrip("/")
+        if not tgt.startswith("xl/"):
+            tgt = f"xl/{tgt}"
+        rid_to_target[rid] = tgt
+
+    namelist = set(zf.namelist())
+    out: list[tuple[str, str]] = []
+    for sh in wb_root.findall(f".//{{{ns_main}}}sheet"):
+        name = sh.attrib.get("name", "")
+        rid = sh.attrib.get(f"{{{ns_rel}}}id", "")
+        target = rid_to_target.get(rid, "")
+        if name and target and target in namelist:
+            out.append((name, target))
+    return out
+
+
+def _extract_row_cells_map(row_el: ET.Element, shared: list[str], ns_main: str) -> tuple[dict[int, str], int]:
     cell_tag = f"{{{ns_main}}}c"
     val_tag = f"{{{ns_main}}}v"
     t_tag = f"{{{ns_main}}}t"
+    row_cells: dict[int, str] = {}
+    max_col = 0
+    next_col = 1
+    for c_el in row_el.findall(cell_tag):
+        ref = c_el.attrib.get("r", "")
+        c_idx = _col_index_from_ref(ref) if ref else next_col
+        next_col = c_idx + 1
+        if c_idx > max_col:
+            max_col = c_idx
+        ctype = c_el.attrib.get("t", "")
+        val = ""
+        if ctype == "s":
+            v_el = c_el.find(val_tag)
+            if v_el is not None and v_el.text is not None:
+                s_idx = int(v_el.text)
+                val = shared[s_idx] if 0 <= s_idx < len(shared) else ""
+        elif ctype == "inlineStr":
+            val = "".join(t.text or "" for t in c_el.iter(t_tag))
+        else:
+            v_el = c_el.find(val_tag)
+            if v_el is not None and v_el.text is not None:
+                val = v_el.text
+        row_cells[c_idx] = val
+    return row_cells, max_col
+
+
+def _extract_row_cells(row_el: ET.Element, shared: list[str], ns_main: str) -> list[str]:
+    row_cells, max_col = _extract_row_cells_map(row_el, shared, ns_main)
+    return [row_cells.get(c_i, "") for c_i in range(1, max_col + 1)]
+
+
+def read_xlsx_stdlib(path: Path) -> dict[str, list[list[str]]]:
+    """Read all sheets of an .xlsx workbook into {sheet_name: [[col1, ...], ...]} using stdlib only."""
+    ns_main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    row_tag = f".//{{{ns_main}}}sheetData/{{{ns_main}}}row"
     sheets: dict[str, list[list[str]]] = {}
 
     with zipfile.ZipFile(path, "r") as zf:
         shared = _parse_shared_strings(zf)
-        wb_root = ET.fromstring(zf.read("xl/workbook.xml"))
-        rels_root = ET.fromstring(zf.read("xl/_rels/workbook.xml.rels"))
-        rid_to_target: dict[str, str] = {}
-        for rel in rels_root:
-            rid = rel.attrib.get("Id", "")
-            tgt = rel.attrib.get("Target", "").lstrip("/")
-            if not tgt.startswith("xl/"):
-                tgt = f"xl/{tgt}"
-            rid_to_target[rid] = tgt
-
-        namelist = set(zf.namelist())
-        for sh in wb_root.findall(f".//{{{ns_main}}}sheet"):
-            name = sh.attrib.get("name", "")
-            rid = sh.attrib.get(f"{{{ns_rel}}}id", "")
-            target = rid_to_target.get(rid, "")
-            if not name or not target or target not in namelist:
-                continue
+        for name, target in _workbook_sheet_targets(zf):
             ws_root = ET.fromstring(zf.read(target))
             rows_map: dict[int, dict[int, str]] = {}
             max_col = 0
@@ -175,28 +261,9 @@ def read_xlsx_stdlib(path: Path) -> dict[str, list[list[str]]]:
                 r_attr = row_el.attrib.get("r")
                 r_idx = int(r_attr) if r_attr and r_attr.isdigit() else (max_row + 1)
                 max_row = max(max_row, r_idx)
-                row_cells: dict[int, str] = {}
-                next_col = 1
-                for c_el in row_el.findall(cell_tag):
-                    ref = c_el.attrib.get("r", "")
-                    c_idx = _col_index_from_ref(ref) if ref else next_col
-                    next_col = c_idx + 1
-                    if c_idx > max_col:
-                        max_col = c_idx
-                    ctype = c_el.attrib.get("t", "")
-                    val = ""
-                    if ctype == "s":
-                        v_el = c_el.find(val_tag)
-                        if v_el is not None and v_el.text is not None:
-                            s_idx = int(v_el.text)
-                            val = shared[s_idx] if 0 <= s_idx < len(shared) else ""
-                    elif ctype == "inlineStr":
-                        val = "".join(t.text or "" for t in c_el.iter(t_tag))
-                    else:
-                        v_el = c_el.find(val_tag)
-                        if v_el is not None and v_el.text is not None:
-                            val = v_el.text
-                    row_cells[c_idx] = val
+                row_cells, row_max_col = _extract_row_cells_map(row_el, shared, ns_main)
+                if row_max_col > max_col:
+                    max_col = row_max_col
                 rows_map[r_idx] = row_cells
 
             sheets[name] = [
@@ -206,19 +273,124 @@ def read_xlsx_stdlib(path: Path) -> dict[str, list[list[str]]]:
     return sheets
 
 
+def inspect_xlsx_issues(path: Path) -> list[dict[str, str]]:
+    """Inspect core & blacklist sheets for merged cells, uncached formulas, or bad headers."""
+    ns_main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    row_tag = f".//{{{ns_main}}}sheetData/{{{ns_main}}}row"
+    merge_tag = f".//{{{ns_main}}}mergeCells/{{{ns_main}}}mergeCell"
+    cell_tag = f"{{{ns_main}}}c"
+    f_tag = f"{{{ns_main}}}f"
+    v_tag = f"{{{ns_main}}}v"
+    t_tag = f"{{{ns_main}}}t"
+    issues: list[dict[str, str]] = []
+
+    with zipfile.ZipFile(path, "r") as zf:
+        shared = _parse_shared_strings(zf)
+        for name, target in _workbook_sheet_targets(zf):
+            ws_root = ET.fromstring(zf.read(target))
+            row_els = ws_root.findall(row_tag)
+            row1: list[str] = []
+            for r_el in row_els:
+                r_attr = r_el.attrib.get("r")
+                if r_attr == "1" or (not r_attr and r_el is row_els[0]):
+                    row1 = _extract_row_cells(r_el, shared, ns_main)
+                    break
+            kind = classify_sheet(name, row1)
+            if kind == "other":
+                continue
+
+            if kind == "core":
+                cmap = _common.map_headers(row1, CORE_HEADER_ALIASES)
+                if "GB/T 中文术语" not in cmap:
+                    issues.append({
+                        "type": "bad_header",
+                        "sheet": name,
+                        "ref": "Row 1",
+                        "message": f"{name}!Row 1 缺少主术语表头列（需含 'GB/T 中文术语'）",
+                    })
+            elif kind == "blacklist":
+                cmap = _common.map_headers(row1, BL_HEADER_ALIASES)
+                if "禁用模式" not in cmap or "目标位置" not in cmap:
+                    issues.append({
+                        "type": "bad_header",
+                        "sheet": name,
+                        "ref": "Row 1",
+                        "message": f"{name}!Row 1 缺少禁忌表头列（需含 '禁用模式' 与 '目标位置'）",
+                    })
+
+            for mc in ws_root.findall(merge_tag):
+                ref = mc.attrib.get("ref", "")
+                if ref:
+                    issues.append({
+                        "type": "merged_cell",
+                        "sheet": name,
+                        "ref": ref,
+                        "message": f"{name}!{ref} 存在合并单元格（数据分表禁止合并，可能导致漏读）",
+                    })
+
+            for c_el in ws_root.findall(f".//{cell_tag}"):
+                if c_el.find(f_tag) is None:
+                    continue
+                ctype = c_el.attrib.get("t", "")
+                if ctype == "inlineStr":
+                    cached = "".join(t.text or "" for t in c_el.iter(t_tag)).strip()
+                else:
+                    v_el = c_el.find(v_tag)
+                    cached = (v_el.text or "").strip() if v_el is not None else ""
+                if not cached:
+                    ref = c_el.attrib.get("r", "?")
+                    issues.append({
+                        "type": "uncached_formula",
+                        "sheet": name,
+                        "ref": ref,
+                        "message": f"{name}!{ref} 包含无缓存值的公式（需在 Excel 保存计算结果）",
+                    })
+    return issues
+
+
+def format_xlsx_issues(issues: list[dict[str, str]], limit: int = 8) -> str:
+    """Format workbook integrity issues into a concise multi-line summary."""
+    if not issues:
+        return ""
+    lines = [f"- {it['message']}" for it in issues[:limit]]
+    if len(issues) > limit:
+        lines.append(f"- ... 另有 {len(issues) - limit} 项问题")
+    return "\n".join(lines)
+
+
 # ---------------------------------------------------------------- term-bank read/write
 
 def classify_sheet(sheet_name: str, header_row: list[str] | tuple[object, ...]) -> str:
     """Classify an Excel sheet as 'core', 'blacklist', or 'other'."""
     prefix = sheet_name[:2]
-    if prefix in ("00", "07"):
+    if prefix == "00":
         return "other"
     hdr_set = {_WS_RE.sub(" ", _common.norm_text(c)).strip() for c in header_row}
-    if "禁用模式" in hdr_set or sheet_name == BLACKLIST_SHEET or prefix in ("03", "08"):
+    if "禁用模式" in hdr_set or sheet_name == BLACKLIST_SHEET or prefix == "03":
         return "blacklist"
     if (hdr_set & CORE_HEADER_ALIASES["GB/T 中文术语"]) or prefix in CORE_SHEETS:
         return "core"
     return "other"
+
+
+def extract_blacklist_tokens(bl_rows: list[dict[str, str]]) -> tuple[set[str], set[str]]:
+    """Extract exact (zh_forbidden_set, en_forbidden_lower_set) from published 03 blacklist rows."""
+    zh_forb: set[str] = set()
+    en_forb: set[str] = set()
+    for r in bl_rows:
+        loc = _common.norm_text(r.get("目标位置", ""))
+        pat = _common.norm_text(r.get("禁用模式", ""))
+        if not pat:
+            continue
+        if loc == "blacklist/zh":
+            zh_forb.add(sanitize_pm_text(pat, is_regex=True))
+        else:
+            clean_pat = re.sub(r"\s*\([^)]*\)", "", pat)
+            for tok in clean_pat.split(","):
+                t = tok.strip().lower()
+                if t:
+                    en_forb.add(t)
+    return zh_forb, en_forb
 
 
 def _cell_val(row: list[str], idx: int | None) -> str:
@@ -260,6 +432,7 @@ def read_term_bank(
                     "GB/T 中文术语": zh,
                     "中文别名": _cell_val(row, cmap.get("中文别名")),
                     "IEC 英文术语": _cell_val(row, cmap.get("IEC 英文术语")),
+                    "英文别名": _cell_val(row, cmap.get("英文别名")),
                     "缩写/符号": _cell_val(row, cmap.get("缩写/符号")),
                     "UL 英文术语": _cell_val(row, cmap.get("UL 英文术语")),
                     "依据条款": _cell_val(row, cmap.get("依据条款")),

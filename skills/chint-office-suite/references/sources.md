@@ -39,10 +39,10 @@ Evidence base: 81 PDFs under `Areas/竞品分析/data/pdfs` (77 excluding `archi
 | :--- | :--- | :--- |
 | `withdrawable` | ABB 495, 西门子 124 | canonical, keep as suggested fix |
 | `closing release` | ABB 33, 施耐德 10 | canonical, keep as suggested fix |
-| `drawer`, `drawer type` | 凯帆 103, 德力西 63 | peer-valid legacy → L2 |
-| `closing electromagnet` | 常熟开关 48, 凯帆 25 | peer-valid legacy → L2 |
-| `separation position` | 凯帆 28 | peer-valid legacy → L2 |
-| `shunt opening release` | ABB 13 | peer-valid legacy → L2 |
+| `drawer`, `drawer type` | 凯帆 103, 德力西 63 | peer-valid legacy → exempted from L1 (non-forbidden alias) |
+| `closing electromagnet` | 常熟开关 48, 凯帆 25 | peer-valid legacy → exempted from L1 (non-forbidden alias) |
+| `separation position` | 凯帆 28 | peer-valid legacy → exempted from L1 (non-forbidden alias) |
+| `shunt opening release` | ABB 13 | peer-valid legacy → exempted from L1 (non-forbidden alias) |
 
 Same corpus drove these detector calibrations — each suppressed a peer catalogue's legitimate typography:
 

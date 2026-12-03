@@ -18,12 +18,11 @@
 | IEC 3.3 / GB 2.3 | 限流断路器 | current-limiting circuit-breaker | Limits **`let-through current`** / `cut-off current` (`Fig. K.2–K.3`) & $I^2t$ (`Fig. K.4–K.5`). |
 | IEC 3.4, 4.4 / GB 2.4, 3.7; UL 489 Cl. 6.4.2.7, 6.4.2.9 | 插入式断路器 | plug-in circuit-breaker | Removable via plug-in contacts. |
 | IEC 3.5, 4.4, 8.1.2 / GB 2.5, 3.7, 7.1.2 | 抽屉式断路器 | withdrawable circuit-breaker | Isolating distance in `disconnected position` (`GB 7.1.2` `隔离位置`; `GB 2.5` `抽出位置`). |
-| Industry / GB 2.6, 3.3 | 塑料外壳式断路器 | moulded-case circuit-breaker | Statutory CB design classification in `GB 3.3` (`塑料外壳式` → `塑料外壳式断路器`). |
-| Industry / GB 2.7, 3.3 | 空气断路器（分类：万能式） | air circuit-breaker | `GB 2.7` defines `空气断路器`; `GB 3.3` classifies type as `万能式`. |
+| Industry / GB 2.6, 3.3 | 塑料外壳式断路器 | Moulded-case circuit-breaker | Statutory CB design classification in `GB 3.3` (`塑料外壳式` → `塑料外壳式断路器`). |
 | IEC 3.6 / GB 2.10 | 接通电流脱扣器 | making-current release | *Industry* abbr. `MCR`; inoperative once closed. |
 | IEC 3.7 / GB 2.11 | 短路脱扣器 | short-circuit release | Overcurrent release for short-circuit protection. |
 | IEC 3.8 / GB 2.12 | 短延时短路脱扣器 | short-time delay short-circuit release | Operates after intentional short-time delay ($t_{sd}$). |
-| IEC 3.9 / GB 2.13 | 报警开关 | alarm switch | Operates **only** upon circuit-breaker tripping. |
+| IEC 3.9, Table 4 (4.4) / GB 2.13, 表 13 (4.4); IEC 3.9 / GB 2.13; IEC 3.9 / GB 2.13 | 报警开关 | Alarm switch | Operates **only** upon circuit-breaker tripping. |
 | IEC 3.10 / GB 2.14 | 带防止闭合的闭锁装置的断路器 | circuit-breaker with lock-out device preventing closing | `lock-out` always hyphenated. |
 | IEC 3.12 / GB 2.16 | 断开时间 | opening time | `tripping time` noted in Note 2. |
 | IEC 3.13 / GB 2.18; UL 489 Cl. 46.6 | 断路器的 I²t 特性 | I²t characteristic of a circuit-breaker | Curve vs prospective RMS current (`Fig. K.4–K.5`). |
@@ -31,12 +30,9 @@
 | IEC 3.15 / GB 2.20 | 额定瞬时短路电流整定值 | instantaneous short-circuit current setting | Symbol **$I_i$** (`{{Ii_setting: ×In}}` or `A`; `GB 2.20` retains `额定`). |
 | IEC 3.16 / GB 2.21 | 过载电流整定值 | overload current setting | Symbol **$I_r$** (`{{Ir_setting: ×In}}` or `A`; equals $I_n$ if non-adjustable). |
 | IEC 3.17 / GB 表 K.1 | 短时动作电流 | short-time pick-up current setting | Symbol **$I_{sd}$** (`{{Isd_setting: ×Ir}}`; `GB 图 K.1`: `ST——短延时`). |
-| IEC 3.18, 8.1.8 / GB 2.22, 7.1.8 | 可编程逻辑控制器 / 数字输入与输出 | programmable logic controller (PLC) / digital inputs and outputs | Refs `IEC 60947-1:2020 Annex S` / `GB/T 14048.1—2012 附录 S`. |
-| IEC 3.19 / GB 2.23 | 闭合脱扣器 | closing release | Synonym `closing coil` / `闭合线圈` (`GB 2.23`). |
 | IEC 60947-3 / GB/T 14048.3 | 隔离开关 | switch-disconnector | Distinct from `Annex L` `CBI`. |
 | IEC 1, Table 4 (1.2), 8.1.3, 8.2.6 / GB 1.1, 表 13 (1.2), 7.1.3, 7.2.7 | 适合隔离 | suitable for isolation | Ed. 6.0 makes isolation suitability mandatory (`Cl. 1`); symbol `IEC 60617-S00287 + S00220`. |
 | IEC 8.1.3, 9.3.4.3, 9.3.4.6.3 / GB 7.1.3 | 脱扣位置 | tripped position | Ed. 6.0 dielectric & leakage current test position (`≤ 0.5 mA` at `1.1 Ue`). |
-| IEC Annex M/R; 8.2.4.2 / GB 附录 M/R; 7.2.4.2 | 机械寿命 / 电气寿命 | mechanical endurance / electrical endurance | Standard overseas datasheet labels (`Annex M/R`); test title uses `operational performance capability without/with current` (`Cl. 8.2.4.2`). |
 | IEC Table 4 (3.12, 3.14) / GB 表 13 (3.12) | 电流降容 | current derating | Temperature/altitude/enclosure derating curves (`Table 4 (3.12, 3.14)`). |
 | IEC 8.2.1.2.1 / GB 7.2.1.2.1 | 自由脱扣 | trip-free | Operating mechanism trips regardless of manual closing force (`Cl. 8.2.1.2.1`). |
 | IEC 8.2.3.8 / — | 保护分隔电路 | circuits with protective separation | Ed. 6.0 addition; references `IEC 60947-1:2020 Annex N`. |
@@ -44,17 +40,11 @@
 | IEC 8.1.7, Table 4 (2.20) / GB 7.1.7, 表 13 (2.17) | 中性极 | neutral pole | Includes unprotected neutral & identified neutral (`1.2×` overload test). |
 | IEC Table 4 (2.6), H.5 / GB 表 13 (2.6), H.5 | 不适用于 IT 系统 | not suitable for use in IT systems | Marking required when IT suitability fails (`H.5`). |
 | IEC 8.2.1.2.4 a), 9.3.6.1 Note / GB 7.2.1.2.4 a), 8.3.5.1 注 | 瞬时超越脱扣器 | instantaneous override | Non-adjustable self-protection trip overriding intentional short-time delay. |
-| IEC 8.2.1.2.4, Table 5 / GB 7.2.1.2.4, 表 6 | 约定不脱扣电流 / 约定脱扣电流 | conventional non-tripping current / conventional tripping current | `1.05` / `1.30` × setting (`2 h`, or `1 h` for $I_n \le 63\text{ A}$). |
-| IEC Table K.1 / GB 表 K.1 | 过载脱扣时间 / 短延时脱扣时间 / 瞬时最大脱扣时间 / 接地故障脱扣时间 | corresponding tripping time / corresponding intentional time-delay / maximum corresponding tripping time / corresponding tripping time | Symbols $t_r$ / $t_{sd}$ / $t_i$ / $t_g$ (`Fig. K.1`: `LT / ST / INST / GF`). |
 | IEC Table 4 (2.19) / GB 表 13 (2.16) | 电源端和负载端 | line and load terminals | Marking if not bidirectional (`9.3.3.1`, `Table 15`: `forward connections` / `connections reversed`). |
 | IEC Table 4 (3.11) / GB 表 13 (3.11) | 拧紧力矩 | tightening torque | Manufacturer-specified terminal screw/bolt torque (`Table 4 (3.11)`). |
 | IEC 8.1.2 / GB 7.1.2, 2.5 | 隔离位置 | disconnected position | Isolating distance verified in `disconnected position` (`GB 2.5` `抽出位置`). |
 | IEC 7 (60947-1 Cl. 7) / GB 6; UL 489 Cl. 6.6.2.3 | 污染等级 | pollution degree | Default `pollution degree 3` (`污染等级 3`) unless stated otherwise. |
-| IEC Table 4 (3.8), J.1 / GB 表 13 (3.8), J.1; UL 489 Cl. M1 | 环境 A / 环境 B | Environment A / Environment B | EMC classification (`Annex J`, `Table 4 (3.8)`). |
 | IEC 5.7.3, 8.2.1.2.4 / GB 4.7.3, 7.2.1.2.4 | 基准温度 | reference temperature | `+30 °C ± 2 °C` for ambient-sensitive thermal overload releases. |
-| Industry / GB 2.8 | 真空断路器 | vacuum circuit-breaker |  |
-| Industry / GB 2.9 | 气体断路器 | gas circuit-breaker |  |
-| IEC 3.11 / GB 2.15 | 短路分断（或接通）能力 | short-circuit breaking (or making) capacity |  |
 | IEC 4.3 / GB 3.6 | 需要维修 | maintainable |  |
 | IEC 4.3 / GB 3.6 | 不需要维修 | non-maintainable |  |
 | IEC 5.3, 8.2.2.3 / GB 4.3, 7.2.2.3; UL 489 Cl. 2.64, L1 | 主电路 | main circuit |  |
@@ -82,7 +72,39 @@
 | IEC 9.1.2, 9.3 / GB 8.1.2, 8.3 | 型式试验 | type tests |  |
 | IEC 9.1.3, 9.4 / GB 8.1.3, 8.4 | 常规试验 | routine tests |  |
 | IEC 9.1.4, 9.5 / GB 8.1, 8.5 | 特殊试验 | special tests |  |
+| IEC Annex M/R; 8.2.4.2 / GB 附录 M/R; 7.2.4.2 | 机械寿命 | mechanical endurance |  |
+| IEC Annex M/R; 8.2.4.2 / GB 附录 M/R; 7.2.4.2 | 电气寿命 | electrical endurance |  |
+| IEC 8.2.1.2.4, Table 5 / GB 7.2.1.2.4, 表 6 | 约定不脱扣电流 | conventional non-tripping current |  |
+| IEC 8.2.1.2.4, Table 5 / GB 7.2.1.2.4, 表 6 | 约定脱扣电流 | conventional tripping current |  |
+| IEC Table K.1 / GB 表 K.1 | 过载脱扣时间 | corresponding tripping time |  |
+| IEC Table K.1 / GB 表 K.1 | 短延时脱扣时间 | corresponding intentional time-delay |  |
+| IEC Table K.1 / GB 表 K.1 | 瞬时最大脱扣时间 | maximum corresponding tripping time |  |
+| IEC Table K.1 / GB 表 K.1 | 接地故障脱扣时间 | corresponding tripping time |  |
+| IEC Table 4 (3.8), J.1 / GB 表 13 (3.8), J.1; UL 489 Cl. M1 | 环境 A | Environment A |  |
+| IEC Table 4 (3.8), J.1 / GB 表 13 (3.8), J.1; UL 489 Cl. M1 | 环境 B | Environment B |  |
+| IEC 4.4 / GB 3.7 | 固定式断路器 | fixed circuit-breaker |  |
+| IEC 5.7, 8.1.6, 9.3.6.2, Annex F / GB 7.1.6, 8.3.5.2, 附录 F | 电子脱扣器 | Electronic trip unit | `ETU` abbreviation retained in `缩写/符号`. |
+| IEC 3.11 / GB 2.15 | 短路分断能力 | short-circuit breaking capacity | Generic short-circuit breaking capability (excl. conditional/ultimate suffixes). |
+| Industry / GB 2.7, 3.3 | 空气断路器 | Air circuit-breaker | `GB 2.7` defines `空气断路器`; `GB 3.3` classifies type as `万能式`. |
 <!-- AUTO:END standard/§1 -->
+
+### 1.5 Generative Composition Templates & Statutory Exceptions
+
+> Translate in-domain combinatorial variants productively using parallel `{v1|v2|...}` slots below (matching `idx` across ZH and EN), while locking statutory exceptions verbatim.
+
+<!-- AUTO:BEGIN standard/templates -->
+| IEC 2024 / GB/T 2020 | ✅ Statutory Chinese Template | ✅ Unique Canonical IEC English Template | Expansion Notes |
+| :--- | :--- | :--- | :--- |
+| IEC 9.3.4–9.3.8, Table 10 / GB 8.3.3–8.3.7, 表 9 | 试验程序{Ⅰ\|Ⅱ\|Ⅲ\|Ⅳ\|Ⅴ} | Test sequence {I\|II\|III\|IV\|V} | Parallel slot `Ⅰ..Ⅴ` → `I..V` (`综合试验程序` / VI stays separate) |
+| IEC B.3.4, B.4.4, M.4.2.2, Table K.1 / GB B.3.4, B.4.4, M.4.2.2, 表 K.1 | {AC\|A\|B} 型 CBR 和 MRCD | CBRs and MRCDs of type {AC\|A\|B} | Covers IEC 60947-2 CBR/MRCD types `AC`, `A`, `B` only (no Type F/B+) |
+| IEC 4.1, 5.4 / GB 3.1, 4.4 | 选择性类别 {A\|B} | Selectivity category {A\|B} | Lowercased mid-sentence as `selectivity category A/B` |
+| IEC L.3, L.5 / GB L.3, L.5 | CBI {W\|X\|Y} 级 | CBI class {W\|X\|Y} | Exception: `适合隔离—CBI` locks to classes X and Y only (`W` excluded) |
+| IEC 5.2, 9.3.2.4, 9.3.3.6.4.3 / GB 4.2, 8.3.2.6.4.3; UL 489 Cl. 22, 42.1 | {单\|二\|三\|四}极断路器 | {single\|two\|three\|four}-pole circuit-breaker | Exception: `单极短路分断能力（相接地系统）` uses `individual pole` |
+| IEC Cl. 4 (removed; Ed. 5.1 Cl. 3.2) / GB 3.2 | {空气\|真空\|气体}中分断 | {air-break\|vacuum\|gas} | Arc-extinction medium descriptor (`GB 3.2`) |
+| IEC 5.3.5 / GB 4.3.5 | {八小时\|不间断}工作制 | {eight-hour\|uninterrupted} duty | Subtypes of `Rated duty` (`额定工作制`) |
+<!-- AUTO:END standard/templates -->
+
+- **Statutory Exception Lock**: `适合隔离—CBI` **always** translates as `isolation suitability – CBI classes X and Y` (never expand to Class W per `IEC L.5`); `单极短路分断能力（相接地系统）` uses `individual pole short-circuit breaking capacity (phase-earthed systems)`; `IEC 60947-2` `CBR`/`MRCD` type slot covers **`{AC|A|B}` only** (never invent `Type F` or `Type B+`).
 
 ---
 
@@ -106,18 +128,26 @@
 | Ith | 约定自由空气发热电流 | Conventional free air thermal current | `IEC 5.3.3.1` / `GB 4.3.3.1` | `{{Ith: A}}` |
 | Ithe | 约定封闭发热电流 | Conventional enclosed thermal current | `IEC 5.3.3.2` / `GB 4.3.3.2` | `{{Ithe: A}}` |
 | In | 额定电流 | Rated current | `IEC 5.3.3.3` / `GB 4.3.3.3` ($= I_u = I_{th}$) | `{{In: A}}` |
-| fn / Duty | 额定频率 / 额定工作制 | Rated frequency / Rated duty (eight-hour duty / uninterrupted duty) | `IEC 5.3.4–5.3.5` / `GB 4.3.4–4.3.5` (*$f_n$ is Industry; 5.3.4 defines no symbol*) | `{{fn: Hz}}` (`八小时工作制` / `不间断工作制`) |
 | Icm | 额定短路接通能力 | Rated short-circuit making capacity | `IEC 5.3.6.1, 5.3.6.3` / `GB 4.3.6.1, 4.3.6.3` | `{{Icm: kA peak}}` ($\ge n \times I_{cu}$ AC; $\ge I_{cu}$ DC) |
 | Icu | 额定极限短路分断能力 | Rated ultimate short-circuit breaking capacity | `IEC 5.3.6.2.2` / `GB 4.3.6.2.2` | `{{Icu: kA}}` |
 | Ics | 额定运行短路分断能力 | Rated service short-circuit breaking capacity | `IEC 5.3.6.2.4` / `GB 4.3.6.2.3` ($\ge 25\%\,I_{cu}$) | `{{Ics: kA}}` (`{{Ics_ratio: % of Icu}}`) |
 | Icw | 额定短时耐受电流 | Rated short-time withstand current | `IEC 5.3.6.4, Table 2` / `GB 4.3.6.4, 表 3` | `{{Icw: kA}}` for `{{Icw_duration: s}}` |
-| Us / Uc | 额定控制电路电源电压 (Us) / 额定控制电路电压 (Uc) | Rated control circuit supply voltage / Rated control circuit voltage | `IEC 5.5.1, Table 3, 5.7.2` (`U_s` via `IEC 60947-1:2020 Cl. 5.5.1`; `Table K.1` lists `U_c`) / `GB 4.5.1, 表 5, 4.7.2` | `{{Us: V}}` (discrete preferred: DC `24 – 48 – 110 – 125 – 220 – 250 V`; 1~ AC `24 – 48 – 110 – 127 – 220 – 230 V`) |
-| Aux | 辅助电路 / 辅助开关 | Auxiliary circuits / Auxiliary switches | `IEC 5.6` / `GB 4.6` (`IEC 3.9, L.1` / `GB 2.13, L.1`) | `{{aux_config}}` |
-| Releases | 分励脱扣器 / 过电流脱扣器 / 欠电压脱扣器 / 闭合脱扣器 | Shunt release (8.2.1.2.3; GB 7.2.1.2.3) / Overcurrent release (instantaneous, definite time-delay, inverse time-delay, ground-fault IEC 2024) / Undervoltage release (8.2.1.2.2; GB 7.2.1.2.2) / Closing release (3.19; GB 2.23) | `IEC 5.7.1–5.7.4` / `GB 4.7.1–4.7.4` (`5.7.1 (2b/2c)` standalone list: `definite time delay` / `inverse time delay`; `(3)`: `undervoltage release (for opening)`) | Thermal ref `+30 °C ± 2 °C`; non-thermal/electronic `-5 °C` to `+40 °C` (`IEC 5.7.3` `overload releases` / `GB 4.7.3`); ambient-independent (`substantially independent of ambient temperature`) band $\ge \pm 10\text{ K}$ within `0.3 %/K` (`IEC 8.2.1.2.4 b) 2), 9.3.4.2.3 b)` / `GB 7.2.1.2.4 b) 2), 8.3.3.2.3 b)`). |
 | Iu | 额定不间断电流 | rated uninterrupted current |  |  |
 | cosφ | 功率因数 | power factor |  |  |
 | L/R | 时间常数 | time constant |  |  |
 | I²t | 允通能量 | let-through energy |  |  |
+| fn | 额定频率 | Rated frequency | `IEC 5.3.4` / `GB 4.3.4` (*$f_n$ is Industry; 5.3.4 defines no symbol*) | `{{fn: Hz}}` |
+| Duty | 额定工作制 | Rated duty | `IEC 5.3.5` / `GB 4.3.5` | `八小时工作制` / `不间断工作制` |
+| Aux | 辅助电路 | Auxiliary circuits | `IEC 5.6` / `GB 4.6` (`IEC L.1` / `GB L.1`) | `{{aux_config}}` |
+| Aux | 辅助开关 | Auxiliary switches | `IEC 5.6, 3.9` / `GB 4.6, 2.13` | `{{aux_config}}` |
+| — | 分励脱扣器 | Shunt release | `IEC 5.7.1, 8.2.1.2.3` / `GB 4.7.1, 7.2.1.2.3` | `{{Uc: V}}` |
+| — | 过电流脱扣器 | Overcurrent release | `IEC 5.7.1, 5.7.3` / `GB 4.7.1, 4.7.3` (thermal ref `+30 °C ± 2 °C`; electronic `-5 °C` to `+40 °C`) | `Ir / Isd / Ii / Ig` |
+| — | 欠电压脱扣器 | Undervoltage release | `IEC 5.7.1, 8.2.1.2.2` / `GB 4.7.1, 7.2.1.2.2` | `{{Ue: V}}` |
+| — | 闭合脱扣器 | Closing release | `IEC 3.19, 5.7.1` / `GB 2.23, 4.7.1` | `{{Uc: V}}` |
+| — | 辅助触头 | Auxiliary contact | `IEC 5.6, Table 4 (4.4)` / `GB 4.6, 表 13 (4.4)` | Common NO/NC auxiliary contacts (`O/I` ON/OFF state) |
+| — | 电动机操作机构 | Motor-operator | `IEC 4.2, Table 4 (4.1), Annex N` / `GB 3.4, 表 13 (4.1), 附录 N` | `{{Us: V}}` |
+| Us | 额定控制电路电源电压 | Rated control circuit supply voltage | `IEC 5.5.1, Table 3, 5.7.2` (`U_s` via `IEC 60947-1:2020 Cl. 5.5.1`) / `GB 4.5.1, 表 5, 4.7.2` | `{{Us: V}}` (DC `24 – 48 – 110 – 125 – 220 – 250 V`; 1~ AC `24 – 48 – 110 – 127 – 220 – 230 V`) |
+| Uc | 额定控制电路电压 | Rated control circuit voltage | `IEC 5.5.1, Table K.1` / `GB 4.5.1, 表 K.1` | `{{Uc: V}}` |
 <!-- AUTO:END standard/§2.2 -->
 
 > **`ground-fault` vs `earth fault`**: G-stage protection (`IEC 5.7.1, 8.2.1.2.4 c)`, `Table K.1`) uses **`ground-fault`** (`GB 表 K.1 / 图 K.1`: `接地故障电流整定值` / `GF 接地故障`). Earth fault current (`Annex B.2.1.1`) uses **`earth fault`** (`GB 附录 B.2.1.1`: `接地故障电流`).
@@ -140,14 +170,15 @@
 <!-- AUTO:BEGIN standard/§4 -->
 | ✅ Statutory Chinese (`GB/T 14048.2—2020`) | ✅ Unique Canonical IEC English (`IEC 60947-2:2024`) | Symbol | IEC 2024 / GB/T 2020 | Technical Meaning |
 | :--- | :--- | :--- | :--- | :--- |
-| 断路器与串联在同一电路中的另一台短路保护装置在短路条件下的配合 | Coordination between a circuit-breaker and another short-circuit protective device associated in the same circuit | — | `IEC 8.2.8, Annex A` / `GB 7.2.9, 附录 A` | `GB 2.17` = `过电流保护配合`, `GB 2.17.1` = `过电流选择性`. |
-| 过电流选择性 / 全选择性 / 局部选择性 | Selectivity / total selectivity / partial selectivity | — | `IEC 60947-2:2024 Annex A (A.5), IEC 60947-1:2020 Annex X (X.5)` / `GB 2.17.1–2.17.3, 附录 A (A.5)` | Downstream CB clears faults up to $I_s$ without upstream SCPD tripping (`GB A.1 / A.3.1 / A.5.2`). |
 | 选择性极限电流 | Selectivity limit current | Is | `IEC 8.2.7, 9.3.8.2, Table K.1` (`A.5` → `60947-1 X.5`) / `GB 2.17.4` | Max prospective current ensuring selectivity (`{{Is: kA}}`). |
 | 后备保护 | Back-up protection | — | `IEC Annex A (A.6), 60947-1 Annex X` / `GB 附录 A (A.6), 图 A.1, 图 A.3` | Upstream SCPD assists downstream CB above its standalone $I_{cu}$ (`A.6` NOTE: `Combined short-circuit protection`). |
 | 交接电流 | Take-over current | IB | `IEC 9.3.8.6, Table K.1` / `GB 2.17.5, 8.3.7` | Current where upstream SCPD takes over interruption (`1.1 I_B`). |
 | 额定限制短路电流 | Rated conditional short-circuit current | Icc | `Annex L / M, Table K.1` | Symbol for CBIs & MRCDs is **$I_{cc}$** (reserve $I_q$ for general switchgear). |
 | 过电流保护配合 | over-current protective co-ordination | — |  |  |
 | 短路保护电器 | short-circuit protective device | SCPD |  |  |
+| 过电流选择性 | Selectivity | — | `IEC Annex A (A.5)` / `GB 2.17.1, 附录 A (A.5)` |  |
+| 全选择性 | total selectivity | — | `IEC Annex A (A.5)` / `GB 2.17.2, 附录 A (A.5)` |  |
+| 局部选择性 | partial selectivity | — | `IEC Annex A (A.5)` / `GB 2.17.3, 附录 A (A.5)` |  |
 <!-- AUTO:END standard/§4 -->
 
 ---
@@ -166,3 +197,20 @@
   - **Table 6 (`8.2.2`)**: Terminals `80 K` (`70 K` enclosed); metallic/non-metallic handle `25 K / 35 K`.
   - **Table 7 (`8.2.4.2`)**: Operating cycles (`8 500+1 500` to `1 500+500`) *(exempt: Annex P PV DC `Table P.3` with-current `300/200/200/100/100`; Annex M/R specials)*.
   - **Scope (`Cl. 1, 8.2.3.2`)**: AC `≤ 1 000 V` (extended `> 1 000 V` up to `1 500 V AC`); DC `≤ 1 500 V DC`.
+
+
+## 标准条款参考（术语库已清理，仅作条款检索）
+
+> 以下条目已从术语主表移出以净化术语名词库；保留于此仅供标准条款对照检索。
+
+### 可编程逻辑控制器 / 数字输入与输出（原 IEC 3.18）
+
+| IEC 2024 / GB/T 2020 | ✅ Statutory Chinese (`GB/T 14048.2—2020`) | ✅ Unique Canonical IEC English (`IEC 60947-2:2024`) | Symbol / Standard Note |
+| :--- | :--- | :--- | :--- |
+| IEC 3.18, 8.1.8 / GB 2.22, 7.1.8 | 可编程逻辑控制器 / 数字输入与输出 | programmable logic controller (PLC) / digital inputs and outputs | Refs `IEC 60947-1:2020 Annex S` / `GB/T 14048.1—2012 附录 S`. |
+
+### 短路保护电器间的配合（原 Annex A）
+
+| ✅ Statutory Chinese (`GB/T 14048.2—2020`) | ✅ Unique Canonical IEC English (`IEC 60947-2:2024`) | Symbol | IEC 2024 / GB/T 2020 | Technical Meaning |
+| :--- | :--- | :--- | :--- | :--- |
+| 断路器与串联在同一电路中的另一台短路保护装置在短路条件下的配合 | Coordination between a circuit-breaker and another short-circuit protective device associated in the same circuit | — | `IEC 8.2.8, Annex A` / `GB 7.2.9, 附录 A` | `GB 2.17` = `过电流保护配合`, `GB 2.17.1` = `过电流选择性`. |
