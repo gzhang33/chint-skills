@@ -1,0 +1,7 @@
+interface:
+  display_name: "产品经理写作"
+  short_description: "高管汇报、卖点、立项与告客户书写作"
+  default_prompt: "使用 $chint-pm-copywriter 完成产品营销或 PM 汇报写作。"
+
+policy:
+  allow_implicit_invocation: true

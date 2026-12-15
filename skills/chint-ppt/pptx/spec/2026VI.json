@@ -1,0 +1,97 @@
+{
+  "spec": {
+    "name": "2026VI",
+    "schema": "chint-modeb-spec/1",
+    "generated": "2026-09-17",
+    "owner": "chint-pptx 测定层 (S2)",
+    "note": "版式几何为 2026 VI 基准画布（13.333\" x 7.5\"）下的标准值；逐稿实际画布由源稿 量得，缩放系数 = 源稿画布 / 基准画布，由 planner (S3) 应用。本层只量不画。\n"
+  },
+  "palette": {
+    "title": "navy",
+    "footer_rule": "blue",
+    "footer_text": "muted",
+    "dark_title": "white",
+    "dark_footer": "ice",
+    "toc_divider": "blue",
+    "toc_number": "navy",
+    "capsule_fill": "light_bg",
+    "capsule_border": "card_border"
+  },
+  "baseline_layout": {
+    "canvas_in": [
+      13.333,
+      7.5
+    ],
+    "title_grid": {
+      "cat_top": 0.42,
+      "ttl_top": 0.62,
+      "category_pt": 10,
+      "title_pt": 22,
+      "box_width": 10.5,
+      "intro_box_width": 7.0,
+      "block_bottom_margin": 0.02
+    },
+    "footer": {
+      "pt": 8.5,
+      "rule_y": 7.35,
+      "bottom_limit": 7.3
+    }
+  },
+  "form_measurement": {
+    "thresholds": {
+      "fullbleed_union": 0.95,
+      "gap_tol": 0.05,
+      "title_only_min_pt": 24.0,
+      "skip_union_lo": 0.69,
+      "skip_union_hi": 0.95,
+      "skip_top_gap": 0.25,
+      "promote_area_lo": 0.1,
+      "promote_area_hi": 0.6,
+      "promote_font_pt": 22.0,
+      "promote_repeat_min": 2,
+      "dark_fullbleed": 0.95,
+      "dark_luminance_max": 110.0,
+      "dark_luminance_band": 20,
+      "no_shift_union": 0.69,
+      "shell_single_picture": 1,
+      "collage_min_pictures": 2,
+      "containment_gap": 0.0,
+      "max_render_pages": 8,
+      "render_dpi": 70,
+      "sampling_grid": 60
+    },
+    "vocabulary": {
+      "layout_markers": {
+        "title": [
+          "标题",
+          "title"
+        ],
+        "blank": [
+          "空白",
+          "blank"
+        ],
+        "shell": [
+          "封面",
+          "cover",
+          "目录",
+          "toc",
+          "agenda"
+        ]
+      },
+      "form_classes": {
+        "remove": "remove_source_pages",
+        "promote": "promote_heading_pages",
+        "skip": "footer_skip_pages",
+        "dark": "dark_pages",
+        "standalone": "standalone_pages",
+        "no_shift": "no_shift_pages"
+      },
+      "confidence_levels": [
+        "high",
+        "medium",
+        "low"
+      ],
+      "standalone_rule": "union(dark, no_shift)"
+    }
+  }
+}

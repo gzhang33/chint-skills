@@ -1,0 +1,7 @@
+interface:
+  display_name: "正泰幻灯片制作"
+  short_description: "CHINT 2026 PPT 生成、改版与换壳"
+  default_prompt: "使用 $chint-ppt 帮我制作或修改 PPT。"
+
+policy:
+  allow_implicit_invocation: true

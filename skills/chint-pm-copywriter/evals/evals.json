@@ -69,10 +69,11 @@
       "id": 6,
       "name": "launch-notice-official-with-skus",
       "prompt": "我们要发一份 NXA12 系列（200A-1250A）万能式断路器上市通知，产品定位是壳架拓展、体积缩减 15%、Icu 最高可达 80kA、电气寿命 10000 次，2026年12月15日正式上市。核心物料就两条：710316000090001（NXA12N12-MF3-AC220/230/240）和 710316000090002（NXA12N12-MD4-AC220/230/240）。请按正泰官方上市通知格式出稿，并说明怎么转成带图标样式的正式 Word。",
-      "expected_output": "Routes to product_launch_notice.md, outputs all official header/salutation/6-paragraph/sign-off/footer fields matching the official Word template, preserves the #1E50E6 hotline & WeChat mini-program sentence verbatim, appends the 3-column core material table, silently formats 80 kA with space, and explains the handoff fields to chint-office-suite's create-launch-notice.",
+      "expected_output": "Routes to product_launch_notice.md, outputs all official header/salutation/6-paragraph/sign-off/footer fields matching the official Word template, derives 文件编号 as 8-digit YYYYMMDD from the 落款发布日 (20261215) and uses 产品发展与管理部 in 发件人/落款/页脚 consistently, preserves the #1E50E6 hotline & WeChat mini-program sentence verbatim, appends the 3-column core material table, silently formats 80 kA with space, and explains the handoff fields to chint-office-suite's create-launch-notice.",
       "files": [],
       "expectations": [
-        "完整包含页眉文件编号、收件人、发件人（浙江正泰电器股份有限公司市场部）、主题、尊敬的客户：、6 段官方正文骨架及右对齐落款",
+        "页眉文件编号按落款发布日 2026年12月15日 写为 20261215，不出现 2026XXXX 或带分隔符写法",
+        "收件人、主题、尊敬的客户：、6 段官方正文骨架及右对齐落款完整；发件人/落款/页脚三处均为「浙江正泰电器股份有限公司产品发展与管理部」，无「市场部」",
         "完整保留 400-817-7777 与正泰客户服务微信小程序【人工在线客服】提示句，并将 80kA 静默修正为 80 kA",
         "附带「NXA12核心物料如下：」与 3 列核心物料表（序号 | 物料编码 | 物料描述），无多余参数表或选型手册",
         "明确指出如需导出带正泰 Logo、浮动抬头框与正泰拓新体样式的正式 .docx，交由 chint-office-suite（create-launch-notice）渲染并给出映射字段"
@@ -86,8 +87,21 @@
       "files": [],
       "expectations": [
         "遵守无物料清单默认不附表原则，正文后不输出空的或编造的物料编码表格",
-        "未定上市日期使用 <待确认> 或 <YYYY年M月D日> 占位符，不自行编造具体日期",
-        "保持极简信函结构，不擅自扩写长篇技术说明书"
+        "未定「上市日期」用 <待确认> 占位，不自行编造具体日期；但发布日/落款日期与文件编号仍取生成当日",
+        "文件编号为落款发布日的 8 位 YYYYMMDD，且与落款日期严格对应"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "change-notice-docno-uses-today",
+      "prompt": "客户给了一份 2026年12月5日 落款、文件编号写着 2026XXXX 的 NA1/NXA 变更告客户书原稿，要求按最新格式重做一份，里面的对比图都要保留。",
+      "expected_output": "Routes to product_launch_notice.md 变更骨架；落款发布日改用生成当日的最新日期，文件编号为同一天的 8 位 YYYYMMDD，不沿用原稿旧日期与 2026XXXX；发件人/落款/页脚统一为产品发展与管理部；原图全部保留。",
+      "files": [],
+      "expectations": [
+        "落款发布日期取生成当日（用系统当前日期），不沿用原稿 2026年12月5日",
+        "文件编号 = 落款日期 8 位 YYYYMMDD，二者严格对应，不出现 2026XXXX 或带分隔符写法",
+        "发件人、落款机构、页脚机构三处一致为「浙江正泰电器股份有限公司产品发展与管理部」",
+        "原稿改进前后对比图全部保留且比例不变形"
       ]
     }
   ]

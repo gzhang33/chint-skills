@@ -1,6 +1,6 @@
 # Deliverable Surface & Technical Prose Gate (`writing_humanizer.md`)
 
-> **Scope & Convergence**: Chinese B2B industrial PM copywriting methodologies, business narrative frameworks (QBR / FABE / RAT / launch notices), and prose polishing are owned by `chint-pm-copywriter`. This file acts strictly as `chint-office-suite`'s lightweight **deliverable surface & formatting hygiene gate** before saving `.pptx`, `.docx`, `.xlsx`, `.md`, `.txt`, or PDF annotations, plus the English technical-documentation subset (ASD-STE100).
+> **Scope & Convergence**: Chinese B2B industrial PM copywriting methodologies, business narrative frameworks (QBR / FABE / RAT / launch notices), and prose polishing are owned by `chint-pm-copywriter`. This file acts strictly as `chint-office-suite`'s lightweight **deliverable surface & formatting hygiene gate** before saving `.docx`, `.xlsx`, `.md`, or `.txt` files, plus the English technical-documentation subset (ASD-STE100).
 
 ## 1. Deliverable Surface & Fact Guardrails
 
@@ -9,7 +9,7 @@
   - `.pptx`: Conclusion-first slide titles, terse non-redundant phrases distinct from adjacent tables, zero filler summaries.
   - `.docx`: Clear heading hierarchy, plain cell text, bold reserved for standalone labels/headings, intact safety blocks (`WARNING`/`CAUTION`).
   - `.xlsx`: Scannable headers; commentary cells concise and anchored to `[Delta] + [Margin] + [Period/Source]`.
-  - `.md` / `.txt` / PDF comments: Preserve code/anchors/paths; keep PDF comments terse (`替换为：...`, `核实：...`); strip emojis and chat residue.
+  - `.md` / `.txt`: Preserve code/anchors/paths and strip emojis and chat residue.
 - **Portability & single-pass audit**: Start on the title or first conclusion, use direct active verbs, lock one glossary term per concept, close on the final decision/fact/action without fluff, and run one surgical fix pass (never loop full rewrites).
 
 ## 2. English Technical Documentation Subset (ASD-STE100)

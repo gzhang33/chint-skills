@@ -16,7 +16,7 @@ description: "CHINT B2B industrial Product Manager (PM) specialized pure-content
 | **行业表达与高管汇报**（QBR 复盘、宏观大盘洞察、竞品动向、异动归因、项目降本五步法） | [references/workflows/executive_industry_reporting.md](references/workflows/executive_industry_reporting.md) |
 | **FABE 产品卖点润色**（价值主张卡片式、一句式卖点、样册卖点、销售话术升维） | [references/workflows/fabe_value_proposition.md](references/workflows/fabe_value_proposition.md) |
 | **RAT 立项内容整理**（立项评审、立项表 PM 范围 12 栏目、行业枚举、六问自检） | [references/workflows/rat_project_initiation.md](references/workflows/rat_project_initiation.md) |
-| **产品上市通知 / 告客户书**（官方标准格式文案、可选核心物料三列表及正式 Word 成稿交接） | [references/workflows/product_launch_notice.md](references/workflows/product_launch_notice.md) |
+| **产品上市通知 / 变更告客户书**（中英文双版式：中文红蓝 VI 模板、英文 PCN 模板，文件编号=发布日 YYYYMMDD、发布日默认取生成当日最新日期、发布部门=产品发展与管理部、可选核心物料三列表、变更对比表及正式 Word 成稿交接） | [references/workflows/product_launch_notice.md](references/workflows/product_launch_notice.md) |
 
 ## 通用写作底座
 
@@ -29,6 +29,6 @@ description: "CHINT B2B industrial Product Manager (PM) specialized pure-content
 
 ## 严格能力边界（纯内容，不越界）
 
-- **文档排版与文件读写**：Word/Excel/MD 生成（含调用官方母版输出正式上市通知 `.docx`）、2026 VI PPTX 制作改版、全册勘误与 PDF 批注 → 交 `chint-office-suite`。
+- **文档排版与文件读写**：Word/Excel/MD 生成（含调用官方母版输出正式上市通知 `.docx`）→ 交 `chint-office-suite`；2026 VI PPTX 制作改版 → 交 `chint-ppt`；全册勘误、GB/IEC 检查与 PDF 批注 → 交 `chint-catalogue-annotation`。
 - **销售取数与财务口径核定**：原始数据透视、明细查数与脱敏口径核对 → 在 DAP 桌面分析工具完成，仅带汇总结果进入写作。
 - **双标技术翻译**：IEC 60947-2 / GB/T 14048.2 / UL 489/1066 翻译与附件解码 → 交 `chint-translation`。

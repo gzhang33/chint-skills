@@ -1,17 +1,12 @@
 name: chint-office-suite
-version: 2.0.0
-description: "Unified CHINT document workbench for creation, editing, structured extraction, proofreading/compliance auditing (L1/L2/L3+IEC), CHINT 2026 VI PowerPoint deck generation/editing, and non-destructive 3-tier PDF annotation across .pptx, .pdf, .docx/.doc, .xlsx/.xlsm/.xls, .md, and .txt."
+version: 3.0.0
+description: "CHINT structured document extraction and branded Word/Excel authoring. Proofreading/GB-IEC/PDF annotation moved to chint-catalogue-annotation; PPT creation and re-shelling moved to chint-ppt."
 author: CHINT PM Team
 tags:
   - office
   - document
-  - pptx
-  - pdf
+  - extraction
   - docx
   - xlsx
   - markdown
-  - proofreading
-  - audit
-  - pdf-annotation
-  - extraction
   - chint

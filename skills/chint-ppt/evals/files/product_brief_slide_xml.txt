@@ -1,0 +1,39 @@
+# product_brief 幻灯片 XML 文本夹具
+# 说明：以下内容来自仅含 ppt/slides/slideN.xml 的最小 ZIP，缺少 [Content_Types].xml、rels、母版和主题，不是可打开的 PPTX；只能用于 XML/文本定位分析。
+
+===== ppt/slides/slide1.xml =====
+<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:bodyPr/><a:p><a:r><a:t>正常页 1</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>
+
+===== ppt/slides/slide2.xml =====
+<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:bodyPr/><a:p><a:r><a:t>正常页 2</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>
+
+===== ppt/slides/slide3.xml =====
+<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:bodyPr/><a:p><a:r><a:t>正常页 3</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>
+
+===== ppt/slides/slide4.xml =====
+<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:bodyPr/><a:p><a:r><a:t>正常页 4</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>
+
+===== ppt/slides/slide5.xml =====
+<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:bodyPr/><a:p><a:r><a:t>正常页 5</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>
+
+===== ppt/slides/slide6.xml =====
+<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:bodyPr/><a:p><a:r><a:t>正常页 6</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>
+
+===== ppt/slides/slide7.xml =====
+<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:bodyPr/><a:p><a:r><a:t>额定电流调节范围 63~32A</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>
+
+===== ppt/slides/slide8.xml =====
+<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:bodyPr/><a:p><a:r><a:t>正常页 8</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>
+
+===== ppt/slides/slide9.xml =====
+<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:bodyPr/><a:p><a:r><a:t>正常页 9</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>
+
+===== ppt/slides/slide10.xml =====
+<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:bodyPr/><a:p><a:r><a:t>正常页 10</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>
+
+===== ppt/slides/slide11.xml =====
+<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:bodyPr/><a:p><a:r><a:t>正常页 11</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>
+
+===== ppt/slides/slide12.xml =====
+<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:bodyPr/><a:p><a:r><a:t>安装地点：海拨不超过 2000m</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>
+

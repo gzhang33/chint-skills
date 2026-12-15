@@ -1,0 +1,46 @@
+[
+  {
+    "query": "我这有一份老版本的汇报 slide.pptx，老板嫌界面太土了，帮我直接换成今年正泰最新视觉样式，里面的业务内容一页都别删。",
+    "should_trigger": true
+  },
+  {
+    "query": "帮我把 NXA 昆仑系列产品资料做成一份 12 页的 2026 版式产品介绍 PPT，用正泰拓新体和标准表格布局。",
+    "should_trigger": true
+  },
+  {
+    "query": "这版汇报先别动结构，只把第 8 页表格里的额定电流数值和两个错别字改掉，输出一个新版本。",
+    "should_trigger": true
+  },
+  {
+    "query": "把这份销售汇报里的柱状图数据更新成最新半年报，图表样式和位置保持不变。",
+    "should_trigger": true
+  },
+  {
+    "query": "帮我把这份 PPT 里的产品图片替换成新的渲染图，并在第 5 页插入一张渠道地图。",
+    "should_trigger": true
+  },
+  {
+    "query": "第 6 页那个组合形状里的产品名称写错了，不要拆散组合，直接把里面的文字改过来。",
+    "should_trigger": true
+  },
+  {
+    "query": "领导明早要用的产品介绍 ppt（Desktop/nxa_v3_draft.pptx）我总觉得里面有错别字或者数字前后对不上，帮我快速顺一遍找下硬伤。",
+    "should_trigger": false
+  },
+  {
+    "query": "按照最新的 RAT 立项模板，帮我把下一代框架断路器的项目背景、目标成本和研发里程碑填进立项一页纸里，先不用生成 PPT。",
+    "should_trigger": false
+  },
+  {
+    "query": "帮我检查这份样本册 PDF 第 24 页的参数矛盾，并把修改意见以批注写到 PDF 副本里。",
+    "should_trigger": false
+  },
+  {
+    "query": "检查一下我们 Web 仪表盘前端页面的配色、字体大小、Logo 留白是否符合正泰品牌 VI 视觉规范，并导出 CSS Token。",
+    "should_trigger": false
+  },
+  {
+    "query": "帮我在销售明细表 sales_2026.xlsx 里新建一个数据透视表，按行业统计 NXA 系列同比替换率并画一张柱状图。",
+    "should_trigger": false
+  }
+]

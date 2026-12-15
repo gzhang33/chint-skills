@@ -1,0 +1,7 @@
+interface:
+  display_name: "办公文档提取生成"
+  short_description: "结构化提取与品牌 Word/Excel 生成"
+  default_prompt: "使用 $chint-office-suite 提取文档内容或生成品牌 Office 文件。"
+
+policy:
+  allow_implicit_invocation: true

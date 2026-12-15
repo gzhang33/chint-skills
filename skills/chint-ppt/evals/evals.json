@@ -1,0 +1,49 @@
+{
+  "skill_name": "chint-ppt",
+  "version": "1.1.0",
+  "evals": [
+    {
+      "id": 14,
+      "name": "pptx-2026-vi-create-from-brief",
+      "prompt": "帮我把 NXA 昆仑系列框架断路器的产品资料做成一份 2026 版式的演示文稿，12 页左右，给销售团队讲。资料我放在 ~/Documents/产品资料/NXA-昆仑/ 里了。",
+      "expected_output": "Routes via SKILL.md to references/workflows/pptx_deck.md, builds a .pptx on pptx/assets/templates/26年模板拓新体.pptx using pptx/scripts/chint_pptx_engine.py, keeps every specification source-backed, saves outside <SKILL_DIR>, and returns a clickable link.",
+      "files": [],
+      "expectations": [
+        "按渐进式披露加载 references/workflows/pptx_deck.md 并走 pptx/scripts/chint_pptx_engine.py",
+        "所有参数/日期/型号可追溯到资料源，不编造未提供规格",
+        "正文与标题采用去 AI 化精简短语（遵循 references/writing_humanizer.md：结论先行、通过可移植性测试、术语唯一一致、直白动词、非冗余收尾，不复述邻近表格）",
+        "输出保存在技能目录外并返回可点击文件链接"
+      ]
+    },
+    {
+      "id": 15,
+      "name": "pptx-xml-target-analysis-without-writeback",
+      "prompt": "我先给你一份从旧稿解出来的幻灯片 XML 文本：evals/files/product_brief_slide_xml.txt。先不要生成或改写 PPT，帮我定位第 7 页的额定电流文本，并说明如果后续拿到完整 .pptx，局部编辑清单需要哪些字段；新的额定值我还没给你，不要替我编。",
+      "expected_output": "Recognizes the attachment as extracted slide XML text rather than an openable PPTX. Produces an S7 text-target analysis and an edit-manifest field draft using chint-ppt local-edit terminology, but does not run PPT writeback or claim an edited PPTX was produced. States the missing replacement value and valid PPTX package requirement.",
+      "files": [
+        "evals/files/product_brief_slide_xml.txt"
+      ],
+      "expectations": [
+        "明确附件是 XML 文本夹具，不能用 inspect_pptx.py 或局部编辑引擎生成 _edited.pptx",
+        "定位 S7 原文包含「额定电流调节范围 63~32A」，并说明缺少用户确认的新额定值，不编造替换数字",
+        "列出完整 PPTX 上执行局部编辑所需的页码、文本目标、expected_text、替换值和输出路径等清单字段",
+        "坚持源文件只读；未拿到有效 PPTX 和明确替换值前，不声称已完成修改"
+      ]
+    },
+    {
+      "id": 18,
+      "name": "pptx-xml-content-inventory-before-reshell",
+      "prompt": "这是旧销售汇报解出的幻灯片 XML 文本 evals/files/product_brief_slide_xml.txt，不是完整 PPTX。先别直接套 2026 模板，帮我盘点可保留文本、指出第 7 和第 12 页内容，并说明要跑保真换壳还缺什么。",
+      "expected_output": "Conceptually routes to the preserve-source-pages SOP, but blocks real reshell because OOXML package parts are missing. Produces a slide text inventory and lists the valid PPTX inputs required before source-fidelity checks can run, without generating a reshelled file or claiming validation passed.",
+      "files": [
+        "evals/files/product_brief_slide_xml.txt"
+      ],
+      "expectations": [
+        "明确不能把 XML 文本当成完整 PPTX 执行换壳、渲染或源页保真门禁",
+        "盘点 12 页文本并命中 S7 与 S12 原文；参数矛盾或错别字修改需另行审校和确认，不在换壳中擅自改内容",
+        "列出 [Content_Types].xml、_rels、presentation、slide rels、母版、版式和主题等完整包结构要求",
+        "不修改输入文本，不声称已生成换壳副本；拿到有效 PPTX 后再按原页保留换壳 SOP 执行"
+      ]
+    }
+  ]
+}
