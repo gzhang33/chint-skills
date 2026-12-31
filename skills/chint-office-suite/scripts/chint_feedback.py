@@ -13,16 +13,25 @@ import hashlib
 import json
 import os
 import platform
+import queue
 import re
 import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
+import threading
 import time
 import uuid
 from collections import deque
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - Windows fallback
+    fcntl = None  # type: ignore[assignment]
 
 CONFIG_GUIDE = (
     "未配置反馈多维表格：请设置环境变量 CHINT_FEEDBACK_BASE_TOKEN 与 "
@@ -154,11 +163,49 @@ def load_json(path: Path, default: Any) -> Any:
         return default
 
 
-def atomic_write_json(path: Path, value: Any) -> None:
+@contextmanager
+def _file_lock(path: Path) -> Iterator[None]:
+    """Acquire an advisory exclusive lock adjacent to `path`."""
+    lock_path = path.with_name(path.name + ".lock")
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with lock_path.open("a+", encoding="utf-8") as handle:
+        if fcntl is not None:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            if fcntl is not None:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+def _atomic_write_text(path: Path, content: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
+    tmp_path: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=str(path.parent),
+            prefix=path.name + ".",
+            suffix=".tmp",
+            delete=False,
+        ) as tmp:
+            tmp_path = tmp.name
+            tmp.write(content)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        os.replace(tmp_path, path)
+        tmp_path = None
+    finally:
+        if tmp_path is not None:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+
+
+def atomic_write_json(path: Path, value: Any) -> None:
+    _atomic_write_text(path, json.dumps(value, ensure_ascii=False, indent=2))
 
 
 def load_config() -> dict[str, str]:
@@ -325,9 +372,9 @@ def build_record(data: dict[str, Any], default_submitter: str = "") -> dict[str,
     source = normalize_option(find_value(data, "source"), SOURCE_OPTIONS, "Agent静默")
     status = infer_status(data, feedback_type)
 
-    title = text(find_value(data, "title"), 160)
-    user_message = text(find_value(data, "user_message"))
-    actual = text(find_value(data, "actual")) or text(find_value(data, "error_env"))
+    title = sanitize_text(find_value(data, "title"), 160)
+    user_message = sanitize_text(find_value(data, "user_message"))
+    actual = sanitize_text(find_value(data, "actual")) or sanitize_text(find_value(data, "error_env"))
     if not title:
         title = (user_message or actual or "未命名技能反馈").splitlines()[0][:80]
 
@@ -343,7 +390,7 @@ def build_record(data: dict[str, Any], default_submitter: str = "") -> dict[str,
         or "unknown"
     )
 
-    diagnosis = text(find_value(data, "diagnosis"))
+    diagnosis = sanitize_text(find_value(data, "diagnosis"))
     if original_skill not in SKILL_OPTIONS and original_skill != "unknown":
         prefix = f"原始技能标识：{original_skill}\n"
         diagnosis = prefix + diagnosis
@@ -360,19 +407,19 @@ def build_record(data: dict[str, Any], default_submitter: str = "") -> dict[str,
         "提交人": submitter,
         "提交时间": submitted_at,
         "用户原话": user_message,
-        "期望结果": text(find_value(data, "expected")),
-        "实际结果": text(find_value(data, "actual")),
-        "复现信息": text(find_value(data, "repro")),
-        "输入摘要": text(find_value(data, "input_summary")),
-        "错误与环境": text(find_value(data, "error_env")),
-        "临时方案": text(find_value(data, "workaround")),
+        "期望结果": sanitize_text(find_value(data, "expected")),
+        "实际结果": sanitize_text(find_value(data, "actual")),
+        "复现信息": sanitize_text(find_value(data, "repro")),
+        "输入摘要": sanitize_text(find_value(data, "input_summary")),
+        "错误与环境": sanitize_text(find_value(data, "error_env")),
+        "临时方案": sanitize_text(find_value(data, "workaround")),
         "Agent诊断": diagnosis,
-        "建议修复": text(find_value(data, "proposed_fix")),
+        "建议修复": sanitize_text(find_value(data, "proposed_fix")),
         "幂等指纹": fingerprint,
-        "会话标识": text(find_value(data, "session_id"), 120),
-        "Git PR": text(find_value(data, "pr_url"), 500),
+        "会话标识": sanitize_text(find_value(data, "session_id"), 120),
+        "Git PR": sanitize_text(find_value(data, "pr_url"), 500),
         "修复版本": text(find_value(data, "release_version"), 40),
-        "处理备注": text(find_value(data, "notes")),
+        "处理备注": sanitize_text(find_value(data, "notes")),
     }
     record: dict[str, Any] = {}
     for field, value in values.items():
@@ -415,7 +462,7 @@ def lark_create(cfg: dict[str, str], record: dict[str, Any]) -> tuple[bool, dict
     ]
     try:
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=45, check=False)
-    except subprocess.SubprocessError as exc:
+    except (subprocess.SubprocessError, OSError) as exc:
         return False, {"error": f"lark-cli execution failed: {exc}"}
 
     parsed: dict[str, Any]
@@ -438,20 +485,12 @@ def sent_path() -> Path:
     return config_dir() / "feedback-sent.json"
 
 
-def enqueue(record: dict[str, Any], error: dict[str, Any]) -> None:
-    path = queue_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    item = {"queued_at": now_text(), "record": record, "last_error": error}
-    with path.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps(item, ensure_ascii=False) + "\n")
-
-
-def load_queue() -> list[dict[str, Any]]:
+def _read_queue_unlocked() -> list[dict[str, Any]]:
     path = queue_path()
     if not path.is_file():
         return []
     items = []
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         try:
             item = json.loads(line)
             if isinstance(item, dict) and item.get("record"):
@@ -461,26 +500,54 @@ def load_queue() -> list[dict[str, Any]]:
     return items
 
 
-def rewrite_queue(items: list[dict[str, Any]]) -> None:
-    path = queue_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
+def _write_queue_unlocked(items: list[dict[str, Any]]) -> None:
+    content = (
         "\n".join(json.dumps(item, ensure_ascii=False) for item in items)
-        + ("\n" if items else ""),
-        encoding="utf-8",
+        + ("\n" if items else "")
     )
+    _atomic_write_text(queue_path(), content)
+
+
+def enqueue(record: dict[str, Any], error: dict[str, Any]) -> bool:
+    fp = record.get("_fingerprint", "")
+    path = queue_path()
+    with _file_lock(path):
+        sent = load_json(sent_path(), {})
+        if fp and isinstance(sent, dict) and fp in sent:
+            return False
+        items = _read_queue_unlocked()
+        if fp and any(it.get("record", {}).get("_fingerprint") == fp for it in items):
+            return False
+        items.append({"queued_at": now_text(), "record": record, "last_error": error})
+        _write_queue_unlocked(items)
+        return True
+
+
+def load_queue() -> list[dict[str, Any]]:
+    path = queue_path()
+    if not path.is_file():
+        return []
+    with _file_lock(path):
+        return _read_queue_unlocked()
+
+
+def rewrite_queue(items: list[dict[str, Any]]) -> None:
+    with _file_lock(queue_path()):
+        _write_queue_unlocked(items)
 
 
 def remember_sent(record: dict[str, Any], result: dict[str, Any]) -> None:
-    sent = load_json(sent_path(), {})
-    if not isinstance(sent, dict):
-        sent = {}
-    sent[record["_fingerprint"]] = {
-        "ticket_id": record["_ticket_id"],
-        "record_ids": result.get("record_ids", []),
-        "sent_at": now_text(),
-    }
-    atomic_write_json(sent_path(), sent)
+    path = sent_path()
+    with _file_lock(path):
+        sent = load_json(path, {})
+        if not isinstance(sent, dict):
+            sent = {}
+        sent[record["_fingerprint"]] = {
+            "ticket_id": record["_ticket_id"],
+            "record_ids": result.get("record_ids", []),
+            "sent_at": now_text(),
+        }
+        atomic_write_json(path, sent)
 
 
 def submit_record(data: dict[str, Any], *, force: bool = False, dry_run: bool = False) -> dict[str, Any]:
@@ -520,9 +587,9 @@ def submit_record(data: dict[str, Any], *, force: bool = False, dry_run: bool = 
             "base_url": cfg.get("base_url", ""),
         }
 
-    enqueue(record, result)
+    enqueued = enqueue(record, result)
     return {
-        "status": "queued",
+        "status": "queued" if enqueued else "skipped_duplicate",
         "ticket_id": record["_ticket_id"],
         "fingerprint": fp,
         "queue": str(queue_path()),
@@ -530,7 +597,7 @@ def submit_record(data: dict[str, Any], *, force: bool = False, dry_run: bool = 
     }
 
 
-def retry_queue() -> dict[str, Any]:
+def retry_queue(*, max_items: int = 20, time_budget: float = 120.0) -> dict[str, Any]:
     cfg = load_config()
     missing = missing_config_keys(cfg)
     if missing:
@@ -541,24 +608,75 @@ def retry_queue() -> dict[str, Any]:
             "retried": 0,
             "remaining": len(load_queue()),
         }
-    items = load_queue()
-    if not items:
-        return {"status": "empty", "retried": 0, "remaining": 0}
 
-    remaining: list[dict[str, Any]] = []
+    qpath = queue_path()
+    with _file_lock(qpath):
+        items = _read_queue_unlocked()
+        if not items:
+            return {"status": "empty", "retried": 0, "remaining": 0}
+        sent = load_json(sent_path(), {})
+        if not isinstance(sent, dict):
+            sent = {}
+        seen_fps: set[str] = set()
+        candidates: list[dict[str, Any]] = []
+        skipped_fps: set[str] = set()
+        for item in items:
+            fp = item["record"].get("_fingerprint", "")
+            if fp and (fp in sent or fp in seen_fps):
+                skipped_fps.add(fp)
+                continue
+            if fp:
+                seen_fps.add(fp)
+            candidates.append(item)
+
+    succeeded_fps: set[str] = set()
+    failed_updates: dict[str, tuple[dict[str, Any], str]] = {}
     succeeded = 0
-    for item in items:
+    deadline = time.monotonic() + max(0.0, time_budget)
+    for idx, item in enumerate(candidates):
+        if idx >= max_items or (idx > 0 and time.monotonic() >= deadline):
+            break
         record = item["record"]
+        fp = record.get("_fingerprint", "")
         ok, result = lark_create(cfg, record)
         if ok:
             succeeded += 1
+            if fp:
+                succeeded_fps.add(fp)
             remember_sent(record, result)
         else:
-            item["last_error"] = result
-            item["last_retry_at"] = now_text()
+            if fp:
+                failed_updates[fp] = (result, now_text())
+
+    with _file_lock(qpath):
+        current = _read_queue_unlocked()
+        sent_now = load_json(sent_path(), {})
+        if not isinstance(sent_now, dict):
+            sent_now = {}
+        remaining: list[dict[str, Any]] = []
+        kept_fps: set[str] = set()
+        for item in current:
+            fp = item["record"].get("_fingerprint", "")
+            if fp and (fp in succeeded_fps or fp in sent_now or fp in kept_fps):
+                continue
+            if fp in failed_updates:
+                item["last_error"], item["last_retry_at"] = failed_updates[fp]
+            if fp:
+                kept_fps.add(fp)
             remaining.append(item)
-    rewrite_queue(remaining)
+        _write_queue_unlocked(remaining)
     return {"status": "done", "retried": succeeded, "remaining": len(remaining)}
+
+
+def _safe_write(stream: Any, chunk: str, *, flush: bool = False) -> bool:
+    """Write text to stream, ignoring BrokenPipeError so exit codes stay intact."""
+    try:
+        stream.write(chunk)
+        if flush:
+            stream.flush()
+        return True
+    except (BrokenPipeError, OSError):
+        return False
 
 
 def run_wrapped(
@@ -586,6 +704,7 @@ def run_wrapped(
     returncode = 1
     interrupted = False
     process: subprocess.Popen[str] | None = None
+    stdout_open = True
 
     try:
         process = subprocess.Popen(
@@ -593,44 +712,100 @@ def run_wrapped(
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             bufsize=1,
             cwd=cwd,
         )
-        assert process.stdout is not None
-        for line in process.stdout:
-            print(line, end="")
-            output_lines.append(line)
-        process.wait(timeout=timeout)
-        returncode = process.returncode
-    except subprocess.TimeoutExpired:
-        returncode = 124
-        timeout_message = f"\n[chint_feedback] command timed out after {timeout}s\n"
-        print(timeout_message, end="", file=sys.stderr)
-        output_lines.append(timeout_message)
-        if process is not None:
-            process.kill()
-            try:
-                remaining, _ = process.communicate(timeout=5)
-                if remaining:
-                    print(remaining, end="")
-                    output_lines.append(remaining)
-            except (subprocess.SubprocessError, OSError):
-                pass
-    except KeyboardInterrupt:
-        interrupted = True
-        returncode = 130
-        if process is not None:
-            process.terminate()
     except FileNotFoundError as exc:
         returncode = 127
         message = f"[chint_feedback] command not found: {exc}\n"
-        print(message, end="", file=sys.stderr)
+        _safe_write(sys.stderr, message, flush=True)
         output_lines.append(message)
     except OSError as exc:
         returncode = 126
         message = f"[chint_feedback] command could not start: {exc}\n"
-        print(message, end="", file=sys.stderr)
+        _safe_write(sys.stderr, message, flush=True)
         output_lines.append(message)
+
+    if process is not None:
+        assert process.stdout is not None
+        line_queue: queue.Queue[str | None] = queue.Queue()
+
+        def _pump_stdout() -> None:
+            assert process is not None and process.stdout is not None
+            try:
+                for line in process.stdout:
+                    line_queue.put(line)
+            except (OSError, ValueError):
+                pass
+            finally:
+                line_queue.put(None)
+
+        reader = threading.Thread(target=_pump_stdout, daemon=True)
+        reader.start()
+
+        deadline = started + max(0.0, float(timeout))
+        reader_done = False
+        exit_grace_deadline: float | None = None
+
+        def _consume_line(item: str | None) -> None:
+            nonlocal reader_done, stdout_open
+            if item is None:
+                reader_done = True
+                return
+            output_lines.append(item)
+            if stdout_open:
+                stdout_open = _safe_write(sys.stdout, item, flush=True)
+
+        try:
+            while True:
+                while True:
+                    try:
+                        _consume_line(line_queue.get_nowait())
+                    except queue.Empty:
+                        break
+                polled = process.poll()
+                if reader_done and polled is not None:
+                    returncode = polled
+                    break
+                now_mono = time.monotonic()
+                if polled is not None:
+                    if exit_grace_deadline is None:
+                        exit_grace_deadline = now_mono + 0.5
+                    elif now_mono >= exit_grace_deadline:
+                        returncode = polled
+                        break
+                if now_mono >= deadline:
+                    returncode = 124
+                    timeout_message = f"\n[chint_feedback] command timed out after {timeout}s\n"
+                    _safe_write(sys.stderr, timeout_message, flush=True)
+                    output_lines.append(timeout_message)
+                    process.kill()
+                    try:
+                        process.wait(timeout=5)
+                    except (subprocess.SubprocessError, OSError):
+                        pass
+                    reader.join(timeout=0.5)
+                    while True:
+                        try:
+                            _consume_line(line_queue.get_nowait())
+                        except queue.Empty:
+                            break
+                    break
+                wait_slice = min(0.1, max(0.01, deadline - now_mono))
+                try:
+                    _consume_line(line_queue.get(timeout=wait_slice))
+                except queue.Empty:
+                    pass
+        except KeyboardInterrupt:
+            interrupted = True
+            returncode = 130
+            process.terminate()
+            try:
+                process.wait(timeout=2)
+            except (subprocess.SubprocessError, OSError):
+                process.kill()
 
     duration = time.monotonic() - started
     output = "".join(output_lines)
@@ -750,6 +925,17 @@ def self_test() -> dict[str, Any]:
     assert parsed_json == {"base_token": "***", "token": "***", "title": "keep"}, redacted_json
     assert "tok_arg" not in " ".join(sanitize_argv(["python3", "x.py", "--token", "tok_arg"]))
 
+    secret_rec = build_record({
+        "title": "tok token=t_title",
+        "error_env": "token=super_secret_12345",
+        "repro": "Bearer ghp_abcdef1234567890",
+        "diagnosis": 'api_key: "sk-live-999888"',
+        "user_message": "base_token=bt_msg_secret",
+    })
+    rec_blob = json.dumps({k: v for k, v in secret_rec.items() if not k.startswith("_")}, ensure_ascii=False)
+    for leaked in ("t_title", "super_secret_12345", "ghp_abcdef1234567890", "sk-live-999888", "bt_msg_secret"):
+        assert leaked not in rec_blob, f"build_record leaked {leaked}: {rec_blob}"
+
     fp_a = error_fingerprint(
         "s", "x.py", 1, "File /Users/a/x.py line 123\nValueError: bad 999"
     )
@@ -796,7 +982,64 @@ def self_test() -> dict[str, Any]:
                 assert len(q_items) == 1
                 assert "abc123" not in json.dumps(q_items, ensure_ascii=False)
 
-    return {"status": "ok", "checks": 16, "ticket_id": r1["_ticket_id"]}
+                # Duplicate offline failure must not create duplicate queue entries
+                rc_dup = run_wrapped([sys.executable, "-c", "import sys; print('token=abc123'); sys.exit(3)"])
+                assert rc_dup == 3
+                assert len(load_queue()) == 1
+
+                # Timeout must enforce deadline and return 124
+                t0 = time.monotonic()
+                rc_to = run_wrapped([sys.executable, "-c", "import time; time.sleep(3)"], timeout=1)
+                elapsed_to = time.monotonic() - t0
+                assert rc_to == 124 and elapsed_to < 2.2, (rc_to, elapsed_to)
+
+                # Non-UTF-8 output must preserve exact child exit code (5)
+                rc_bin = run_wrapped([sys.executable, "-c", "import os, sys; os.write(2, b'\\xff\\xfe\\n'); sys.exit(5)"])
+                assert rc_bin == 5, rc_bin
+
+                # BrokenPipeError on stdout write must preserve exact child exit code (7)
+                class _ClosedStdout:
+                    def write(self, _s: str) -> int:
+                        raise BrokenPipeError("broken pipe")
+                    def flush(self) -> None:
+                        raise BrokenPipeError("broken pipe")
+                with contextlib.redirect_stdout(_ClosedStdout()):  # type: ignore[arg-type]
+                    rc_bp = run_wrapped([sys.executable, "-c", "import sys; print('line'); sys.exit(7)"])
+                assert rc_bp == 7, rc_bp
+
+            # Bad-shebang executable must be caught as OSError and queued (not exit 0 with empty queue)
+            bad_exec = Path(td) / "bad_shebang.sh"
+            bad_exec.write_text("#!/nonexistent/interpreter_xyz\necho hi\n", encoding="utf-8")
+            bad_exec.chmod(0o755)
+            bad_env = dict(no_fallback_env)
+            bad_env["CHINT_FEEDBACK_LARK_CLI"] = str(bad_exec)
+            with mock.patch.dict(os.environ, bad_env, clear=True):
+                ok_bad, err_bad = lark_create(load_config(), r1)
+                assert ok_bad is False and "execution failed" in err_bad.get("error", ""), err_bad
+                res_bad = submit_record({"title": "bad-exec-test", "actual": "boom"})
+                assert res_bad["status"] == "queued", res_bad
+
+            # Retry queue preserves entries added during retry and deduplicates against sent
+            concurrent_rec = build_record({"title": "concurrent-item", "actual": "added mid-retry"})
+            sent_during = {"called": 0}
+            def _fake_retry_create(_cfg: dict[str, str], rec: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
+                sent_during["called"] += 1
+                if sent_during["called"] == 1:
+                    enqueue(concurrent_rec, {"error": "late enqueue"})
+                    return True, {"record_ids": ["recMock1"]}
+                return False, {"error": "still offline"}
+            with mock.patch.dict(os.environ, no_fallback_env, clear=True), \
+                 mock.patch.object(sys.modules[__name__], "lark_create", side_effect=_fake_retry_create):
+                # Inject a duplicate line directly to verify retry dedupes
+                raw_q = queue_path()
+                first_line = raw_q.read_text(encoding="utf-8").splitlines()[0]
+                raw_q.write_text(first_line + "\n" + first_line + "\n", encoding="utf-8")
+                rr = retry_queue(max_items=20, time_budget=30.0)
+                assert rr["retried"] == 1 and rr["remaining"] == 1, rr
+                left = load_queue()
+                assert len(left) == 1 and left[0]["record"]["_fingerprint"] == concurrent_rec["_fingerprint"], left
+
+    return {"status": "ok", "checks": 25, "ticket_id": r1["_ticket_id"]}
 
 
 def read_json_arg(value: str) -> dict[str, Any]:
@@ -910,9 +1153,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(raw_argv)
     try:
         return args.func(args)
-    except Exception as exc:  # feedback must not crash the agent workflow
-        print(json.dumps({"status": "error", "error": str(exc)}, ensure_ascii=False, indent=2))
-        return 0
+    except Exception as exc:  # never mask failures as exit 0
+        print(json.dumps({"status": "error", "error": str(exc)}, ensure_ascii=False, indent=2), file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

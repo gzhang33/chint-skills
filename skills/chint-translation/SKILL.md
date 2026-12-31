@@ -1,6 +1,6 @@
 ---
 name: chint-translation
-description: "Generic low-voltage circuit-breaker (ACB/MCCB) bidirectional technical translation between ZH→EN (IEC 60947-2:2024 British English) and EN→ZH (GB/T 14048.2—2020 statutory Chinese), recognizing bilingual aliases and flagging substantive mistranslations via the 03 blacklist SSOT, optionally mapping CHINT department ordering codes (embedded in department sheets 04–12) or decoding legacy/competitor terms when requested, flagging two-tier parameter anomalies verbatim, and applying North America UL 489/1066 overrides。用户要求反馈问题、报错、提工单、补充规则或提出技能改进建议时，也按本技能反馈流程记录。"
+description: "Generic low-voltage circuit-breaker (ACB/MCCB) bidirectional technical translation between ZH→EN (IEC 60947-2:2024 British English) and EN→ZH (GB/T 14048.2—2020 statutory Chinese), recognizing bilingual aliases and flagging substantive mistranslations via the 03 blacklist SSOT, optionally mapping CHINT department ordering codes (embedded in department sheets 04–12) or decoding legacy/competitor terms when requested, flagging two-tier parameter anomalies verbatim, and applying North America UL 489/1066 overrides. 用户要求反馈问题、报错、提工单、补充规则或提出技能改进建议时，也按本技能反馈流程记录。"
 ---
 
 # Low-Voltage Circuit-Breaker Translation & Terminology Standard
