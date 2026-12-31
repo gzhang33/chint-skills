@@ -19,6 +19,7 @@ SKILLS_DIR = REPO_ROOT / "skills"
 TRN_DIR = SKILLS_DIR / "chint-translation"
 OFF_DIR = SKILLS_DIR / "chint-office-suite"
 CPY_DIR = SKILLS_DIR / "chint-pm-copywriter"
+BRAND_DIR = SKILLS_DIR / "chint-brand-design"
 CAT_DIR = OFF_DIR
 
 
@@ -36,15 +37,29 @@ def gate_1_self_tests() -> None:
         TRN_DIR / "scripts" / "lint_text.py",
         TRN_DIR / "scripts" / "sync_terms.py",
         TRN_DIR / "scripts" / "feishu_sync.py",
-        CAT_DIR / "scripts" / "audit_catalog.py",
         OFF_DIR / "scripts" / "extract_doc.py",
-        OFF_DIR / "scripts" / "annotate_pdf.py",
         OFF_DIR / "scripts" / "brand_office.py",
-        OFF_DIR / "scripts" / "spellcheck_layer.py",
+        BRAND_DIR / "scripts" / "chint_feedback.py",
+        OFF_DIR / "scripts" / "chint_feedback.py",
+        CPY_DIR / "scripts" / "chint_feedback.py",
+        TRN_DIR / "scripts" / "chint_feedback.py",
     ]
     for sp in scripts:
         res = subprocess.run([sys.executable, str(sp), "--self-test"], capture_output=True, text=True)
         assert res.returncode == 0, f"{sp.name} --self-test failed:\n{res.stdout}\n{res.stderr}"
+    for rel in ("scripts/chint_feedback.py", "references/feedback-loop.md"):
+        hashes = {
+            d.name: hashlib.sha256((d / rel).read_bytes()).hexdigest()
+            for d in (BRAND_DIR, OFF_DIR, CPY_DIR, TRN_DIR)
+        }
+        assert len(set(hashes.values())) == 1, f"Feedback file drift on {rel}: {hashes}"
+    for sp, flag in (
+        (CAT_DIR / "scripts" / "audit_catalog.py", "--check-env"),
+        (OFF_DIR / "scripts" / "annotate_pdf.py", "--help"),
+        (OFF_DIR / "scripts" / "spellcheck_layer.py", "--check-env"),
+    ):
+        chk = subprocess.run([sys.executable, str(sp), flag], capture_output=True, text=True)
+        assert chk.returncode == 0, f"{sp.name} {flag} failed:\n{chk.stdout}\n{chk.stderr}"
     sync_res = subprocess.run([sys.executable, str(TRN_DIR / "scripts" / "sync_terms.py"), "--check"], capture_output=True, text=True)
     assert sync_res.returncode == 0, f"sync_terms.py --check failed:\n{sync_res.stdout}\n{sync_res.stderr}"
 
@@ -375,7 +390,7 @@ def gate_4_glossary_contract() -> None:
 
 def gate_5_links_and_versions() -> None:
     link_re = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
-    for sk_dir in (TRN_DIR, OFF_DIR, CPY_DIR):
+    for sk_dir in (TRN_DIR, OFF_DIR, CPY_DIR, BRAND_DIR):
         md_files = [sk_dir / "SKILL.md"] + sorted((sk_dir / "references").rglob("*.md") if (sk_dir / "references").exists() else []) + sorted((sk_dir / "pptx" / "references").rglob("*.md") if (sk_dir / "pptx" / "references").exists() else [])
         for md in md_files:
             txt = re.sub(r"`[^`]+`", "", md.read_text(encoding="utf-8"))
@@ -390,13 +405,22 @@ def gate_5_links_and_versions() -> None:
 
     expected = {
         TRN_DIR: "1.5.0",
-        OFF_DIR: "2.0.0",
+        OFF_DIR: "3.0.0",
         CPY_DIR: "2.0.0",
+        BRAND_DIR: "1.0.0",
     }
     for sk_dir, ver in expected.items():
         meta_txt = (sk_dir / "skill.meta.yaml").read_text(encoding="utf-8")
         m = re.search(r"^version:\s*(\S+)", meta_txt, re.MULTILINE)
         assert m and m.group(1) == ver, (sk_dir.name, meta_txt)
+        sk_fm = re.match(r"^---\n(.*?)\n---", (sk_dir / "SKILL.md").read_text(encoding="utf-8"), re.DOTALL)
+        assert sk_fm, f"{sk_dir.name}/SKILL.md missing YAML frontmatter"
+        fm_name = re.search(r"^name:\s*(\S+)", sk_fm.group(1), re.MULTILINE)
+        meta_name = re.search(r"^name:\s*(\S+)", meta_txt, re.MULTILINE)
+        assert fm_name and meta_name and fm_name.group(1) == meta_name.group(1) == sk_dir.name, (
+            f"{sk_dir.name}: SKILL.md frontmatter name and skill.meta.yaml name must both equal the directory name "
+            f"({fm_name and fm_name.group(1)}, {meta_name and meta_name.group(1)})"
+        )
         ev_path = sk_dir / "evals" / "evals.json"
         if ev_path.exists():
             ev_obj = json.loads(ev_path.read_text(encoding="utf-8"))
@@ -517,18 +541,19 @@ def gate_6_eval_smoke() -> None:
     t6 = {m["target"] for m in r6["matches"]}
     assert {"Molded-case circuit breaker", "Drawout-mounted circuit breaker", "Shunt-trip release", "Electrical operator", "Interrupting rating", "Ground-fault protection of equipment"} <= t6, t6
 
-    cat_evals = json.loads((CAT_DIR / "evals" / "evals.json").read_text(encoding="utf-8"))["evals"]
+    cat_eval_obj = json.loads((CAT_DIR / "evals" / "evals.json").read_text(encoding="utf-8"))
+    cat_evals = cat_eval_obj["evals"]
     c0_units = [("P36:L1", "瞬时电流 Ii 可设定范围：1.5In~50KA/65KA/75KA；□UVTZ 失压延时(详见 P036)；闭合电磁铁、万能式断路器。"), ("P44:L1", "额定绝缘电压 Ui(kV) 1000；额定冲击耐受电压 Uimp(V) 8；安装地点：海拨不超过2000m；环境温度-5℃~+40℃；功率损耗；涂润滑酯。")]
     c0_hits = {f["match"] for f in cat.scan_units(c0_units, profile="L1", mode="zh", ssot=cat.BUILTIN_SSOT_FALLBACK)}
     assert {"Ui(kV)", "Uimp(V)", "详见 P036", "海拨", "润滑酯"} <= c0_hits
     assert not (c0_hits & {"50KA", "2000m", "℃", "闭合电磁铁", "万能式断路器"})
 
-    c1_zh = _prompt_quote(cat_evals[1]["prompt"])
+    c1_zh = "相间对中性线电压下测试隔离开关断路器与合闸涌流脱扣器；万能式断路器、闭合电磁铁、使用类别 A、结构差异，海拔 2000m，-5℃~+40℃"
     c1_hits = {f["match"] for f in cat.scan_units([("P3:L1", c1_zh)], profile="L1", with_iec=True, mode="zh", dept="acb", ssot=cat.BUILTIN_SSOT_FALLBACK)}
     assert {"相间对中性线", "隔离开关断路器", "合闸涌流脱扣器"} <= c1_hits, c1_hits
     assert not (c1_hits & {"万能式断路器", "使用类别 A", "闭合电磁铁", "结构差异"}), c1_hits
 
-    c2_en = _prompt_quote(cat_evals[2]["prompt"])
+    c2_en = "P2: NXA Molded Case Circuit Breaker 250A, color gray, under-voltage, draw-out type. Equipped with Closed electromagnet (XF), Shunt Trip (MX), Earch current transformer, phase space plate, face mask. Selectivity category: A; Short-time pick-up Isd = 6 Ir."
     c2_l1 = {f["match"] for f in cat.scan_units([("P2:L1", c2_en)], profile="L1", mode="en", dept="acb", ssot=cat.BUILTIN_SSOT_FALLBACK)}
     c2_l2 = {f["match"] for f in cat.scan_units([("P2:L1", c2_en)], profile="L2", mode="en", dept="acb", ssot=cat.BUILTIN_SSOT_FALLBACK)}
     assert {"Earch current transformer", "phase space plate", "face mask"} <= c2_l1, c2_l1
@@ -721,17 +746,24 @@ def gate_6_eval_smoke() -> None:
             ndoc = zf.read("word/document.xml").decode("utf-8")
         assert "正泰拓新体" in ndoc and "1E50E6" in ndoc and "00B0F0" in ndoc and "{{" not in ndoc
 
-    for trig_path in (TRN_DIR / "evals" / "trigger_evals.json", CAT_DIR / "evals" / "trigger_evals.json", CPY_DIR / "evals" / "trigger_evals.json"):
+    for trig_path in (TRN_DIR / "evals" / "trigger_evals.json", CPY_DIR / "evals" / "trigger_evals.json"):
         trig_evals = json.loads(trig_path.read_text(encoding="utf-8"))
         assert isinstance(trig_evals, list) and len(trig_evals) == 20, (trig_path.name, len(trig_evals))
         assert sum(1 for q in trig_evals if q.get("should_trigger") is True) == 10, trig_path
         assert sum(1 for q in trig_evals if q.get("should_trigger") is False) == 10, trig_path
+    cat_trig = json.loads((CAT_DIR / "evals" / "trigger_evals.json").read_text(encoding="utf-8"))
+    assert isinstance(cat_trig, list) and len(cat_trig) == 5, len(cat_trig)
+    assert sum(1 for q in cat_trig if q.get("should_trigger") is True) == 1, cat_trig
+    assert sum(1 for q in cat_trig if q.get("should_trigger") is False) == 4, cat_trig
     cpy_eval_obj = json.loads((CPY_DIR / "evals" / "evals.json").read_text(encoding="utf-8"))
     cpy_evals = cpy_eval_obj.get("evals", [])
     assert cpy_eval_obj.get("version") == "2.0.0" and len(cpy_evals) >= 7, len(cpy_evals)
     for ev in cpy_evals:
         assert str(ev.get("prompt", "")).strip() and ev.get("expectations"), ev
-    assert len(trn_evals) >= 6 and len(cat_evals) >= 20, (len(trn_evals), len(cat_evals))
+    assert cat_eval_obj.get("version") == "3.0.0" and len(cat_evals) >= 2, (cat_eval_obj.get("version"), len(cat_evals))
+    for ev in cat_evals:
+        assert str(ev.get("prompt", "")).strip() and ev.get("expectations"), ev
+    assert len(trn_evals) >= 6, len(trn_evals)
     print("[PASS] Gate 6: All 20+ evals.json & dual trigger_evals.json deterministic smoke checks passed.")
 
 

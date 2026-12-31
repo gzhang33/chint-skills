@@ -126,3 +126,4 @@ cp -r skills/chint-translation ~/.gemini/config/skills/
 
 - 本仓库专注收录正泰**产品经理（PM）业务可复用**技能与知识库。
 - 所有新增技能须遵循 `agentskills.io` 与 `writing-great-skills` 规范，且包含完整 `SKILL.md` 指南与数据校验。
+- **改完技能的生效链路**：仓库 `skills/` 是唯一真源，`skills-manager` 中央库与各 agent 目录都是副本。改动推送主干后执行 `skills-manager-cli skills update <技能名>` 再 `skills-manager-cli skills deploy <技能名>`，agent 才会读到新内容；未推送前本地改动不会到达中央库。名称、版本与 frontmatter 漂移由 `scripts/verify_doc_skills.py` 门禁拦截。

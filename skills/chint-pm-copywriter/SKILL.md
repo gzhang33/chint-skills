@@ -1,11 +1,15 @@
 ---
 name: chint-pm-copywriter
-description: "CHINT B2B industrial Product Manager (PM) specialized pure-content writing workbench for low-voltage power distribution (ACB, MCCB, SSCB, ATS, power quality). Use whenever the user asks to draft or polish executive PPT titles, QBR business reviews, macro/competitor insights, business attribution, or 5-step cost-reduction proposals (高管汇报/QBR复盘/大盘洞察/竞品动向/异动归因/降本五步法); distill or upgrade selling points into FABE value-proposition cards or one-liners for brochures and sales pitches (提炼卖点/FABE/FAB/价值主张卡片/一句话介绍产品/样册卖点/销售话术/改专业去AI腔); structure RAT project-initiation content in the 12-section PM scope (RAT立项/立项评审/立项表PM范围/六问自检); or draft official product launch notices and optional core-SKU tables (产品上市通知/告客户书/新品上市文案)."
+description: "CHINT B2B industrial Product Manager (PM) specialized pure-content writing workbench for low-voltage power distribution (ACB, MCCB, SSCB, ATS, power quality). Use whenever the user asks to draft or polish executive PPT titles, QBR business reviews, macro/competitor insights, business attribution, or 5-step cost-reduction proposals (高管汇报/QBR复盘/大盘洞察/竞品动向/异动归因/降本五步法); distill or upgrade selling points into FABE value-proposition cards or one-liners for brochures and sales pitches (提炼卖点/FABE/FAB/价值主张卡片/一句话介绍产品/样册卖点/销售话术/改专业去AI腔); structure RAT project-initiation content in the 12-section PM scope (RAT立项/立项评审/立项表PM范围/六问自检); or draft official product launch notices and optional core-SKU tables (产品上市通知/告客户书/新品上市文案)。用户要求反馈问题、报错、提工单、补充规则或提出技能改进建议时，也按本技能反馈流程记录。"
 ---
 
 # 正泰工业品 PM 写作专项工作台（`chint-pm-copywriter`）
 
 专注正泰低压配电及工业品产品经理（PM）的**纯内容写作与方法论工作台**。只负责业务内容结构化、语言升维与逻辑自检，不管文件排版、取数计算或双标翻译。
+
+## 反馈与持续改进
+
+遇到结果错误、规则/术语缺失、脚本异常或改进建议时，按 [反馈上报指南](references/feedback-loop.md) 生成 JSON，并在技能根目录执行 `python3 "scripts/chint_feedback.py" submit-json -`。脚本执行失败时优先用 `python3 "scripts/chint_feedback.py" run -- <原命令>` 自动捕获；不连续追问；失败自动入队、重复按指纹去重，成功后只告知工单编号。未实际创建 Git PR 时，不得声称已提交 PR。
 
 ## 场景路由（按需加载）
 
