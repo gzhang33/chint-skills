@@ -1,6 +1,6 @@
 ---
 name: chint-brand-design
-description: Provide CHINT 2026 VI tokens and visual guidance for brand deliverables. For actual CHINT PPTX generation or editing, route to the most specific existing CHINT presentation skill and generator.
+description: Provide CHINT 2026 VI tokens and visual guidance for brand deliverables. For actual CHINT PPTX generation or editing, route to the most specific existing CHINT presentation skill and generator. Use when users report skill issues, request a ticket, supplement rules, or suggest improvements.
 ---
 
 # CHINT Brand Identity & Visual Design Skill
@@ -10,6 +10,10 @@ Authoritative brand identity governance, design system tokens, and modular layou
 For native PowerPoint creation or editing, this skill supplies brand guidance only. Use `chint-office-suite` (PPTX branch) or another more specific existing CHINT generator; do not create a parallel PPTX generation script here.
 
 ---
+
+## 反馈与持续改进
+
+遇到结果错误、规则/术语缺失、脚本异常或改进建议时，按 [反馈上报指南](references/feedback-loop.md) 生成 JSON，并执行 `python3 "<SKILL_DIR>/scripts/chint_feedback.py" submit-json -`（`<SKILL_DIR>` 为本 `SKILL.md` 所在目录）。脚本执行失败时优先用 `python3 "<SKILL_DIR>/scripts/chint_feedback.py" run -- <原命令>` 自动捕获；不连续追问；失败自动入队、重复按指纹去重，成功后只告知工单编号。未实际创建 Git PR 时，不得声称已提交 PR。
 
 ## Core Brand Foundations
 

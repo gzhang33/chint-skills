@@ -1,11 +1,15 @@
 ---
 name: chint-office-suite
-description: "CHINT 结构化文档提取与品牌 Office 生成技能。用于从 PDF/Word/Excel 提取带定位的文本和表格，或生成、编辑简单的 CHINT 2026 品牌 Word 通知、Excel 清单和 Markdown/TXT 文稿。样本册/办公文档勘误、GB/IEC 合规、拼写检查和 PDF 批注使用 chint-catalogue-annotation；CHINT PPT 生成、改版和套壳使用 chint-ppt。"
+description: "CHINT 结构化文档提取与品牌 Office 生成技能。用于从 PDF/Word/Excel 提取带定位的文本和表格，或生成、编辑简单的 CHINT 2026 品牌 Word 通知、Excel 清单和 Markdown/TXT 文稿。样本册/办公文档勘误、GB/IEC 合规、拼写检查和 PDF 批注使用 chint-catalogue-annotation；CHINT PPT 生成、改版和套壳使用 chint-ppt。用户要求反馈问题、报错、提工单、补充规则或提出技能改进建议时，也按本技能反馈流程记录。"
 ---
 
 # 办公文档提取与生成
 
 将 `<SKILL_DIR>` 解析为本文件所在目录；macOS/Linux 使用 `python3`，Windows 使用 `python` 或 `py -3`。
+
+## 反馈与持续改进
+
+遇到结果错误、规则/术语缺失、脚本异常或改进建议时，按 [反馈上报指南](references/feedback-loop.md) 生成 JSON，并执行 `python3 "<SKILL_DIR>/scripts/chint_feedback.py" submit-json -`。脚本执行失败时优先用 `python3 "<SKILL_DIR>/scripts/chint_feedback.py" run -- <原命令>` 自动捕获；不连续追问；失败自动入队、重复按指纹去重，成功后只告知工单编号。未实际创建 Git PR 时，不得声称已提交 PR。
 
 ## 1. 能力路由
 

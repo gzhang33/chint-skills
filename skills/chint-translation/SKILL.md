@@ -1,11 +1,15 @@
 ---
 name: chint-translation
-description: "Generic low-voltage circuit-breaker (ACB/MCCB) bidirectional technical translation between ZH→EN (IEC 60947-2:2024 British English) and EN→ZH (GB/T 14048.2—2020 statutory Chinese), recognizing bilingual aliases and flagging substantive mistranslations via the 03 blacklist SSOT, optionally mapping CHINT department ordering codes (embedded in department sheets 04–12) or decoding legacy/competitor terms when requested, flagging two-tier parameter anomalies verbatim, and applying North America UL 489/1066 overrides."
+description: "Generic low-voltage circuit-breaker (ACB/MCCB) bidirectional technical translation between ZH→EN (IEC 60947-2:2024 British English) and EN→ZH (GB/T 14048.2—2020 statutory Chinese), recognizing bilingual aliases and flagging substantive mistranslations via the 03 blacklist SSOT, optionally mapping CHINT department ordering codes (embedded in department sheets 04–12) or decoding legacy/competitor terms when requested, flagging two-tier parameter anomalies verbatim, and applying North America UL 489/1066 overrides. 用户要求反馈问题、报错、提工单、补充规则或提出技能改进建议时，也按本技能反馈流程记录。"
 ---
 
 # Low-Voltage Circuit-Breaker Translation & Terminology Standard
 
 Resolve `<SKILL_DIR>` from the directory containing this `SKILL.md` and run scripts via `python3 "<SKILL_DIR>/scripts/..."` on macOS/Linux (or `python` / `py -3` on Windows).
+
+## 反馈与持续改进
+
+遇到结果错误、规则/术语缺失、脚本异常或改进建议时，按 [反馈上报指南](references/feedback-loop.md) 生成 JSON，并执行 `python3 "<SKILL_DIR>/scripts/chint_feedback.py" submit-json -`。脚本执行失败时优先用 `python3 "<SKILL_DIR>/scripts/chint_feedback.py" run -- <原命令>` 自动捕获；不连续追问；失败自动入队、重复按指纹去重，成功后只告知工单编号。未实际创建 Git PR 时，不得声称已提交 PR。
 
 - **Dual-Standard Statutory Anchors**: `ZH→EN` → `IEC 60947-2:2024` (Ed. 6.0) canonical English + clause; `EN→ZH` → `GB/T 14048.2—2020` statutory Chinese + clause (noting IEC 2024-only additions: $I_{cu1}$, `CBI Class W`, `protective separation`, `tripped position` leakage).
 - **Generic Output by Default**: Output clean canonical `IEC 60947-2:2024` / `GB/T 14048.2—2020` terms by default **without** injecting brand-specific ordering codes or blocking peer/competitor codes. Only attach CHINT department ordering codes (`acb.md §4` / `mccb.md §4`, maintained directly in department sheets `04_框架断路器_ACB` / `05_塑壳断路器_MCCB`) when the user explicitly requests CHINT codes or CHINT product-line localization.

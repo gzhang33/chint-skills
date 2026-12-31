@@ -1,4 +1,6 @@
 name: chint-brand-design
+version: 1.0.0
+description: "CHINT 2026 VI 视觉规范与设计系统：品牌配色、字体、图表与版式规范。Use when applying CHINT brand colors or typography to decks, documents, charts, or checking whether a deliverable matches CHINT brand guidelines."
 category: creative
 status: active
 created: '2026-08-31'
